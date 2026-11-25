@@ -146,7 +146,7 @@ export function breadcrumbSchema(steps: BreadcrumbStep[]): Schema {
  *   something the business has not decided.
  * - `hasMerchantReturnPolicy` / `shippingDetails` — worth adding, but only once
  *   the returns and shipping policies exist as published pages with confirmed
- *   numbers (SEO-CHECKLIST.md D4). Declaring a 7-day window and a delivery
+ *   numbers. Declaring a 7-day window and a delivery
  *   charge in markup before the site states them anywhere a customer can read
  *   is the wrong order to do it in.
  */

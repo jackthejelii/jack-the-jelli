@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
  * The Cloudinary account whose images this app's optimizer is allowed to fetch.
  *
  * Read from the environment rather than written out as a literal, because the
- * cloud name changes: docs/CLIENT-HANDOVER.md stands the site up on the
+ * cloud name changes: docs/archive/CLIENT-HANDOVER.md stands the site up on the
  * client's own Cloudinary account, and a hardcoded name would survive that
  * move silently and then break every product photograph in production.
  *
@@ -62,7 +62,7 @@ const nextConfig: NextConfig = {
      */
     remotePatterns: [
       // The `lh3.googleusercontent.com` entry that used to sit here is gone:
-      // SEO-CHECKLIST.md D2 is done, and ProductSection.tsx now imports real
+      // ProductSection.tsx now imports real
       // photographs from `public/` instead of hotlinking AI mockups. Google
       // avatars never needed an entry — UserMenu renders them through a plain
       // <img>, not next/image, so they bypass the optimizer entirely.

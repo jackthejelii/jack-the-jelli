@@ -219,7 +219,7 @@ interface SendEmailParams {
  * account holder's own address (DEV_INBOX) — a 403 otherwise. Outside
  * production, anything sent to another address is logged instead of network
  * calls, so the rest of the app's test accounts can still "register" without
- * an error. See AUTH_IMPLEMENTATION_PLAN.md §6 Phase B.
+ * an error. See docs/archive/AUTH_IMPLEMENTATION_PLAN.md §6 Phase B.
  */
 async function sendEmail({
   to,

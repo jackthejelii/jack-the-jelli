@@ -44,7 +44,7 @@ export const auth = betterAuth({
     },
   },
   account: {
-    accountLinking: { enabled: false }, // manual linking only — see AUTH_IMPLEMENTATION_PLAN.md §3.2
+    accountLinking: { enabled: false }, // manual linking only — see docs/archive/AUTH_IMPLEMENTATION_PLAN.md §3.2
   },
   socialProviders: {
     google: {
@@ -83,7 +83,7 @@ export const auth = betterAuth({
     additionalFields: {
       phone: { type: "string", required: false, input: true },
       // input: false is the actual server-side enforcement that role can
-      // never be self-assigned — see AUTH_IMPLEMENTATION_PLAN.md §3.1.
+      // never be self-assigned — see docs/archive/AUTH_IMPLEMENTATION_PLAN.md §3.1.
       role: { type: "string", defaultValue: "customer", input: false },
     },
   },

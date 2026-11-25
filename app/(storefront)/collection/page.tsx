@@ -20,7 +20,7 @@ interface CollectionPageProps {
 
 /**
  * A function rather than a constant so it can set a canonical, which is the
- * whole point (SEO-CHECKLIST.md A4).
+ * whole point.
  *
  * This route takes `q`, `category` and `sort`, so every filter permutation is a
  * distinct crawlable URL serving a subset of the same grid —
