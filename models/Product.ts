@@ -167,8 +167,8 @@ productSchema.index({ status: 1, name: 1 });
 // ever calls createIndex, so a database that already built it keeps it — and
 // once `sku` no longer exists on the documents they all index as null, which a
 // unique index rejects on the *second* product saved. An existing deployment
-// needs a one-off db.products.dropIndex("sku_1"); scripts/migrate-variants.mjs
-// does exactly that.
+// needs a one-off db.products.dropIndex("sku_1"). The live database has had it
+// (via scripts/migrate-variants.mjs, since removed; see git history).
 productSchema.index({ "variants.sku": 1 }, { unique: true });
 
 // Fold decorative letterforms out of the two fields that identify a piece.

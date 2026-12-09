@@ -8,8 +8,7 @@ import { forwardInboundEmail } from "@/lib/email";
  * The root `@` MX points at Resend's inbound endpoint, Resend POSTs each
  * received message here, and `forwardInboundEmail` passes it on to
  * `SUPPORT_FORWARD_TO`. That is what makes `support@jackthejelli.com` an
- * address that genuinely receives rather than one that bounces — see
- * docs/EMAIL-SENDER-PLAN.md §2a.
+ * address that genuinely receives rather than one that bounces.
  *
  * ⚠️ The signature check below is not optional. This endpoint causes an email
  * to be sent, so an unauthenticated version is an open relay: anyone who

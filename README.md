@@ -453,9 +453,12 @@ building new UI, match what's already in `app/` and `features/`.
 
 ## 11. Environment variables
 
-`.env.local` (gitignored). `.env.example` lists the full set. `.env.vercel` is a
-filled-in import file for Vercel's dashboard — **it holds real production secrets
-in plaintext, so it must never be committed or shared.**
+`.env.local` (gitignored). `.env.example` lists the full set. There is one
+environment: `.env.local` holds the live client accounts' values, so `npm run dev`
+reads and writes production data — label anything you create as a test and
+delete it afterwards. It differs from production only in `BETTER_AUTH_URL`
+(`http://localhost:3000`) and `DEV_INBOX` (your own address). **It holds real
+production secrets in plaintext, so it must never be committed or shared.**
 
 ```
 MONGODB_URI
@@ -476,7 +479,7 @@ GOOGLE_CLIENT_SECRET
 Production gotchas: `BETTER_AUTH_URL` and `EMAIL_FROM` break sign-up, sign-in and
 email if left at their local values; Google OAuth needs the live callback URL
 added; Atlas needs its firewall opened. The full walkthrough — including domain,
-DNS and account ownership — is `docs/CLIENT-HANDOVER.md`.
+DNS and account ownership — is `docs/archive/CLIENT-HANDOVER.md`.
 
 ---
 
@@ -517,15 +520,13 @@ is encouraged. No worktrees in this repo.
 
 ## 13. Where to look next
 
-| File                          | What's in it                                                  |
-| ----------------------------- | ------------------------------------------------------------- |
-| `CLAUDE.md`                   | Agent-facing conventions (a condensed form of this file)      |
-| `AGENTS.md`                   | The "read the shipped Next 16 docs first" rule                |
-| `NEXT-TWEAKS.md`              | What still needs doing, in priority order                     |
-| `SEO-CHECKLIST.md`            | Open Graph, sitemap, structured data, measurement             |
-| `AUTH_IMPLEMENTATION_PLAN.md` | The auth spec — code comments cite its § numbers              |
-| `docs/CLIENT-HANDOVER.md`     | Standing the site up on the client's own accounts, end to end |
-| `docs/EMAIL-SENDER-PLAN.md`   | How outbound mail is addressed, and what's deferred           |
-| `docs/QA-AUDIT-PROMPT.md`     | Reusable pre-deploy QA audit brief — run fresh before launch  |
+| File                                       | What's in it                                                  |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `CLAUDE.md`                                | Agent-facing conventions (a condensed form of this file)      |
+| `AGENTS.md`                                | The "read the shipped Next 16 docs first" rule                |
+| `docs/QA-AUDIT-PROMPT.md`                  | Reusable pre-deploy QA audit brief — run fresh before launch  |
+| `docs/archive/AUTH_IMPLEMENTATION_PLAN.md` | The auth spec — code comments cite its § numbers              |
+| `docs/archive/CLIENT-HANDOVER.md`          | Standing the site up on the client's own accounts, end to end |
 
 `docs/` is gitignored — local planning notes, present in this checkout only.
+`docs/archive/` holds finished plans kept for the reasoning behind the code.

@@ -74,4 +74,13 @@ The other image surfaces are **deliberately still 4:5 or fixed-size** and were l
 
 **Env vars** (`.env.local`, gitignored — `.env.example` lists the full set): `MONGODB_URI`, `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `DEV_INBOX`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
-**`docs/`** is gitignored (local notes, not shared via git) but present in this checkout: `docs/CLIENT-HANDOVER.md` covers standing the site up on the client's own accounts, `docs/EMAIL-SENDER-PLAN.md` covers outbound mail addressing, and `docs/QA-AUDIT-PROMPT.md` is the reusable pre-deploy audit brief — run it fresh rather than trusting a stale prior result.
+**`docs/`** is gitignored (local notes, not shared via git) but present in this checkout: `docs/archive/` holds finished plans kept for their reasoning (`AUTH_IMPLEMENTATION_PLAN.md`, which code comments cite by § number, and `CLIENT-HANDOVER.md`, which covers standing the site up on the client's own accounts), and `docs/QA-AUDIT-PROMPT.md` is the reusable pre-deploy audit brief — run it fresh rather than trusting a stale prior result.
+
+## LinkedIn context pack
+
+This project has a LinkedIn context pack at `E:\Linkedin\Jack The Jelli`.
+
+- After fixing a non-trivial bug, finishing a feature, making a notable decision, or creating a content asset (banner, video, screenshot), ask: "Add this to the LinkedIn pack? (y/n)". Ask once per item, at the end of the task.
+- On yes: append the entry to the right file (`01_case_studies.md` or `02_content_made.md`) using the same format, copy any new assets into `assets\`, and update "Last updated" and "Last commit covered" in `00_overview.md`.
+- If asked to "update linkedin pack", scan `git log` since the last commit covered, list the candidate items, and add only the ones approved.
+- Redaction: remove API keys, tokens, passwords, env values, database URLs, admin/dashboard URLs, private emails and phone numbers, internal IPs, and quoted prices or invoices. Keep client and brand names. Replace removed values with [REDACTED]. Never copy a screenshot that shows a secret; list it under "Needs manual check" in `02_content_made.md` instead.

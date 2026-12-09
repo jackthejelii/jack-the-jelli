@@ -9,7 +9,7 @@ export const registerSchema = z.object({
   email: z.email("Enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   // Optional at registration, required later at checkout — see
-  // AUTH_IMPLEMENTATION_PLAN.md §2.
+  // docs/archive/AUTH_IMPLEMENTATION_PLAN.md §2.
   phone: z
     .string()
     .trim()

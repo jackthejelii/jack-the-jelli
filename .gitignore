@@ -49,8 +49,6 @@ docs/
 skills-lock.json
 .claude
 
-PROJECT_SUMMARY.md
-AUTH_IMPLEMENTATION_PLAN.md
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.

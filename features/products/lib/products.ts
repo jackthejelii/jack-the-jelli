@@ -746,7 +746,7 @@ export const NO_PREBUILDABLE_SLUG = "__no_published_products__";
  * on the same dead connection), and under Cache Components the swallow turned a
  * plain `MongooseServerSelectionError` into an opaque complaint about
  * `generateStaticParams`. If Atlas is unreachable at build time — usually
- * Network Access missing `0.0.0.0/0`, see docs/CLIENT-HANDOVER.md — the build
+ * Network Access missing `0.0.0.0/0`, see docs/archive/CLIENT-HANDOVER.md — the build
  * should say exactly that.
  */
 export async function getPrebuildableProductSlugs(
