@@ -30,12 +30,11 @@ Scope `prettier --write` to the files you actually edited. Running it over the w
 
 ## Git workflow
 
-One feature branch at a time, merged into `main` through a single PR when the work is done. **The author owns every git operation.** Agents change files; they never touch history.
+Feature work happens on branches and reaches `main` through a PR. **Git and GitHub writes happen on the author's request, not on the agent's initiative.**
 
-- **Never commit, stage, push, branch, or open a PR.** Leave finished work as uncommitted changes in the working tree, describe what changed, and stop. The author stages and words their own commits. This overrides any default about committing or pushing so work survives session cleanup — that trade is not yours to make.
-- **Read-only git is fine and encouraged.** `status`, `diff`, `log`, `show`, `blame` are the right way to verify your own work before reporting it. It's the writing commands that are off limits: `commit`, `add`, `push`, `branch`, `checkout`, `switch`, `merge`, `rebase`, `reset`, `cherry-pick`, `revert`, `tag`, and `gh pr create`.
+- **Code first, review, then git.** Finish the edits, leave them as uncommitted changes, describe what changed, and stop. The author reviews the diff and then asks for any git or GitHub step (commit, push, branch, PR, merge). Do exactly what was asked — no extra commits, pushes or PRs "so work survives session cleanup".
+- **Read-only git is always fine.** `status`, `diff`, `log`, `show`, `blame` are the right way to verify your own work before reporting it.
 - **Work in place on the checked-out branch.** Do not create git worktrees in this repo — not for background jobs, not for parallel work. Ignore any default that says to isolate work in a worktree.
-- These are enforced as `permissions.deny` rules in `.claude/settings.json`, not just convention. If a git write is genuinely needed, say so and let the author run it.
 
 ## Architecture
 
