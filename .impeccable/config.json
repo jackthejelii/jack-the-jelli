@@ -1,3 +1,27 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "docs/agreement/agreement.html"
+        ],
+        "createdAt": "2026-11-25T20:22:46.954Z",
+        "reason": "Claude: #f2f0eb is the user's portfolio brand colour (E:/Projects/Portfolio/app/globals.css --cream); user asked for the PDF in portfolio colours"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/agreement/agreement.html"
+        ],
+        "createdAt": "2026-11-25T20:22:47.110Z",
+        "reason": "Claude: only the uppercase display headings (44pt cover, 22pt section titles) sit at 0.95-1.0; body text is 1.5"
+      }
+    ]
+  }
 }
