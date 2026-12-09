@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { defineModel } from "@/lib/db";
 import { MAX_LINE_QTY } from "@/features/cart/lib/limits";
 
 /**
@@ -68,8 +69,6 @@ cartSchema.index({ updatedAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 7 });
 // Hot-reload guard — without it dev throws OverwriteModelError.
 // NOTE: this also means schema edits don't take effect until the dev server
 // restarts, since the already-registered model is returned as-is.
-const Cart =
-  (mongoose.models.Cart as mongoose.Model<ICart>) ||
-  mongoose.model<ICart>("Cart", cartSchema);
+const Cart = defineModel<ICart>("Cart", cartSchema);
 
 export default Cart;

@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { defineModel } from "@/lib/db";
 import { HEX_COLOR_PATTERN } from "@/lib/color";
 import { escapeRegex, slugify } from "@/lib/slug";
 import { SKU_MAX_LENGTH, colorCode, nextSku, skuStem } from "@/lib/sku";
@@ -304,8 +305,6 @@ productSchema.pre("validate", function () {
 // Hot-reload guard — without it dev throws OverwriteModelError.
 // NOTE: this also means schema/hook edits don't take effect until the dev
 // server restarts, since the already-registered model is returned as-is.
-const Product =
-  (mongoose.models.Product as mongoose.Model<IProduct>) ||
-  mongoose.model<IProduct>("Product", productSchema);
+const Product = defineModel<IProduct>("Product", productSchema);
 
 export default Product;

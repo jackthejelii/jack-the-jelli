@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local Claude Code config and vendored skill examples — not our source.
     ".claude/**",
+    ".cloudflare/**",
+    "dist/**",
   ]),
 ]);
 

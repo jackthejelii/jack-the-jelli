@@ -1,0 +1,73 @@
+import { bindings, defineConfig, defineWorker } from "cf/config";
+
+/**
+ * The client's Cloudflare account ("Jackthejelii@gmail.com's Account").
+ * Pinned so a deploy can never land in another account the author's login can
+ * also see. Never change this without the client's say-so.
+ */
+const CLIENT_ACCOUNT_ID = "21dacd67731571dbce2e267586301883";
+
+/**
+ * Billing rule: everything here must stay on a plan that fails rather than
+ * bills when a limit is hit — Workers Free, Workers KV (free daily limits),
+ * Cloudflare Images Free (5,000 unique transformations/month, then error
+ * 9422). Nothing uses R2, which is the one product on this
+ * account that bills automatically over its free tier.
+ */
+export default defineConfig({
+  accountId: CLIENT_ACCOUNT_ID,
+  worker: defineWorker({
+    name: "jack-the-jelli",
+    // Wraps vinext's handler so each request gets its own DB connection.
+    entrypoint: "./worker/index.ts",
+    compatibilityDate: "2026-12-09",
+    // On by default from 2026-08-04; stated anyway because the MongoDB
+    // driver needs node:net / node:tls from it.
+    compatibilityFlags: ["nodejs_compat"],
+    // Run next to MongoDB Atlas (AWS Mumbai). One database in a known region
+    // is the case Cloudflare documents targeted placement for.
+    placement: { region: "aws:ap-south-1" },
+    // The shop's own domain (DNS on this account). www is not attached: a
+    // zone Redirect Rule sends it to the apex, as Vercel did.
+    domains: ["jackthejelli.com"],
+    observability: {
+      enabled: true,
+      logs: { enabled: true },
+      traces: { enabled: true },
+    },
+    assets: {
+      htmlHandling: "none",
+      notFoundHandling: "none",
+      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+    },
+    env: {
+      ASSETS: bindings.assets(),
+      IMAGES: bindings.images(),
+      // Page and data cache. Pinned to the namespace on the client account so
+      // deploys reuse it instead of trying to create it again.
+      VINEXT_KV_CACHE: bindings.kv({ id: "79822d38f9784e9d8186579821675028" }),
+
+      // Runtime configuration. All declared as secrets so no value lives in
+      // this file: locally they are read from .env.local, in production they
+      // are set once per name with `npx cf workers secret put <NAME>`.
+      // (NEXT_PUBLIC_* are also inlined into the browser bundle at build time
+      // from the build environment.)
+      MONGODB_URI: bindings.secret(),
+      BETTER_AUTH_SECRET: bindings.secret(),
+      BETTER_AUTH_URL: bindings.secret(),
+      CLOUDINARY_API_SECRET: bindings.secret(),
+      NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: bindings.secret(),
+      NEXT_PUBLIC_CLOUDINARY_API_KEY: bindings.secret(),
+      RESEND_API_KEY: bindings.secret(),
+      RESEND_INBOUND_API_KEY: bindings.secret(),
+      RESEND_INBOUND_SIGNING_SECRET: bindings.secret(),
+      EMAIL_FROM: bindings.secret(),
+      EMAIL_FROM_ORDERS: bindings.secret(),
+      SUPPORT_EMAIL: bindings.secret(),
+      SUPPORT_FORWARD_TO: bindings.secret(),
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
+      DEV_INBOX: bindings.secret(),
+    },
+  }),
+});

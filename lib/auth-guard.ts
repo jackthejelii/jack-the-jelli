@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { connectDB } from "@/lib/db";
 import { getUsersCollection } from "@/lib/users";
 
 /**
@@ -13,6 +14,8 @@ import { getUsersCollection } from "@/lib/users";
  */
 
 export async function getSession() {
+  // Better Auth needs this request's connection open first (lib/auth.ts).
+  await connectDB();
   return auth.api.getSession({ headers: await headers() });
 }
 

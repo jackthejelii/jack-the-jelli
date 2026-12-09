@@ -1,4 +1,5 @@
-import mongoose, { Schema } from "mongoose";
+import { Schema } from "mongoose";
+import { defineModel } from "@/lib/db";
 
 /**
  * A message sent from `/contact`.
@@ -50,8 +51,6 @@ contactSchema.index({ createdAt: -1 });
 // Hot-reload guard — without it dev throws OverwriteModelError.
 // NOTE: this also means schema edits don't take effect until the dev server
 // restarts, since the already-registered model is returned as-is.
-const Contact =
-  (mongoose.models.Contact as mongoose.Model<IContact>) ||
-  mongoose.model<IContact>("Contact", contactSchema);
+const Contact = defineModel<IContact>("Contact", contactSchema);
 
 export default Contact;

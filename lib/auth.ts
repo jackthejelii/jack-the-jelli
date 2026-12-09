@@ -1,28 +1,41 @@
-import mongoose from "mongoose";
 import { ObjectId, type Db, type MongoClient } from "mongodb";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { connectDB } from "@/lib/db";
+import { currentClient } from "@/lib/db";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { getUsersCollection } from "@/lib/users";
 import { claimGuestOrders } from "@/features/orders/lib/orders";
 
-// mongoose.connection.getClient() throws until the connection is open, so
-// this await must run at module scope before betterAuth() is constructed.
-await connectDB();
-// Mongoose pins its own nested `mongodb` driver (~7.2, see mongoose's own
-// package.json) separately from this repo's top-level `mongodb` (^7.4.0,
-// what better-auth's types are built against). They're the same driver at
-// runtime — npm just can't dedupe the two ranges — so TS sees them as
-// nominally distinct classes. Cast once here rather than loosen either
-// version pin.
-const client = mongoose.connection.getClient() as unknown as MongoClient;
+/**
+ * Better Auth is built once, but on Cloudflare Workers each request has its
+ * own MongoDB connection (see lib/db.ts). So the adapter gets stand-ins that
+ * forward every property access to the *current* request's client and
+ * database. Both of Better Auth's entry points — the /api/auth route handler
+ * and lib/auth-guard.ts — `await connectDB()` before calling into it, which is
+ * what makes the synchronous lookup below safe.
+ *
+ * Mongoose pins its own nested `mongodb` driver (~7.2) separately from this
+ * repo's top-level `mongodb` (^7.4.0, what better-auth's types are built
+ * against). Same driver at runtime, nominally distinct types — hence the casts.
+ */
+function forwardTo<T extends object>(current: () => T): T {
+  return new Proxy({} as T, {
+    get(_target, property) {
+      const target = current();
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+const client = forwardTo(() => currentClient() as MongoClient);
+const db = forwardTo(() => (currentClient() as MongoClient).db() as Db);
 
 export const auth = betterAuth({
-  // Passing { client } (not just the Db) lets the adapter reuse this
-  // connection's pool for transactions instead of opening a second one —
-  // the Atlas free tier has a connection cap.
-  database: mongodbAdapter(client.db() as unknown as Db, { client }),
+  // Passing { client } (not just the Db) lets the adapter run transactions
+  // on the same connection instead of opening a second one — the Atlas free
+  // tier has a connection cap.
+  database: mongodbAdapter(db, { client }),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   emailAndPassword: {

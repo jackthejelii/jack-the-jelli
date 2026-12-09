@@ -1,51 +1,189 @@
-import mongoose from "mongoose";
+import { AsyncLocalStorage } from "node:async_hooks";
+import mongoose, { type Connection, type Model, type Schema } from "mongoose";
 
-const MONGODB_URI = process.env.MONGODB_URI!;
+/**
+ * Two ways to hold a database connection, chosen by where the code runs.
+ *
+ * **Cloudflare Workers (production).** A Worker may not use a socket that was
+ * opened while serving a different request — "Workers cannot reuse I/O objects
+ * across requests, so connection pooling does not work in a plain Worker"
+ * (Cloudflare's MongoDB guide). So every request gets its own connection,
+ * opened lazily on its first query and dropped with the request. The scope is
+ * entered once per request by `worker/index.ts` via `runInDbScope`.
+ *
+ * **Node (`next dev`, `next build`).** No scope is ever entered, so the old
+ * behaviour stands: one connection cached on `global`, surviving hot reloads.
+ *
+ * Models and Better Auth reach the right connection through `defineModel` and
+ * `currentClient` below, so call sites just `await connectDB()` and use the
+ * models as before.
+ */
 
-if (!MONGODB_URI) {
-  throw new Error("Please define MONGODB_URI in .env.local");
+function mongodbUri(): string {
+  // Read at call time, not module load: on Workers, secrets are bindings and
+  // only reliably present once a request is running.
+  const uri = process.env.MONGODB_URI;
+  if (!uri) throw new Error("Please define MONGODB_URI in .env.local");
+  return uri;
 }
 
-// Attach to global to survive hot reloads in dev
+// ---------------------------------------------------------------------------
+// Per-request scope (Workers)
+// ---------------------------------------------------------------------------
+
+type DbScope = {
+  connection?: Connection;
+  pending?: Promise<Connection>;
+};
+
+const scopeStorage = new AsyncLocalStorage<DbScope>();
+
+/** Runs `fn` with a fresh, empty database scope. */
+export function runInDbScope<T>(fn: () => T): T {
+  return scopeStorage.run({}, fn);
+}
+
+const SCOPED_OPTIONS = {
+  bufferCommands: false,
+  // A Free-plan Worker can hold about six connections at once per request,
+  // and the driver also keeps one monitoring socket per replica-set member
+  // (three on Atlas). Two pooled sockets keeps the total at five; a single
+  // request never needs more than a couple of queries in flight.
+  maxPoolSize: 2,
+  minPoolSize: 0,
+  // "poll" skips the extra round-trip-time sockets the streaming monitor
+  // opens; they would only add to the count above.
+  serverMonitoringMode: "poll" as const,
+  serverSelectionTimeoutMS: 5000,
+};
+
+const schemas = new Map<string, Schema>();
+
+async function connectScoped(scope: DbScope): Promise<Connection> {
+  if (scope.connection) return scope.connection;
+  scope.pending ??= (async () => {
+    const connection = mongoose.createConnection(mongodbUri(), SCOPED_OPTIONS);
+    // Register every known schema up front so populate() refs resolve on
+    // this connection exactly as they do on the global one.
+    for (const [name, schema] of schemas) connection.model(name, schema);
+    await connection.asPromise();
+    scope.connection = connection;
+    return connection;
+  })().catch((error) => {
+    // Let a later call in the same request retry rather than replay this.
+    scope.pending = undefined;
+    throw error;
+  });
+  return scope.pending;
+}
+
+// ---------------------------------------------------------------------------
+// Global connection (Node)
+// ---------------------------------------------------------------------------
+
 declare global {
   var _mongooseConn: typeof mongoose | null;
   var _mongoosePromise: Promise<typeof mongoose> | null;
 }
 
-export async function connectDB(): Promise<typeof mongoose> {
-  if (global._mongooseConn) return global._mongooseConn;
+async function connectGlobal(): Promise<Connection> {
+  if (global._mongooseConn) return global._mongooseConn.connection;
 
   if (!global._mongoosePromise) {
     global._mongoosePromise = mongoose
-      .connect(MONGODB_URI, {
+      .connect(mongodbUri(), {
         bufferCommands: false,
-        // Mongoose defaults to 100 sockets per process. That is sized for one
-        // long-lived server, not for serverless: every warm function instance
-        // holds its own pool, so a modest traffic spike multiplies 100 by the
-        // instance count and walks into Atlas's connection ceiling (500 on the
-        // free/shared tiers) — which fails as timeouts, not as an obvious
-        // "too many connections". A single request here never issues more than
-        // a handful of concurrent queries, so 10 is generous.
+        // Mongoose defaults to 100 sockets per process — sized for one
+        // long-lived server, not for many small instances each holding a
+        // pool against Atlas's 500-connection ceiling on the free tier.
         maxPoolSize: 10,
-        // Keeps a couple of sockets warm so a request that arrives on an idle
-        // instance doesn't pay the TCP + TLS handshake before its first query.
         minPoolSize: 1,
-        // Default is 30s. A page that cannot reach the database should fail to
-        // error.tsx quickly rather than hold the request open until the
-        // platform's own timeout kills it with nothing rendered.
+        // Fail fast to error.tsx instead of hanging for the default 30s.
         serverSelectionTimeoutMS: 5000,
       })
       .catch((error) => {
-        // Never cache a failed attempt. The cache lives on `global` so it
-        // survives hot reloads — which means a rejected promise would be
-        // replayed to every later caller, reporting the original error long
-        // after the cause (paused cluster, dropped wifi) was fixed. Clearing it
-        // lets the next call genuinely retry.
+        // Never cache a failed attempt, or every later caller would replay it.
         global._mongoosePromise = null;
         throw error;
       });
   }
 
   global._mongooseConn = await global._mongoosePromise;
-  return global._mongooseConn;
+  return global._mongooseConn.connection;
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/**
+ * Connects (or reuses the connection) for the current context and returns it.
+ * Call before touching any model; `.startSession()` on the result starts a
+ * transaction session on the right connection.
+ */
+export async function connectDB(): Promise<Connection> {
+  const scope = scopeStorage.getStore();
+  return scope ? connectScoped(scope) : connectGlobal();
+}
+
+function currentConnection(what: string): Connection {
+  const scope = scopeStorage.getStore();
+  if (!scope) return mongoose.connection;
+  if (!scope.connection) {
+    throw new Error(
+      `${what} was used before connectDB() in this request. Await connectDB() first.`,
+    );
+  }
+  return scope.connection;
+}
+
+/**
+ * The raw MongoDB client behind the current connection (what Better Auth and
+ * lib/users.ts talk to). Requires `await connectDB()` earlier in the request.
+ *
+ * Returned as `unknown` because mongoose pins its own nested `mongodb` driver,
+ * nominally distinct at the type level from the top-level one — callers cast
+ * once to the type they need.
+ */
+export function currentClient(): unknown {
+  const client = currentConnection("The MongoDB client").getClient();
+  if (!client) throw new Error("MongoDB is not connected. Await connectDB() first.");
+  return client;
+}
+
+/**
+ * Defines a model that follows the current connection: the request's own on
+ * Workers, the global one on Node. Exported in place of `mongoose.model(...)`
+ * so every `Product.find(...)` / `new Order(...)` call site stays unchanged.
+ */
+export function defineModel<T>(name: string, schema: Schema<T>): Model<T> {
+  schemas.set(name, schema as unknown as Schema);
+
+  const resolve = (): Model<T> => {
+    const scope = scopeStorage.getStore();
+    if (!scope) {
+      // The hot-reload guard: re-registering an existing name throws.
+      return (
+        (mongoose.models[name] as Model<T> | undefined) ??
+        mongoose.model<T>(name, schema)
+      );
+    }
+    const connection = currentConnection(`Model ${name}`);
+    return (
+      (connection.models[name] as Model<T> | undefined) ??
+      connection.model<T>(name, schema)
+    );
+  };
+
+  // A function target so `new Model(...)` can be trapped.
+  return new Proxy(function () {} as unknown as Model<T>, {
+    get(_target, property) {
+      const model = resolve();
+      const value = Reflect.get(model, property, model);
+      return typeof value === "function" ? value.bind(model) : value;
+    },
+    construct(_target, args) {
+      return Reflect.construct(resolve(), args);
+    },
+  });
 }

@@ -1,4 +1,5 @@
-import mongoose, { Schema } from "mongoose";
+import { Schema } from "mongoose";
+import { defineModel } from "@/lib/db";
 
 /**
  * The shop's own settings — the handful of facts the owner has to be able to
@@ -116,8 +117,6 @@ const settingsSchema = new Schema<ISettings>(
 // Hot-reload guard — without it dev throws OverwriteModelError.
 // NOTE: this also means schema edits don't take effect until the dev server
 // restarts, since the already-registered model is returned as-is.
-const Settings =
-  (mongoose.models.Settings as mongoose.Model<ISettings>) ||
-  mongoose.model<ISettings>("Settings", settingsSchema);
+const Settings = defineModel<ISettings>("Settings", settingsSchema);
 
 export default Settings;

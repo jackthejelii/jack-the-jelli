@@ -1,4 +1,5 @@
-import mongoose, { Schema } from "mongoose";
+import { Schema } from "mongoose";
+import { defineModel } from "@/lib/db";
 import { slugify } from "@/lib/slug";
 
 export interface ICategory {
@@ -28,8 +29,6 @@ categorySchema.pre("validate", function () {
 });
 
 // Hot-reload guard — without it dev throws OverwriteModelError.
-const Category =
-  (mongoose.models.Category as mongoose.Model<ICategory>) ||
-  mongoose.model<ICategory>("Category", categorySchema);
+const Category = defineModel<ICategory>("Category", categorySchema);
 
 export default Category;

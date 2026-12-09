@@ -1,6 +1,5 @@
 import type { Collection, Db, MongoClient, ObjectId } from "mongodb";
-import mongoose from "mongoose";
-import { connectDB } from "@/lib/db";
+import { connectDB, currentClient } from "@/lib/db";
 
 // Mirrors the shape Better Auth's MongoDB adapter writes to the `user`
 // collection — not a Mongoose model, since Better Auth owns this collection.
@@ -28,7 +27,7 @@ export async function getAuthDb(): Promise<Db> {
   // Same nominal-type workaround as lib/auth.ts: mongoose pins its own
   // nested `mongodb` driver, distinct at the type level (not at runtime)
   // from this repo's top-level `mongodb` package.
-  const client = mongoose.connection.getClient() as unknown as MongoClient;
+  const client = currentClient() as MongoClient;
   return client.db();
 }
 

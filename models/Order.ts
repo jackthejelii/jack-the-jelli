@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { defineModel } from "@/lib/db";
 import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
@@ -245,8 +246,6 @@ orderSchema.index({ guestEmail: 1, userId: 1, customerDeletedAt: 1 });
 // Hot-reload guard — without it dev throws OverwriteModelError.
 // NOTE: this also means schema edits don't take effect until the dev server
 // restarts, since the already-registered model is returned as-is.
-const Order =
-  (mongoose.models.Order as mongoose.Model<IOrder>) ||
-  mongoose.model<IOrder>("Order", orderSchema);
+const Order = defineModel<IOrder>("Order", orderSchema);
 
 export default Order;
