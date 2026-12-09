@@ -453,9 +453,12 @@ building new UI, match what's already in `app/` and `features/`.
 
 ## 11. Environment variables
 
-`.env.local` (gitignored). `.env.example` lists the full set. `.env.vercel` is a
-filled-in import file for Vercel's dashboard — **it holds real production secrets
-in plaintext, so it must never be committed or shared.**
+`.env.local` (gitignored). `.env.example` lists the full set. There is one
+environment: `.env.local` holds the live client accounts' values, so `npm run dev`
+reads and writes production data — label anything you create as a test and
+delete it afterwards. It differs from production only in `BETTER_AUTH_URL`
+(`http://localhost:3000`) and `DEV_INBOX` (your own address). **It holds real
+production secrets in plaintext, so it must never be committed or shared.**
 
 ```
 MONGODB_URI
