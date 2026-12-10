@@ -16,7 +16,10 @@ const CLIENT_ACCOUNT_ID = "21dacd67731571dbce2e267586301883";
  */
 export default defineConfig({
   accountId: CLIENT_ACCOUNT_ID,
-  worker: defineWorker({
+  // A function so Previews (`vinext-cloudflare previews deploy`) can point at
+  // their own resources. With isPreview false every value below is exactly
+  // what production had before.
+  worker: defineWorker(({ isPreview }) => ({
     name: "jack-the-jelli",
     // Wraps vinext's handler so each request gets its own DB connection.
     entrypoint: "./worker/index.ts",
@@ -30,6 +33,11 @@ export default defineConfig({
     // The shop's own domain (DNS on this account). www is not attached: a
     // zone Redirect Rule sends it to the apex, as Vercel did.
     domains: ["jackthejelli.com"],
+    // The bare workers.dev URL stays off (the shop is served only on its own
+    // domain), but workers.dev Preview URLs are on so a Preview gets a
+    // shareable `<preview>-jack-the-jelli.<subdomain>.workers.dev` link.
+    workersDev: false,
+    previewUrls: true,
     observability: {
       enabled: true,
       logs: { enabled: true },
@@ -45,7 +53,13 @@ export default defineConfig({
       IMAGES: bindings.images(),
       // Page and data cache. Pinned to the namespace on the client account so
       // deploys reuse it instead of trying to create it again.
-      VINEXT_KV_CACHE: bindings.kv({ id: "79822d38f9784e9d8186579821675028" }),
+      // Previews get their own namespace ("jack-the-jelli-preview-cache") so
+      // nothing a Preview renders can land in the live shop's cache.
+      VINEXT_KV_CACHE: bindings.kv({
+        id: isPreview
+          ? "23cbdd0aa7d94c6ba725a62c89769ad4"
+          : "79822d38f9784e9d8186579821675028",
+      }),
 
       // Runtime configuration. All declared as secrets so no value lives in
       // this file: locally they are read from .env.local, in production they
@@ -69,5 +83,5 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       DEV_INBOX: bindings.secret(),
     },
-  }),
+  })),
 });
