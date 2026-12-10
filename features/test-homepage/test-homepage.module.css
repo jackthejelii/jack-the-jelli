@@ -1,0 +1,407 @@
+/*
+ * Styles for the /test-homepage experiment ONLY.
+ *
+ * A CSS module on purpose: every class here is hashed and scoped to the
+ * components in features/test-homepage, so nothing leaks into app/globals.css
+ * or the live storefront. Deleting this folder and app/test-homepage removes
+ * the experiment completely.
+ */
+
+.root {
+  --th-bg: #050505;
+  --th-fg: #f4f4f2;
+  --th-dim: rgba(244, 244, 242, 0.55);
+  --th-line: rgba(244, 244, 242, 0.14);
+  --th-irid: linear-gradient(
+    100deg,
+    #ff2d55 0%,
+    #ffb86b 18%,
+    #f7f7f7 32%,
+    #39f3ff 48%,
+    #7b5cff 64%,
+    #ff4fd8 80%,
+    #ff2d55 100%
+  );
+
+  background: var(--th-bg);
+  color: var(--th-fg);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  min-height: 100dvh;
+}
+
+.display {
+  font-family: var(--font-th-display), var(--font-inter), sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+  line-height: 0.84;
+}
+
+.label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+/* Nav column: the short white rule sitting over each group in the reference. */
+.navCol {
+  position: relative;
+  padding-top: 10px;
+}
+.navCol::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--th-fg);
+}
+
+.navLink {
+  display: block;
+  transition: opacity 160ms ease;
+}
+.navLink:hover {
+  opacity: 0.55;
+}
+
+/* ---------------------------------------------------------------- Hero --- */
+
+.heroFrame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--th-line);
+  border-radius: 14px;
+  isolation: isolate;
+}
+
+/* Film grain over the chrome so it reads as a photograph, not a gradient. */
+.grain {
+  position: absolute;
+  inset: -50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: grainShift 0.9s steps(4) infinite;
+}
+
+@keyframes grainShift {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-6%, 4%);
+  }
+  50% {
+    transform: translate(5%, -3%);
+  }
+  75% {
+    transform: translate(-3%, -6%);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* Lifts the type off the brightest chrome without a visible scrim. */
+.heroShade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 42%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 22%);
+}
+
+/* CSS stand-in for the WebGL field when WebGL2 is unavailable. */
+.chromeFallback {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(40% 30% at 35% 45%, #f5f5f5 0%, transparent 60%),
+    conic-gradient(
+      from 120deg at 50% 50%,
+      #ff2d55,
+      #39f3ff,
+      #7b5cff,
+      #ffb86b,
+      #ff4fd8,
+      #ff2d55
+    );
+  filter: blur(40px) contrast(1.4);
+  opacity: 0.7;
+  animation: fallbackSpin 24s linear infinite;
+}
+@keyframes fallbackSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ctaBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: var(--th-fg);
+  color: #050505;
+  transition:
+    background 200ms ease,
+    color 200ms ease;
+}
+.ctaBox:hover {
+  background: #050505;
+  color: var(--th-fg);
+  box-shadow: inset 0 0 0 1px var(--th-fg);
+}
+
+/* Headline: each line rises out of its own mask on load. */
+.mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.04em;
+}
+.mask > span {
+  display: block;
+  animation: rise 1100ms cubic-bezier(0.2, 0.8, 0.1, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.fadeIn {
+  animation: fadeIn 900ms ease both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* RGB-split glitch that fires every few seconds on the hero headline. */
+.glitch {
+  position: relative;
+}
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.glitch::before {
+  color: #39f3ff;
+  animation: glitchA 5s infinite steps(1);
+}
+.glitch::after {
+  color: #ff2d55;
+  animation: glitchB 5s infinite steps(1);
+}
+@keyframes glitchA {
+  0%,
+  91%,
+  100% {
+    opacity: 0;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  92% {
+    opacity: 0.85;
+    transform: translate(-4px, 1px);
+    clip-path: inset(12% 0 58% 0);
+  }
+  94% {
+    opacity: 0.85;
+    transform: translate(3px, -2px);
+    clip-path: inset(62% 0 8% 0);
+  }
+  96% {
+    opacity: 0.85;
+    transform: translate(-2px, 0);
+    clip-path: inset(34% 0 40% 0);
+  }
+}
+@keyframes glitchB {
+  0%,
+  91%,
+  100% {
+    opacity: 0;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  92% {
+    opacity: 0.85;
+    transform: translate(4px, -1px);
+    clip-path: inset(48% 0 22% 0);
+  }
+  95% {
+    opacity: 0.85;
+    transform: translate(-3px, 2px);
+    clip-path: inset(6% 0 76% 0);
+  }
+  97% {
+    opacity: 0.85;
+    transform: translate(2px, 0);
+    clip-path: inset(70% 0 4% 0);
+  }
+}
+
+.showreel {
+  background: var(--th-fg);
+  color: #050505;
+  padding: 6px;
+}
+
+/* -------------------------------------------------------------- Marquee --- */
+
+.marquee {
+  display: flex;
+  overflow: hidden;
+  white-space: nowrap;
+  border-block: 1px solid var(--th-line);
+}
+.marqueeTrack {
+  display: flex;
+  flex-shrink: 0;
+  animation: marquee 38s linear infinite;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.iridText {
+  background: var(--th-irid);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: iridShift 8s linear infinite;
+}
+@keyframes iridShift {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.outlineText {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--th-fg);
+}
+
+/* ------------------------------------------------------------ Product card --- */
+
+.card {
+  position: relative;
+  display: block;
+  border: 1px solid var(--th-line);
+  border-radius: 10px;
+  background: #0c0c0c;
+  overflow: hidden;
+  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.1, 1);
+}
+/* An iridescent rim that only appears on hover. */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--th-irid);
+  background-size: 200% 100%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  animation: iridShift 6s linear infinite;
+  pointer-events: none;
+}
+.card:hover {
+  transform: translateY(-4px);
+}
+.card:hover::after {
+  opacity: 1;
+}
+.cardImage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #ececea;
+  overflow: hidden;
+}
+.cardImage img {
+  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.1, 1);
+}
+.card:hover .cardImage img {
+  transform: scale(1.06);
+}
+
+/* ------------------------------------------------------- Signature panels --- */
+
+.panel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--th-line);
+}
+.panel img {
+  transition:
+    transform 900ms cubic-bezier(0.2, 0.8, 0.1, 1),
+    filter 600ms ease;
+  filter: grayscale(0.35) contrast(1.1);
+}
+.panel:hover img {
+  transform: scale(1.05);
+  filter: grayscale(0) contrast(1.15);
+}
+.panelSheen {
+  position: absolute;
+  inset: 0;
+  background: var(--th-irid);
+  background-size: 200% 100%;
+  mix-blend-mode: overlay;
+  opacity: 0;
+  transition: opacity 500ms ease;
+  animation: iridShift 7s linear infinite;
+}
+.panel:hover .panelSheen {
+  opacity: 0.55;
+}
+.panelShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.75),
+    rgba(0, 0, 0, 0) 55%
+  );
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #111 0%, #1c1c1c 50%, #111 100%);
+  background-size: 200% 100%;
+  animation: iridShift 1.6s linear infinite;
+}
