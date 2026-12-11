@@ -1,24 +1,12 @@
 import type { Metadata } from "next";
-import { EB_Garamond, Inter } from "next/font/google";
 import "./globals.css";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 import RouteProgress from "@/components/layout/RouteProgress";
 import SmoothScroll from "@/components/layout/SmoothScroll";
 import { Toaster } from "@/components/ui/sonner";
+import { bodyFont, inter, titleFont } from "@/lib/fonts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-
-const garamond = EB_Garamond({
-  variable: "--font-garamond",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "600"],
-});
 
 export const metadata: Metadata = {
   // Lets `openGraph.images` (and any `alternates.canonical` added per page)
@@ -77,8 +65,11 @@ export default function RootLayout({
    rather than min-h-full: a percentage min-height needs a sized parent,
    and <html> no longer is one. */
   return (
-    <html lang="en" className={`${garamond.variable} ${inter.variable}`}>
-      <body className="text-primary m-0 flex min-h-dvh flex-col font-(--font-inter) antialiased">
+    <html
+      lang="en"
+      className={`${titleFont.variable} ${bodyFont.variable} ${inter.variable}`}
+    >
+      <body className="text-primary m-0 flex min-h-dvh flex-col font-sans antialiased">
         {/* Storefront chrome (nav + footer) lives in app/(storefront)/layout.tsx
             so /admin opts out by route rather than by a pathname check. */}
         {children}

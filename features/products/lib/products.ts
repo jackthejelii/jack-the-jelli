@@ -3,6 +3,7 @@ import { Types, type QueryFilter } from "mongoose";
 import { familiesForWord, hexFamilies, type ColorFamily } from "@/lib/color";
 import { connectDB } from "@/lib/db";
 import { escapeRegex, slugify } from "@/lib/slug";
+import { foldStyledText } from "@/lib/text";
 import { Category, Product, type IProduct } from "@/models";
 import {
   CATALOGUE_TAG,
@@ -97,7 +98,11 @@ function toProductDetail(product: LeanProduct): ProductDetail {
     // A category deleted out from under a product shouldn't crash the page.
     category: product.category?.name ?? "Uncategorised",
     price: product.price,
-    description: product.description,
+    // Also folded on save (models/Product.ts); this catches descriptions
+    // stored before that, so they render in the site font without a re-save.
+    description: product.description
+      ? foldStyledText(product.description)
+      : product.description,
     material: product.material,
     dimensions: product.dimensions,
     variants: (product.variants ?? []).map((variant) => ({

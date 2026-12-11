@@ -17,7 +17,10 @@
   /* Shadcn standard theme mapping */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* next/font sets --font-garamond and --font-inter on <html> (app/layout.tsx).
+  /* lib/fonts.ts sets --font-title (titles), --font-body (Fragile Bombers,
+     everything else) and --font-inter (font-plain) on <html>. They replaced EB Garamond as titles, which the history below
+     still names; the fallback-inside-var() rule applies unchanged.
+     next/font sets --font-garamond and --font-inter on <html> (app/layout.tsx).
      The fallback goes *inside* var(), not after it: app/global-error.tsx renders
      its own <html> with no next/font, so --font-garamond is undefined there, and
      `var(--font-garamond), Georgia` would make the whole declaration invalid at
@@ -25,9 +28,13 @@
      --font-serif has to be declared here at all — left out, Tailwind's own
      default (a Georgia stack) silently supplies it, which is what kept EB
      Garamond off every page despite being loaded on all of them. */
-  --font-sans: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
-  --font-serif: var(--font-garamond, Georgia), "Times New Roman", serif;
-  --font-heading: var(--font-garamond, Georgia), "Times New Roman", serif;
+  --font-sans: var(--font-body, ui-sans-serif), system-ui, sans-serif;
+  --font-accent: var(--font-body, ui-sans-serif), system-ui, sans-serif;
+  /* Forms and must-read information (prices, delivery, materials, receipts,
+     policies) stay in a plain sans. */
+  --font-plain: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
+  --font-serif: var(--font-title, ui-sans-serif), system-ui, sans-serif;
+  --font-heading: var(--font-title, ui-sans-serif), system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -203,6 +210,34 @@
   }
   html {
     @apply font-sans;
+    /* The display faces ship one weight; no smeared fake bold. Inter's 600
+       is a real file, so font-semibold still works where it applies. */
+    font-synthesis: none;
+  }
+  /* Every title is in the title face (Quadrangle), even one written without font-serif or
+     font-heading. In the base layer, so a font utility on the element still
+     wins. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+  }
+  /* Button text is short uppercase UI copy: the accent face (font-accent).
+     Base layer, so a font utility on a given button still wins. */
+  button {
+    @apply font-accent;
+    font-synthesis: none;
+  }
+  /* Forms read plain end to end, their buttons included. */
+  form,
+  form button,
+  input,
+  textarea,
+  select {
+    @apply font-plain;
   }
 }
 
@@ -232,6 +267,8 @@ body::-webkit-scrollbar {
    600 is the only Inter weight above 400 that is actually loaded — see the
    font note in app/layout.tsx. */
 @utility label-caps {
+  font-family: var(--font-accent);
+  font-synthesis: none;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;

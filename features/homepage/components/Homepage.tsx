@@ -2,26 +2,31 @@ import { Suspense } from "react";
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import AppLink from "@/components/layout/AppLink";
-import ChromeField from "@/features/test-homepage/components/ChromeField";
-import ShowreelCard from "@/features/test-homepage/components/ShowreelCard";
-import TestDrop, {
-  TestDropSkeleton,
-} from "@/features/test-homepage/components/TestDrop";
-import { display } from "@/features/test-homepage/lib/fonts";
-import styles from "@/features/test-homepage/test-homepage.module.css";
+import Logo from "@/components/layout/Logo";
+import UserMenu from "@/components/layout/UserMenu";
+import CartButton from "@/features/cart/components/CartButton";
+import ChromeField from "@/features/homepage/components/ChromeField";
+import MobileMenu from "@/features/homepage/components/MobileMenu";
+import ShowreelCard from "@/features/homepage/components/ShowreelCard";
+import HomeDrop, {
+  HomeDropSkeleton,
+} from "@/features/homepage/components/HomeDrop";
+import styles from "@/features/homepage/homepage.module.css";
 import flameImage from "@/public/FlameWallet.jpg";
 import regularImage from "@/public/RegularWallet.webp";
 
 /**
- * EXPERIMENT — a redesign study for the homepage, served at /test-homepage.
+ * The homepage (`/`, rendered from app/(home)/page.tsx).
  *
  * Direction: liquid iridescent chrome, glitch, heavy grotesk type on black,
- * small tracked uppercase labels under short white rules.
+ * small tracked uppercase labels under short white rules. Approved by the
+ * client from the /test-homepage preview on 2026-12-11.
  *
- * Fully self-contained: it renders its own nav and footer (the route sits
- * outside the (storefront) group), styles come from a CSS module, and the only
- * shared code it touches is read-only (product queries, AppLink, ProductImage).
- * To remove it, delete app/test-homepage and features/test-homepage.
+ * It brings its own nav and footer, which is why `/` lives in the (home)
+ * route group instead of (storefront): the storefront NavBar and Footer would
+ * otherwise stack on top of this one. The account menu and cart button are
+ * mounted in the hero nav below; the cart sheet itself is mounted by
+ * app/(home)/layout.tsx. Styles come from homepage.module.css.
  */
 
 const NAV = [
@@ -56,9 +61,9 @@ const TICKER = [
   "Faux leather",
 ];
 
-export default function TestHomepage() {
+export default function Homepage() {
   return (
-    <div className={`${styles.root} ${display.variable}`}>
+    <div className={styles.root}>
       {/* ================================================================ HERO */}
       <div className="p-2 md:p-3">
         <header
@@ -70,18 +75,21 @@ export default function TestHomepage() {
 
           <div className="relative z-10 flex h-full flex-col p-4 md:p-6">
             {/* Top bar */}
-            <nav className="grid grid-cols-[1fr_auto] items-start gap-6 md:grid-cols-[1.3fr_1fr_0.8fr_0.8fr_auto] md:gap-8">
+            <nav className="grid grid-cols-[1fr_auto] items-start gap-6 md:grid-cols-[auto_1fr_1fr_auto] md:gap-8 lg:grid-cols-[1.3fr_1fr_0.8fr_0.8fr_auto]">
               <AppLink
-                href="/test-homepage"
-                className={`${styles.display} text-[22px] leading-none tracking-[-0.03em] md:text-[26px]`}
+                href="/"
+                aria-label="Jack The Jelli, home"
+                className="block h-10 w-fit shrink-0 md:h-12 [&_img]:h-full [&_img]:w-auto [&_img]:max-w-none [&_img]:[filter:invert(1)_drop-shadow(0_1px_6px_rgba(0,0,0,0.55))]"
               >
-                Jack The Jelli
+                {/* logo.svg is a fixed #000000 fill; invert it to white for the
+                    black hero. Alt is empty because the link carries the name. */}
+                <Logo alt="" priority />
               </AppLink>
 
               {NAV.map((col) => (
                 <div
                   key={col.label}
-                  className={`${styles.navCol} ${styles.label} hidden md:block`}
+                  className={`${styles.navCol} ${styles.label} hidden md:block ${col.label === "Bangladesh" ? "md:hidden lg:block" : ""}`}
                 >
                   <p>{col.label}</p>
                   {col.lines?.map((line) => (
@@ -101,27 +109,28 @@ export default function TestHomepage() {
                 </div>
               ))}
 
-              <AppLink
-                href="/collection"
-                className={`${styles.ctaBox} ${styles.label} h-10 w-36 md:h-14 md:w-48`}
-              >
-                Shop the drop
-                <ArrowUpRight
-                  className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
-                  strokeWidth={2}
-                />
-              </AppLink>
+              <div className="flex items-center gap-4 md:gap-5">
+                {/* The storefront's own account and cart controls, so the
+                    homepage keeps them without the storefront nav bar. Same
+                    Suspense boundaries as NavBar, for the same reason: both
+                    read browser/session state and can't be prerendered. */}
+                <UserMenu variant="home" />
+                <Suspense fallback={<div className="size-6" aria-hidden />}>
+                  <CartButton />
+                </Suspense>
+                <MobileMenu />
+                <AppLink
+                  href="/collection"
+                  className={`${styles.ctaBox} ${styles.label} hidden h-14 w-48 md:inline-flex`}
+                >
+                  Shop the drop
+                  <ArrowUpRight
+                    className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                    strokeWidth={2}
+                  />
+                </AppLink>
+              </div>
             </nav>
-
-            {/* Tags */}
-            <ul
-              className={`${styles.label} ${styles.fadeIn} mt-10 space-y-0.5 md:mt-16 md:ml-[15%]`}
-              style={{ "--d": "700ms" } as React.CSSProperties}
-            >
-              <li>/ Faux leather</li>
-              <li>/ Hand-embossed</li>
-              <li>/ Everyday carry</li>
-            </ul>
 
             {/* Bottom: headline + showreel */}
             <div className="mt-auto flex items-end justify-between gap-6">
@@ -206,8 +215,8 @@ export default function TestHomepage() {
             View all <ArrowUpRight className="h-3 w-3" />
           </AppLink>
         </div>
-        <Suspense fallback={<TestDropSkeleton />}>
-          <TestDrop />
+        <Suspense fallback={<HomeDropSkeleton />}>
+          <HomeDrop />
         </Suspense>
       </section>
 

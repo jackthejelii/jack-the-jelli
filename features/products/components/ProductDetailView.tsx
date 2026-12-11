@@ -151,12 +151,12 @@ export default function ProductDetailView({
             <h1 className="text-foreground mt-2 font-serif text-[40px] leading-[1.2] tracking-tight md:text-[56px] md:leading-[1.1]">
               {product.name}
             </h1>
-            <p className="text-foreground mt-4 text-[18px] leading-[1.6]">
+            <p className="font-plain text-foreground mt-4 text-[18px] leading-[1.6]">
               {formatPrice(product.price)}
             </p>
 
             {product.description && (
-              <div className="border-outline-variant/40 mt-8 border-t pt-6">
+              <div className="font-plain border-outline-variant/40 mt-8 border-t pt-6">
                 <p className="text-on-surface-variant text-[16px] leading-[1.6]">
                   {product.description}
                 </p>

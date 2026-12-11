@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import FeaturedSection from "@/features/homepage/components/FeaturedSection";
-import HeroSection from "@/features/homepage/components/HeroSection";
-import ProductSection from "@/features/homepage/components/ProductSection";
+import Homepage from "@/features/homepage/components/Homepage";
 import JsonLd from "@/features/seo/components/JsonLd";
 import { getSettings } from "@/lib/settings";
 import {
@@ -37,11 +35,7 @@ export default async function Home() {
         schema={organizationSchema({ contactEmail, contactPhone, instagram })}
       />
       <JsonLd schema={websiteSchema()} />
-      <HeroSection />
-      <div id="collection">
-        <ProductSection />
-      </div>
-      <FeaturedSection />
+      <Homepage />
     </>
   );
 }

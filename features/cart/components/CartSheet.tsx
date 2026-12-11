@@ -124,7 +124,7 @@ export default function CartSheet({
               ))}
             </ul>
 
-            <div className="border-outline-variant/20 border-t px-6 py-6">
+            <div className="font-plain border-outline-variant/20 border-t px-6 py-6">
               <div className="flex items-baseline justify-between">
                 <span className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
                   Subtotal

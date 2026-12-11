@@ -66,7 +66,7 @@ export default function CheckoutSummary({
   const shortfall = amountToFreeDelivery(subtotal, rates.freeDeliveryThreshold);
 
   return (
-    <aside className="border-outline-variant bg-surface-container-low border p-6 md:p-8 lg:sticky lg:top-32">
+    <aside className="font-plain border-outline-variant bg-surface-container-low border p-6 md:p-8 lg:sticky lg:top-32">
       <h2 className="text-foreground font-serif text-[28px] leading-tight tracking-tight">
         Order Summary
       </h2>

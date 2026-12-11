@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
+import styles from "./home-login.module.css";
 
 /**
  * Split on any whitespace rather than a literal space: a name of "\t" splits
@@ -32,7 +33,12 @@ function initials(name: string | null | undefined) {
     .join("");
 }
 
-export default function UserMenu() {
+export default function UserMenu({
+  variant = "default",
+}: {
+  /** "home" restyles the signed-out Login button for the dark homepage nav. */
+  variant?: "default" | "home";
+}) {
   const router = useRouter();
   const { data, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -79,7 +85,11 @@ export default function UserMenu() {
       // persistent chrome, so a live region here would only add noise to every
       // page load.
       <div
-        className="session-placeholder flex size-8 items-center justify-center"
+        className={`session-placeholder flex items-center justify-center ${
+          // The home Login box is 44px tall (44x44 on mobile); match its
+          // height so the nav row doesn't jump when the session resolves.
+          variant === "home" ? "h-11 min-w-11" : "size-8"
+        }`}
         aria-hidden="true"
       >
         <Loader2 className="text-muted-foreground size-4 animate-spin" />
@@ -88,6 +98,22 @@ export default function UserMenu() {
   }
 
   if (!data) {
+    if (variant === "home") {
+      return (
+        <AppLink href="/login" className={styles.login}>
+          <User
+            className={`${styles.icon} size-4 max-sm:size-5`}
+            aria-hidden="true"
+          />
+          {/* data-text feeds the RGB-split ghosts; sr-only below 40rem keeps
+              "Login" as the accessible name once only the icon shows. */}
+          <span data-text="Login" className={`${styles.text} max-sm:sr-only`}>
+            Login
+          </span>
+        </AppLink>
+      );
+    }
+
     return (
       <Button
         asChild

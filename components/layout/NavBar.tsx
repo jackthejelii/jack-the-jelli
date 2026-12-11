@@ -48,7 +48,7 @@ export default async function NavBar() {
               <AppLink
                 key={link.href}
                 href={link.href}
-                className="text-foreground hover:text-on-surface-variant ease-editorial text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-(--motion-quick)"
+                className="font-accent text-foreground hover:text-on-surface-variant ease-editorial text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-(--motion-quick)"
               >
                 {link.label}
               </AppLink>

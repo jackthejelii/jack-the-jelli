@@ -180,11 +180,15 @@ productSchema.index({ "variants.sku": 1 }, { unique: true });
 // the short version is that "𝐂𝐚𝐮𝐭𝐢𝐨𝐧 𝐘𝐞𝐥𝐥𝐨𝐰" contains no letter "C", so search
 // cannot find it and EB Garamond cannot draw it.
 //
-// Only `name` and `variants[].color` — the short identity fields. `description`
-// is left alone on purpose: it is prose someone wrote, and folding is a poor
-// trade there against the chance of rewriting a character they meant.
+// `name`, `variants[].color` and, since 2026-12-11, `description`. The
+// description was first left alone as prose someone wrote, but in practice it
+// is pasted from the same caption generators: whole paragraphs in 𝐛𝐨𝐥𝐝
+// codepoints that every font on the site lacks, so they rendered in a fallback
+// maths font. foldStyledText only rewrites letters and digits that fold to
+// plain ASCII, so emoji, accents, "™" and "½" survive untouched.
 productSchema.pre("validate", function () {
   if (this.name) this.name = foldStyledText(this.name);
+  if (this.description) this.description = foldStyledText(this.description);
   for (const variant of this.variants ?? []) {
     if (variant.color) variant.color = foldStyledText(variant.color);
   }

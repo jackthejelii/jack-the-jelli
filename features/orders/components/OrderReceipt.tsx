@@ -14,7 +14,7 @@ export default function OrderReceipt({ order }: { order: OrderDTO }) {
   const { shippingAddress: address } = order;
 
   return (
-    <div className="border-outline-variant/20 border">
+    <div className="font-plain border-outline-variant/20 border">
       <ul className="divide-outline-variant/20 divide-y">
         {order.items.map((item) => (
           <li

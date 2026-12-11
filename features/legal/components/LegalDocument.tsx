@@ -33,7 +33,7 @@ export default function LegalDocument({
 
       <article
         className={[
-          "text-on-surface-variant text-[16px] leading-relaxed",
+          "font-plain text-on-surface-variant text-[16px] leading-relaxed",
           // Section headings.
           "[&_h2]:text-foreground [&_h2]:mt-12 [&_h2]:mb-4 [&_h2]:font-serif [&_h2]:text-[24px] [&_h2]:leading-tight [&_h2]:first:mt-0",
           "[&_h3]:text-foreground [&_h3]:mt-8 [&_h3]:mb-3 [&_h3]:text-[16px]",

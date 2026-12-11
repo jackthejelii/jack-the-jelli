@@ -5,14 +5,14 @@ import {
   getFeaturedProducts,
   getPublicProducts,
 } from "@/features/products/lib/products";
-import styles from "@/features/test-homepage/test-homepage.module.css";
+import styles from "@/features/homepage/homepage.module.css";
 
 /**
  * Real products from the live catalogue, read through the same query helpers
  * the storefront uses (read-only). Featured pieces first; if nothing is
  * flagged, the first page of the published catalogue instead.
  */
-export default async function TestDrop() {
+export default async function HomeDrop() {
   let products = await getFeaturedProducts(8);
   if (products.length === 0) {
     products = (await getPublicProducts({})).products.slice(0, 8);
@@ -81,7 +81,7 @@ export default async function TestDrop() {
   );
 }
 
-export function TestDropSkeleton() {
+export function HomeDropSkeleton() {
   return (
     <ul className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
       {Array.from({ length: 4 }).map((_, i) => (

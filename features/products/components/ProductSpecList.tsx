@@ -43,7 +43,7 @@ export default function ProductSpecList({
   ];
 
   return (
-    <dl className="border-outline-variant/40 mt-8 border-b">
+    <dl className="font-plain border-outline-variant/40 mt-8 border-b">
       {rows.map((row) => (
         <div
           key={row.label}

@@ -1,13 +1,18 @@
 /*
- * Styles for the /test-homepage experiment ONLY.
+ * Styles for the homepage (features/homepage/components/Homepage.tsx).
  *
  * A CSS module on purpose: every class here is hashed and scoped to the
- * components in features/test-homepage, so nothing leaks into app/globals.css
- * or the live storefront. Deleting this folder and app/test-homepage removes
- * the experiment completely.
+ * homepage components, so nothing leaks into app/globals.css or the rest of
+ * the storefront, which still uses the light editorial theme.
  */
 
 .root {
+  /* Re-points the theme's foreground token at white for everything inside the
+     homepage, so the shared UserMenu and CartButton (which use
+     text-foreground) read on black. Their dropdown and the cart sheet are
+     portalled to <body>, so they keep the normal light theme. */
+  --foreground: #f4f4f2;
+
   --th-bg: #050505;
   --th-fg: #f4f4f2;
   --th-dim: rgba(244, 244, 242, 0.55);
@@ -25,19 +30,21 @@
 
   background: var(--th-bg);
   color: var(--th-fg);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   min-height: 100dvh;
 }
 
 .display {
-  font-family: var(--font-th-display), var(--font-inter), sans-serif;
-  font-weight: 800;
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-weight: 400;
   text-transform: uppercase;
   letter-spacing: -0.045em;
   line-height: 0.84;
 }
 
 .label {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-synthesis: none;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -118,6 +125,14 @@
     linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 42%),
     linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 22%);
 }
+/* Small screens: a deeper top scrim so the logo holds against bright chrome. */
+@media (max-width: 47.99rem) {
+  .heroShade {
+    background:
+      linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 42%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0) 26%);
+  }
+}
 
 /* CSS stand-in for the WebGL field when WebGL2 is unavailable. */
 .chromeFallback {
@@ -145,7 +160,9 @@
 }
 
 .ctaBox {
-  display: inline-flex;
+  /* Hidden below md. Display lives here, not in a Tailwind `hidden` class,
+     because unlayered module CSS beats Tailwind's layered utilities. */
+  display: none;
   align-items: center;
   justify-content: center;
   position: relative;
@@ -154,6 +171,11 @@
   transition:
     background 200ms ease,
     color 200ms ease;
+}
+@media (min-width: 48rem) {
+  .ctaBox {
+    display: inline-flex;
+  }
 }
 .ctaBox:hover {
   background: #050505;

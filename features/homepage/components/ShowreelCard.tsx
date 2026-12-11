@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import styles from "@/features/test-homepage/test-homepage.module.css";
+import styles from "@/features/homepage/homepage.module.css";
 
 /**
  * The "SHOWREEL" card in the hero's bottom-right corner.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import styles from "@/features/test-homepage/test-homepage.module.css";
+import styles from "@/features/homepage/homepage.module.css";
 
 /**
  * Liquid iridescent chrome, drawn by a small WebGL2 fragment shader.
