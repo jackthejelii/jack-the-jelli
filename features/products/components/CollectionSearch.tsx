@@ -12,7 +12,6 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   RECENT_SEARCHES_KEY,
   RECENT_SEARCHES_LIMIT,
@@ -327,12 +326,12 @@ export default function CollectionSearch({
 
   const rowClasses = (index: number) =>
     `flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left transition-colors duration-150 ${
-      index === activeIndex ? "bg-surface-container" : ""
+      index === activeIndex ? "bg-white/[0.07]" : ""
     }`;
 
   return (
     <div
-      className="relative w-full sm:max-w-xs"
+      className="relative w-full"
       onBlur={(e) => {
         // Focus genuinely leaving the widget, not moving inside it.
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -344,7 +343,7 @@ export default function CollectionSearch({
         <button
           type="submit"
           aria-label="Search"
-          className="absolute top-1/2 left-0 -translate-y-1/2"
+          className="absolute top-1/2 left-3 z-10 -translate-y-1/2"
         >
           <Search className="text-on-surface-variant h-4 w-4" />
         </button>
@@ -370,14 +369,14 @@ export default function CollectionSearch({
           aria-autocomplete="list"
           aria-activedescendant={activeId}
           autoComplete="off"
-          className="border-secondary h-auto rounded-none border-0 border-b bg-transparent py-1.5 pr-6 pl-6 text-[16px] shadow-none focus-visible:ring-0"
+          className="border-border hover:border-foreground focus-visible:border-foreground h-11 rounded-none border bg-transparent py-2 pr-9 pl-9 text-[15px] shadow-none focus-visible:ring-0 md:text-[15px] dark:bg-transparent"
         />
         {search && (
           <button
             type="button"
             onClick={clearSearch}
             aria-label="Clear search"
-            className="absolute top-1/2 right-0 -translate-y-1/2"
+            className="absolute top-1/2 right-3 -translate-y-1/2"
           >
             <X className="text-on-surface-variant h-4 w-4" />
           </button>
@@ -394,21 +393,21 @@ export default function CollectionSearch({
           /* max-h: a matched category can pull in a full six rows plus the
              footer, which ran off the bottom of the viewport at the top of the
              page. Scroll inside the panel rather than off the screen. */
-          className="bg-background absolute top-full left-0 z-50 mt-px max-h-[min(60vh,28rem)] w-full overflow-y-auto border border-[rgba(138,121,104,0.2)] shadow-[0_8px_30px_rgba(0,0,0,0.06)] sm:w-[24rem]"
+          className="bg-popover border-border absolute top-full left-0 z-50 mt-1 max-h-[min(60vh,28rem)] w-full overflow-y-auto border sm:w-[max(100%,24rem)]"
         >
           {showSkeleton &&
             [0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                <Skeleton className="size-10 rounded-none" />
+                <span className="chrome-skeleton size-10 shrink-0" />
                 <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3.5 w-2/3 rounded-none" />
-                  <Skeleton className="h-3 w-1/4 rounded-none" />
+                  <span className="chrome-skeleton block h-3.5 w-2/3" />
+                  <span className="chrome-skeleton block h-3 w-1/4" />
                 </div>
               </div>
             ))}
 
           {showEmpty && (
-            <p className="text-on-surface-variant px-3 py-4 text-[14px]">
+            <p className="text-on-surface-variant font-plain px-3 py-4 text-[14px]">
               {results.colorFamilies.length
                 ? // The query was understood, the colour just isn't in stock.
                   // Saying so is the difference between a search that failed
@@ -420,7 +419,7 @@ export default function CollectionSearch({
 
           {rows.some((row) => row.kind === "recent") && (
             <div role="group" aria-label="Recent searches">
-              <div className="text-on-surface-variant flex items-center justify-between px-3 pt-3 pb-1 text-[11px] font-semibold tracking-widest uppercase">
+              <div className="text-on-surface-variant chrome-label flex items-center justify-between px-3 pt-3 pb-1">
                 <span>Recent</span>
                 <button
                   type="button"
@@ -494,10 +493,10 @@ export default function CollectionSearch({
                     }}
                     className={rowClasses(index)}
                   >
-                    <span className="text-foreground font-serif text-[15px]">
+                    <span className="text-foreground font-plain text-[14px]">
                       {highlightMatch(row.category.name, query)}
                     </span>
-                    <span className="text-on-surface-variant ml-auto text-[11px] tracking-widest uppercase">
+                    <span className="text-on-surface-variant chrome-label ml-auto">
                       Category
                     </span>
                   </div>
@@ -510,7 +509,7 @@ export default function CollectionSearch({
             <div
               role="group"
               aria-label="Products"
-              className="border-t border-[rgba(138,121,104,0.2)] first:border-t-0"
+              className="border-border border-t first:border-t-0"
             >
               {rows.map((row, index) =>
                 row.kind !== "product" ? null : (
@@ -526,7 +525,7 @@ export default function CollectionSearch({
                     }}
                     className={rowClasses(index)}
                   >
-                    <div className="bg-surface-container relative size-10 shrink-0 overflow-hidden">
+                    <div className="relative size-10 shrink-0 overflow-hidden bg-[#ececea]">
                       <Image
                         src={row.product.thumbnail || "/image-placeholder.jpg"}
                         alt=""
@@ -539,10 +538,10 @@ export default function CollectionSearch({
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-foreground truncate font-serif text-[15px] leading-[1.5]">
+                      <p className="text-foreground font-plain truncate text-[14px] leading-[1.5]">
                         {highlightMatch(row.product.name, query)}
                       </p>
-                      <p className="text-on-surface-variant flex items-center gap-1.5 text-[13px] leading-[1.5]">
+                      <p className="text-on-surface-variant font-plain flex items-center gap-1.5 text-[13px] leading-[1.5]">
                         <span>{formatPrice(row.product.price)}</span>
                         {/* Why this row is here at all. Searching "yellow"
                             and being handed "Flame Bifold — Croc" reads as a
@@ -552,7 +551,7 @@ export default function CollectionSearch({
                           <>
                             <span
                               aria-hidden
-                              className="size-2.5 shrink-0 border border-[rgba(138,121,104,0.35)]"
+                              className="border-border size-2.5 shrink-0 border"
                               style={{
                                 background: row.product.matchedColor.hex,
                               }}
@@ -582,8 +581,8 @@ export default function CollectionSearch({
                   e.preventDefault();
                   activateRow(row);
                 }}
-                className={`text-foreground cursor-pointer border-t border-[rgba(138,121,104,0.2)] px-3 py-3 text-center text-[12px] font-semibold tracking-widest uppercase transition-colors duration-150 ${
-                  index === activeIndex ? "bg-surface-container" : ""
+                className={`text-foreground chrome-label border-border cursor-pointer border-t px-3 py-3.5 text-center transition-colors duration-150 ${
+                  index === activeIndex ? "bg-white/[0.07]" : ""
                 }`}
               >
                 See all {row.total} results →
@@ -603,8 +602,8 @@ export default function CollectionSearch({
                   e.preventDefault();
                   activateRow(row);
                 }}
-                className={`text-foreground cursor-pointer border-t border-[rgba(138,121,104,0.2)] px-3 py-3 text-center text-[12px] font-semibold tracking-widest uppercase transition-colors duration-150 ${
-                  index === activeIndex ? "bg-surface-container" : ""
+                className={`text-foreground chrome-label border-border cursor-pointer border-t px-3 py-3.5 text-center transition-colors duration-150 ${
+                  index === activeIndex ? "bg-white/[0.07]" : ""
                 }`}
               >
                 Browse all pieces →

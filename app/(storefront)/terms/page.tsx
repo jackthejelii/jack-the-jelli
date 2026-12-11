@@ -30,6 +30,7 @@ export default async function TermsOfServicePage() {
 
   return (
     <LegalDocument
+      eyebrow="(04) — The fine print"
       title="Terms of Service"
       intro="The agreement between you and us when you order a piece from this shop."
     >

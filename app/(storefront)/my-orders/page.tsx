@@ -31,26 +31,24 @@ export default async function MyOrdersPage({
   ]);
 
   return (
-    <div className="mx-auto max-w-4xl px-5 pt-32 pb-32 md:px-16 md:pt-40">
-      <header className="border-outline-variant/20 flex flex-wrap items-end justify-between gap-6 border-b pb-8">
+    <div className="mx-auto max-w-6xl px-5 pt-32 pb-32 md:px-10 md:pt-40">
+      <header className="border-border flex flex-wrap items-end justify-between gap-6 border-b pb-10">
         <div>
-          <p className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
-            Account
-          </p>
-          <h1 className="text-foreground mt-4 font-serif text-[40px] leading-[1.1] tracking-tight md:text-[48px]">
-            My Orders
+          <p className="chrome-label text-white/55">(01) — Account</p>
+          <h1 className="chrome-display mt-3 text-[clamp(3rem,9vw,7.5rem)]">
+            My orders
           </h1>
-          <p className="text-on-surface-variant mt-3 text-[16px] leading-relaxed">
+          <p className="mt-5 text-[15px] leading-relaxed text-white/65">
             Every order placed with this account, newest first.
           </p>
         </div>
 
         {orders.length > 0 && (
           <p className="text-right">
-            <span className="text-foreground block font-serif text-[20px] leading-none tabular-nums">
+            <span className="chrome-display chrome-outline-text block text-[clamp(3rem,7vw,5.5rem)] tabular-nums">
               {String(orders.length).padStart(2, "0")}
             </span>
-            <span className="text-on-surface-variant mt-2 block text-[12px] font-semibold tracking-[0.1em] uppercase">
+            <span className="chrome-label mt-3 block text-white/55">
               {orders.length === 1 ? "Order" : "Orders"}
             </span>
           </p>
@@ -58,11 +56,11 @@ export default async function MyOrdersPage({
       </header>
 
       {claimed === "1" && orders.length > 0 && (
-        <div className="border-outline-variant/20 bg-surface-container-low/40 mt-8 border px-6 py-5">
-          <p className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
+        <div className="chrome-panel mt-8 px-6 py-5">
+          <p className="chrome-label chrome-irid-text w-fit">
             Added to your account
           </p>
-          <p className="text-foreground mt-2 text-[15px] leading-relaxed">
+          <p className="mt-2 text-[15px] leading-relaxed text-white/75">
             Your order now lives here, alongside every future one.
           </p>
         </div>

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import MessageScreen, {
-  messageScreenActionClass,
+  messageScreenCtaClass,
 } from "@/components/layout/MessageScreen";
 import { isAdmin } from "@/lib/auth-guard";
 import { getSettings, isStorefrontClosed } from "@/lib/settings";
@@ -86,16 +86,21 @@ async function MaintenanceNotice({
   if (await isAdmin()) return <>{children}</>;
 
   return (
-    <MessageScreen
-      standalone
-      eyebrow="Back soon"
-      title="We're closed for a moment"
-      description={message}
-      actions={
-        <Link href="/track" className={messageScreenActionClass}>
-          Track An Order
-        </Link>
-      }
-    />
+    <>
+      {/* The notice replaces the layout, theme marker included, so it brings
+          its own — see the CHROME THEME block in app/globals.css. */}
+      <div className="theme-chrome contents" />
+      <MessageScreen
+        standalone
+        eyebrow="Back soon"
+        title="We're closed for a moment"
+        description={message}
+        actions={
+          <Link href="/track" className={messageScreenCtaClass}>
+            Track An Order
+          </Link>
+        }
+      />
+    </>
   );
 }

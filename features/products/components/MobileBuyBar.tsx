@@ -49,17 +49,17 @@ export default function MobileBuyBar({
         // `pb-[env(safe-area-inset-bottom)]` keeps the button clear of the home
         // indicator on a notched phone, where a flush-bottom bar is partially
         // untappable.
-        "bg-background border-outline-variant/40 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+        "border-border fixed inset-x-0 bottom-0 z-40 border-t bg-[#050505] pb-[env(safe-area-inset-bottom)] lg:hidden"
       }
     >
-      <div className="flex items-center justify-between gap-4 px-5 py-3">
+      <div className="flex items-center justify-between gap-4 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-foreground text-[17px] leading-tight tabular-nums">
+          <p className="font-plain text-foreground text-[17px] leading-tight tabular-nums">
             {formatPrice(price)}
           </p>
           {/* truncate, so a long colourway name pushes the button off the row
               rather than wrapping the bar to two lines mid-scroll. */}
-          <p className="text-on-surface-variant label-caps mt-1 truncate">
+          <p className="chrome-label mt-1 truncate text-white/60">
             {soldOut ? "Sold out" : colorway.color}
           </p>
         </div>

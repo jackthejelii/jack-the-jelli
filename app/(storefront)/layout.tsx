@@ -28,6 +28,8 @@ export default function StorefrontLayout({
     // nav bar and a cart button over it would be inviting the visitor to do
     // the one thing the shop has just said it cannot do.
     <MaintenanceGate>
+      {/* Turns on the chrome theme (tokens + portals) — see app/globals.css. */}
+      <div className="theme-chrome contents" />
       <NavBar />
       {/* Inside <main>, not around it: the fade wrapper remounts on every route
           change, and the landmark itself has to stay put. */}

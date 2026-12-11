@@ -91,7 +91,7 @@ export default function MobileNav() {
             <SheetClose asChild key={link.href}>
               <AppLink
                 href={link.href}
-                className="border-outline-variant/20 text-foreground hover:text-on-surface-variant ease-editorial border-b py-5 font-serif text-[22px] leading-tight tracking-tight transition-colors duration-(--motion-quick)"
+                className="border-border text-foreground ease-editorial chrome-display border-b py-5 text-[32px] transition-opacity duration-(--motion-quick) hover:opacity-55"
               >
                 {link.label}
               </AppLink>

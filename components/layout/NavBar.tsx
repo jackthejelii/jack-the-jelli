@@ -26,7 +26,7 @@ export default async function NavBar() {
   const { freeDeliveryThreshold } = await getSettings();
 
   return (
-    <nav className="border-border scrollbar-lock-safe bg-background/60 fixed inset-x-0 top-0 z-50 h-24 border-b backdrop-blur-md">
+    <nav className="border-border scrollbar-lock-safe bg-background/70 fixed inset-x-0 top-0 z-50 h-24 border-b backdrop-blur-md">
       <div className="relative mx-auto flex h-full max-w-360 items-center justify-center px-5 md:px-16">
         {/* Absolute, like the account/cart cluster opposite, so the logo stays
             optically centred in the bar regardless of how long the link labels
@@ -43,12 +43,14 @@ export default async function NavBar() {
           <Suspense fallback={<div className="size-6 md:hidden" aria-hidden />}>
             <MobileNav />
           </Suspense>
-          <div className="hidden items-center gap-8 md:flex">
+          {/* The homepage's nav columns: each link sits under a short white
+              rule, in the tracked 10px label. */}
+          <div className="hidden items-start gap-6 md:flex lg:gap-8">
             {NAV_LINKS.map((link) => (
               <AppLink
                 key={link.href}
                 href={link.href}
-                className="font-accent text-foreground hover:text-on-surface-variant ease-editorial text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-(--motion-quick)"
+                className="chrome-rule chrome-label text-foreground ease-editorial min-w-20 transition-opacity duration-(--motion-quick) hover:opacity-55 lg:min-w-24"
               >
                 {link.label}
               </AppLink>
@@ -66,7 +68,7 @@ export default async function NavBar() {
         </AppLink>
 
         <div className="absolute right-5 flex items-center gap-4 md:right-16 md:gap-6">
-          <UserMenu />
+          <UserMenu variant="home" />
           {/* The cart lives in a localStorage-backed store, so it is browser
               state by definition and can never be part of a prerendered shell.
               Under Cache Components that has to be said out loud: without this

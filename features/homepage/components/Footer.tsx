@@ -1,71 +1,86 @@
 import Link from "next/link";
-import Logo from "@/components/layout/Logo";
 import Reveal from "@/components/layout/Reveal";
 import InstagramIcon from "@/components/layout/InstagramIcon";
-import { LEGAL_LINKS } from "@/components/layout/nav-links";
 import { getSettings } from "@/lib/settings";
 
-const footerLinkClassName =
-  "text-on-surface-variant hover:text-foreground text-[14px] leading-relaxed transition-colors";
-
 /**
- * Navigation moved to the nav bar, where it is reachable from every page
- * without scrolling. What is left here is the footnote material: the one place
- * to follow the brand, and the two documents nobody reads until they need to.
- */
-/**
+ * The storefront footer (every page except `/`, which draws its own in
+ * Homepage.tsx). Same layout as the homepage's: the brand name set big in the
+ * display face, then three link columns under short white rules, then a
+ * hairline and the sign-off.
+ *
  * Async only to read the Instagram handle, which is a shop setting. The read
  * is cached, so the footer stays part of the prerendered shell.
  */
+const COLUMNS = [
+  {
+    title: "Shop",
+    links: [
+      { href: "/collection", label: "Collection" },
+      { href: "/track", label: "Track order" },
+      { href: "/my-orders", label: "My orders" },
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      { href: "/contact", label: "Contact" },
+      { href: "/shipping", label: "Shipping" },
+      { href: "/returns", label: "Returns" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { href: "/privacy", label: "Privacy" },
+      { href: "/terms", label: "Terms" },
+    ],
+  },
+] as const;
+
 export default async function Footer() {
   const { instagram } = await getSettings();
 
   return (
-    <footer className="border-t border-[rgba(138,121,104,0.2)]">
-      {/* Takes over the container's classes rather than wrapping it, so the
-          footer keeps the same DOM it had. The whole block arrives as one
-          piece: it is a sign-off, not a sequence. */}
-      <Reveal className="mx-auto max-w-360 px-5 pt-10 pb-4 md:px-16 md:pt-16 md:pb-8">
-        {/* Centered: logo */}
-        <div className="flex justify-center">
-          <Link href="/" className="w-30 transition-opacity hover:opacity-80">
-            <Logo priority />
-          </Link>
+    <footer className="border-border mt-24 border-t md:mt-36">
+      <Reveal className="mx-auto max-w-360 px-4 pt-16 pb-8 md:px-6">
+        <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+          <div>
+            <p className="chrome-display text-foreground/90 text-[clamp(2.4rem,6vw,5rem)]">
+              Jack
+              <br />
+              The Jelli
+            </p>
+            <a
+              href={`https://instagram.com/${instagram}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Jack The Jelli on Instagram, @${instagram}`}
+              className="chrome-label text-foreground/60 hover:text-foreground focus-visible:outline-foreground ease-editorial mt-6 -ml-2 inline-flex items-center gap-2 p-2 transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <InstagramIcon className="size-4" />@{instagram}
+            </a>
+          </div>
+
+          {COLUMNS.map((col) => (
+            <div key={col.title} className="chrome-rule chrome-label">
+              <p>{col.title}</p>
+              {col.links.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="text-foreground/60 ease-editorial block transition-opacity duration-(--motion-quick) hover:opacity-55"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          ))}
         </div>
 
-        {/* Centered: tagline */}
-        <p className="text-on-surface-variant mt-4 text-center text-[14px] leading-relaxed tracking-wider">
-          Handmade faux leather goods, and the second looks that follow.
-        </p>
-
-        {/* Centered: one row for everything that is not the brand itself.
-            The negative margin cancels the padding, so the link's layout box
-            is exactly the icon's 20px while the tap target stays 36px. Without
-            it the icon would sit noticeably further from its neighbours than
-            the text links sit from each other. */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-          <a
-            href={`https://instagram.com/${instagram}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Jack The Jelli on Instagram, @${instagram}`}
-            className="text-on-surface-variant hover:text-foreground focus-visible:outline-foreground ease-editorial -m-2 p-2 transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <InstagramIcon className="size-5" />
-          </a>
-
-          {LEGAL_LINKS.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              className={footerLinkClassName}
-            >
-              {link.label}
-            </Link>
-          ))}
-          <span className="text-on-surface-variant text-[10px] font-semibold tracking-[0.25em] uppercase">
-            © 2026 JACK THE JELLI
-          </span>
+        <div className="chrome-label border-border text-foreground/40 mt-16 flex justify-between border-t pt-5">
+          <span>© 2026 Jack The Jelli</span>
+          <span>They&rsquo;re jelly of the gear</span>
         </div>
       </Reveal>
     </footer>

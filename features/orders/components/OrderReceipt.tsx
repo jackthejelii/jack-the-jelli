@@ -4,24 +4,27 @@ import { formatBdPhone } from "@/features/orders/lib/phone";
 import type { OrderDTO } from "@/features/orders/lib/order-types";
 
 /**
- * The itemised order, shared by /checkout/success and /track.
+ * The itemised order, shared by /checkout/success, /track and
+ * /my-orders/[orderNumber].
  *
  * A server component with no interactivity: every value comes from the order's
  * own snapshot, so nothing here can drift when a product is later renamed,
- * repriced or archived.
+ * repriced or archived. Labels are in the chrome label face; every value —
+ * names, money, the address — stays in the plain face so it reads at a glance.
  */
 export default function OrderReceipt({ order }: { order: OrderDTO }) {
   const { shippingAddress: address } = order;
 
   return (
-    <div className="font-plain border-outline-variant/20 border">
-      <ul className="divide-outline-variant/20 divide-y">
+    <div className="chrome-panel font-plain overflow-hidden">
+      <ul className="divide-border divide-y">
         {order.items.map((item) => (
           <li
             key={`${item.productId}-${item.sku}`}
-            className="flex items-center gap-5 px-5 py-5 md:px-6"
+            className="flex items-center gap-4 px-5 py-5 md:gap-5 md:px-6"
           >
-            <div className="bg-surface-container relative size-16 shrink-0 overflow-hidden">
+            {/* Light well: product photos are shot on white. */}
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-[6px] bg-[#ececea]">
               <Image
                 src={item.thumbnail || "/image-placeholder.jpg"}
                 alt=""
@@ -31,18 +34,16 @@ export default function OrderReceipt({ order }: { order: OrderDTO }) {
               />
             </div>
             <div className="min-w-0 flex-1 text-left">
-              <p className="text-on-surface-variant text-[10px] font-semibold tracking-[0.1em] uppercase">
+              <p className="text-[10px] font-semibold tracking-[0.1em] text-white/55 uppercase">
                 {item.sku}
               </p>
-              <p className="text-foreground mt-1 font-serif text-[17px] leading-snug">
+              <p className="text-foreground mt-1 text-[15px] leading-snug">
                 {item.name}
               </p>
               {item.color && (
-                <p className="text-on-surface-variant mt-0.5 text-[13px]">
-                  {item.color}
-                </p>
+                <p className="mt-0.5 text-[13px] text-white/60">{item.color}</p>
               )}
-              <p className="text-on-surface-variant mt-0.5 text-[13px]">
+              <p className="mt-0.5 text-[13px] text-white/60 tabular-nums">
                 {formatPrice(item.price)} × {item.qty}
               </p>
             </div>
@@ -53,44 +54,42 @@ export default function OrderReceipt({ order }: { order: OrderDTO }) {
         ))}
       </ul>
 
-      <dl className="border-outline-variant/20 flex flex-col gap-3 border-t px-5 py-5 text-left md:px-6">
+      <dl className="border-border flex flex-col gap-3 border-t px-5 py-5 text-left md:px-6">
         <div className="flex items-baseline justify-between">
-          <dt className="text-on-surface-variant text-[15px]">Subtotal</dt>
-          <dd className="text-foreground text-[15px] tabular-nums">
+          <dt className="text-[14px] text-white/65">Subtotal</dt>
+          <dd className="text-foreground text-[14px] tabular-nums">
             {formatPrice(order.subtotal)}
           </dd>
         </div>
         <div className="flex items-baseline justify-between">
-          <dt className="text-on-surface-variant text-[15px]">Delivery</dt>
-          <dd className="text-foreground text-[15px] tabular-nums">
+          <dt className="text-[14px] text-white/65">Delivery</dt>
+          <dd className="text-foreground text-[14px] tabular-nums">
             {order.deliveryFee === 0 ? "Free" : formatPrice(order.deliveryFee)}
           </dd>
         </div>
-        <div className="border-outline-variant/20 mt-2 flex items-baseline justify-between border-t pt-4">
-          <dt className="text-foreground text-[12px] font-semibold tracking-[0.1em] uppercase">
+        <div className="border-border mt-2 flex items-end justify-between gap-4 border-t pt-4">
+          <dt className="chrome-label text-foreground">
             Total due on delivery
           </dt>
-          <dd className="text-foreground font-serif text-[26px] leading-none tabular-nums">
+          <dd className="text-foreground text-[24px] leading-none font-semibold tabular-nums">
             {formatPrice(order.totalAmount)}
           </dd>
         </div>
       </dl>
 
-      <div className="border-outline-variant/20 border-t px-5 py-5 text-left md:px-6">
-        <p className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
-          Delivering to
-        </p>
-        <p className="text-foreground mt-3 text-[15px] leading-relaxed">
+      <div className="border-border border-t bg-white/[0.02] px-5 py-5 text-left md:px-6">
+        <p className="chrome-label text-white/55">Delivering to</p>
+        <p className="text-foreground mt-3 text-[14px] leading-relaxed">
           {address.fullName}
           <br />
           {address.street}
           <br />
           {address.thana}, {address.district}, {address.division}
           <br />
-          {formatBdPhone(address.phone)}
+          <span className="tabular-nums">{formatBdPhone(address.phone)}</span>
         </p>
         {address.notes && (
-          <p className="text-on-surface-variant mt-3 text-[13px] leading-relaxed italic">
+          <p className="mt-3 border-l border-white/25 pl-3 text-[13px] leading-relaxed text-white/60">
             “{address.notes}”
           </p>
         )}

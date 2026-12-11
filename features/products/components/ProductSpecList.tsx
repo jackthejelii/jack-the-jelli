@@ -43,14 +43,18 @@ export default function ProductSpecList({
   ];
 
   return (
-    <dl className="font-plain border-outline-variant/40 mt-8 border-b">
+    // Labels in the tracked label face; every value in Inter (font-plain) —
+    // fees, materials and policy are the must-read part of the page.
+    <dl className="border-border mt-10 border-b">
       {rows.map((row) => (
         <div
           key={row.label}
-          className="border-outline-variant/40 flex justify-between gap-8 border-t py-6"
+          className="border-border flex justify-between gap-8 border-t py-5"
         >
-          <dt className="text-foreground label-caps shrink-0">{row.label}</dt>
-          <dd className="text-on-surface-variant max-w-[60%] text-right text-[16px] leading-[1.6]">
+          <dt className="chrome-label text-foreground shrink-0 pt-1">
+            {row.label}
+          </dt>
+          <dd className="font-plain max-w-[65%] text-right text-[14px] leading-[1.6] text-white/70">
             {row.value}
           </dd>
         </div>

@@ -201,6 +201,327 @@
   --chart-5: oklch(0.645 0.246 16.439);
 }
 
+/* ===================================================== CHROME THEME ====
+   The storefront's look since the homepage redesign (2026-12-11): liquid
+   iridescent chrome, glitch, heavy display type on near-black, small tracked
+   uppercase labels under short white rules. The homepage itself is styled by
+   features/homepage/homepage.module.css; everything else uses the tokens and
+   `chrome-*` utilities below.
+
+   Turned on by rendering an empty `<div className="theme-chrome contents" />`
+   marker in a route group's layout — the (home), (storefront) and (auth)
+   layouts do. It is matched as
+   `body:has(.theme-chrome)` as well as on the element itself so the tokens
+   reach Radix portals (cart sheet, dropdowns, dialogs, toasts), which mount
+   on <body> outside the layout. /admin has no marker, so it stays light. */
+:root {
+  --chrome-irid: linear-gradient(
+    100deg,
+    #ff2d55 0%,
+    #ffb86b 18%,
+    #f7f7f7 32%,
+    #39f3ff 48%,
+    #7b5cff 64%,
+    #ff4fd8 80%,
+    #ff2d55 100%
+  );
+}
+
+body:has(.theme-chrome),
+.theme-chrome {
+  color-scheme: dark;
+
+  --background: #050505;
+  --foreground: #f4f4f2;
+  --card: #0c0c0c;
+  --card-foreground: #f4f4f2;
+  --popover: #0c0c0c;
+  --popover-foreground: #f4f4f2;
+
+  --primary: #f4f4f2;
+  --primary-foreground: #050505;
+
+  --secondary: #1c1c1c;
+  --secondary-foreground: #f4f4f2;
+  --secondary-hover: #d9d9d6;
+
+  --muted: #141414;
+  --muted-foreground: rgba(244, 244, 242, 0.55);
+
+  --accent: #1a1a1a;
+  --accent-foreground: #f4f4f2;
+
+  --destructive: #ff4d6a;
+
+  --border: rgba(244, 244, 242, 0.14);
+  --input: rgba(244, 244, 242, 0.22);
+  --ring: #39f3ff;
+
+  --surface-container: #0c0c0c;
+  --surface-container-low: #080808;
+  --surface-container-highest: #161616;
+  --on-surface-variant: rgba(244, 244, 242, 0.62);
+  --outline-variant: rgba(244, 244, 242, 0.22);
+}
+
+/* logo.svg is a fixed black fill; invert it wherever the chrome theme is on.
+   In the base layer so a filter utility on a particular logo (the homepage
+   hero adds a drop shadow) still wins. */
+@layer base {
+  body:has(.theme-chrome) [data-logo] {
+    filter: invert(1);
+  }
+}
+
+@keyframes chrome-irid-shift {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* Display type: the title face, uppercase, tight. Size it per use. */
+@utility chrome-display {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+  line-height: 0.84;
+}
+
+/* The 10px tracked uppercase label used for eyebrows, nav and meta lines. */
+@utility chrome-label {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-synthesis: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+/* A short 3px white rule over a group (nav columns, section heads). */
+@utility chrome-rule {
+  position: relative;
+  padding-top: 10px;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--foreground);
+  }
+}
+
+@utility chrome-irid-text {
+  background: var(--chrome-irid);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chrome-irid-shift 8s linear infinite;
+}
+
+@utility chrome-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--foreground);
+}
+
+/* Solid white call-to-action box; inverts to an outlined black box on hover.
+   Pair with chrome-label and a fixed height (h-12 / h-14). */
+@utility chrome-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--foreground);
+  color: var(--background);
+  transition:
+    background var(--motion-quick) ease,
+    color var(--motion-quick) ease,
+    box-shadow var(--motion-quick) ease;
+  &:hover {
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--foreground);
+  }
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}
+
+/* Large rounded frame (hero bands, image panels). Put a ChromeField,
+   chrome-shade (or a local scrim) and chrome-grain inside for the
+   liquid-chrome band look. */
+@utility chrome-frame {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* Dark panel/card with an iridescent rim that appears on hover. */
+@utility chrome-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--chrome-irid);
+    background-size: 200% 100%;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 300ms ease;
+    animation: chrome-irid-shift 6s linear infinite;
+    pointer-events: none;
+  }
+  &:hover::after,
+  &:focus-within::after {
+    opacity: 1;
+  }
+}
+
+/* Same panel with no hover rim, for static content blocks. */
+@utility chrome-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+/* Film grain over a chrome band so it reads as a photograph, not a gradient.
+   An empty absolutely-positioned layer: `<div className="chrome-grain" />`
+   inside a chrome-frame, above the ChromeField. */
+@keyframes chrome-grain-shift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-6%, 4%);
+  }
+  50% {
+    transform: translate(5%, -3%);
+  }
+  75% {
+    transform: translate(-3%, -6%);
+  }
+}
+@utility chrome-grain {
+  position: absolute;
+  inset: -50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: chrome-grain-shift 0.9s steps(4) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The homepage hero's scrim: lifts type off the brightest chrome. */
+@utility chrome-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 42%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 22%);
+}
+
+/* RGB-split glitch that fires every few seconds. Needs `data-text` equal to
+   the element's text, which the red/cyan ghosts copy. */
+@keyframes chrome-glitch-a {
+  0%,
+  91%,
+  100% {
+    opacity: 0;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  92% {
+    opacity: 0.85;
+    transform: translate(-4px, 1px);
+    clip-path: inset(12% 0 58% 0);
+  }
+  94% {
+    opacity: 0.85;
+    transform: translate(3px, -2px);
+    clip-path: inset(62% 0 8% 0);
+  }
+  96% {
+    opacity: 0.85;
+    transform: translate(-2px, 0);
+    clip-path: inset(34% 0 40% 0);
+  }
+}
+@keyframes chrome-glitch-b {
+  0%,
+  91%,
+  100% {
+    opacity: 0;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  92% {
+    opacity: 0.85;
+    transform: translate(4px, -1px);
+    clip-path: inset(48% 0 22% 0);
+  }
+  95% {
+    opacity: 0.85;
+    transform: translate(-3px, 2px);
+    clip-path: inset(6% 0 76% 0);
+  }
+  97% {
+    opacity: 0.85;
+    transform: translate(2px, 0);
+    clip-path: inset(70% 0 4% 0);
+  }
+}
+@utility chrome-glitch {
+  position: relative;
+  &::before,
+  &::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+  }
+  &::before {
+    color: #39f3ff;
+    animation: chrome-glitch-a 5s infinite steps(1);
+  }
+  &::after {
+    color: #ff2d55;
+    animation: chrome-glitch-b 5s infinite steps(1);
+  }
+}
+
+/* Shimmering skeleton block on black. */
+@utility chrome-skeleton {
+  background: linear-gradient(90deg, #111 0%, #1c1c1c 50%, #111 100%);
+  background-size: 200% 100%;
+  animation: chrome-irid-shift 1.6s linear infinite;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

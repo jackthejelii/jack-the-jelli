@@ -27,6 +27,9 @@ export default async function HomeLayout({
 
   return (
     <MaintenanceGate>
+      {/* Turns on the chrome theme so the portalled cart sheet and account
+          menu match the page — see app/globals.css. */}
+      <div className="theme-chrome contents" />
       <main className="flex-1">{children}</main>
       <Suspense fallback={null}>
         <CartSheet freeDeliveryThreshold={freeDeliveryThreshold} />

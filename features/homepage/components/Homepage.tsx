@@ -136,17 +136,17 @@ export default function Homepage() {
             <div className="mt-auto flex items-end justify-between gap-6">
               <div>
                 <h1
-                  className={`${styles.display} ${styles.glitch} text-[clamp(3.2rem,9.5vw,9rem)]`}
-                  data-text="Make them jelly."
+                  className={`${styles.display} ${styles.glitch} text-[clamp(2.4rem,12.5vw,3.4rem)] md:text-[clamp(2.6rem,5.6vw,6.5rem)] lg:text-[clamp(3rem,6vw,6.5rem)]`}
+                  data-text="They’re jelly of the gear"
                 >
                   <span className={styles.mask}>
                     <span style={{ "--d": "150ms" } as React.CSSProperties}>
-                      Make them
+                      They’re jelly
                     </span>
                   </span>
                   <span className={styles.mask}>
                     <span style={{ "--d": "280ms" } as React.CSSProperties}>
-                      jelly.
+                      of the gear
                     </span>
                   </span>
                 </h1>

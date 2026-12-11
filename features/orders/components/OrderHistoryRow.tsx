@@ -1,5 +1,5 @@
 import AppLink from "@/components/layout/AppLink";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import OrderProgressRail from "@/features/orders/components/OrderProgressRail";
 import {
   ORDER_STATUS_TONE,
@@ -32,23 +32,23 @@ export default function OrderHistoryRow({ order }: { order: OrderSummaryDTO }) {
         href={`/my-orders/${encodeURIComponent(order.orderNumber)}`}
         // The negative margin lets the hover fill bleed into the page gutter
         // instead of stopping flush with the text, which reads as a stray box.
-        className={`group hover:bg-surface-container focus-visible:bg-surface-container focus-visible:outline-foreground relative -mx-4 flex flex-wrap items-center justify-between gap-x-10 gap-y-5 px-4 py-8 transition-colors duration-300 focus-visible:outline-2 focus-visible:-outline-offset-2 ${
-          halted ? "opacity-60" : ""
+        className={`group focus-visible:outline-ring relative -mx-4 flex flex-wrap items-center justify-between gap-x-10 gap-y-5 px-4 py-7 transition-colors duration-300 hover:bg-white/[0.035] focus-visible:bg-white/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 md:py-8 ${
+          halted ? "opacity-80" : ""
         }`}
       >
-        {/* Marks the hovered row as picked out rather than merely tinted. A
-            hairline because that's the vocabulary the rest of the page speaks
-            in — the row dividers and the status rail are the same weight. */}
+        {/* A 3px white bar picks out the hovered row — the same mark as the
+            chrome-rule over section heads. Scaled, not resized, so it stays
+            on the compositor. */}
         <span
           aria-hidden="true"
-          className="bg-foreground absolute inset-y-0 left-0 w-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          className="bg-foreground absolute inset-y-0 left-0 w-[3px] origin-top scale-y-0 transition-transform duration-300 group-hover:scale-y-100 group-focus-visible:scale-y-100"
         />
 
-        <div className="min-w-0">
-          <p className="text-foreground group-hover:text-secondary font-serif text-[20px] tracking-[0.08em] transition-colors duration-300">
+        <div className="font-plain min-w-0">
+          <p className="text-foreground text-[17px] tracking-[0.08em] md:text-[18px]">
             {order.orderNumber}
           </p>
-          <p className="text-on-surface-variant mt-1 text-[13px]">
+          <p className="mt-1.5 text-[13px] text-white/60">
             {new Date(order.createdAt).toLocaleDateString("en-GB", {
               day: "numeric",
               month: "long",
@@ -62,25 +62,27 @@ export default function OrderHistoryRow({ order }: { order: OrderSummaryDTO }) {
             right: once this group wraps onto its own line it spans the full
             width, and holding both to the right edge would leave the rail
             stranded in the middle of it. */}
-        <div className="flex flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-5 md:justify-end md:gap-x-10">
+        <div className="flex flex-1 flex-wrap items-center justify-between gap-x-6 gap-y-5 md:justify-end md:gap-x-12">
           <OrderProgressRail status={order.status} />
 
           <div className="flex items-center gap-5">
-            <div className="text-right">
-              <p className="text-foreground font-serif text-[22px] leading-none tabular-nums">
+            <div className="font-plain text-right">
+              <p className="text-foreground text-[18px] leading-none font-semibold tabular-nums">
                 {formatPrice(order.totalAmount)}
               </p>
               {payment && (
-                <p className="text-on-surface-variant mt-2 text-[11px] font-semibold tracking-[0.1em] uppercase">
+                <p className="mt-2 text-[11px] font-semibold tracking-[0.08em] text-white/60 uppercase">
                   {payment}
                 </p>
               )}
             </div>
 
-            <ArrowRight
+            <span
               aria-hidden="true"
-              className="text-on-surface-variant size-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1"
-            />
+              className="group-hover:bg-foreground group-hover:text-background grid size-9 shrink-0 place-items-center border border-white/25 text-white/70 transition-colors duration-300"
+            >
+              <ArrowUpRight className="size-4" strokeWidth={2} />
+            </span>
           </div>
         </div>
       </AppLink>

@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowLeft, House } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 import MessageScreen, {
-  messageScreenActionClass,
+  messageScreenCtaClass,
+  messageScreenOutlineClass,
 } from "@/components/layout/MessageScreen";
 
 /**
@@ -17,18 +18,23 @@ import MessageScreen, {
 export default function StorefrontNotFound() {
   return (
     <MessageScreen
-      eyebrow="404"
+      variant="chrome"
+      display="404"
+      eyebrow="Page not found"
       title="We can't find that page"
       description="The address may be incomplete, or what you're looking for may have moved."
       actions={
         <>
-          <Link href="/" className={messageScreenActionClass}>
-            <House className="size-4" aria-hidden="true" />
-            Return Home
-          </Link>
-          <Link href="/collection" className={messageScreenActionClass}>
-            <ArrowLeft className="size-4" aria-hidden="true" />
+          <Link href="/collection" className={messageScreenCtaClass}>
             Browse The Collection
+            <ArrowUpRight
+              className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          </Link>
+          <Link href="/" className={messageScreenOutlineClass}>
+            Return Home
           </Link>
         </>
       }

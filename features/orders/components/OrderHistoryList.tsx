@@ -18,7 +18,7 @@ export default function OrderHistoryList({
 
   if (groups.length < 2) {
     return (
-      <ul className="divide-outline-variant/50 border-outline-variant/50 divide-y border-b">
+      <ul className="divide-border border-border divide-y border-b">
         {orders.map((order) => (
           <OrderHistoryRow key={order.id} order={order} />
         ))}
@@ -29,17 +29,11 @@ export default function OrderHistoryList({
   return (
     <div>
       {groups.map(({ year, orders: yearly }, index) => (
-        <section key={year}>
-          <h2
-            className={`text-on-surface-variant border-outline-variant/20 border-b pb-3 text-[12px] font-semibold tracking-[0.1em] uppercase ${
-              // The page header already rules off above the first group, so it
-              // only needs clearing, not the full gap between years.
-              index === 0 ? "" : "mt-16"
-            }`}
-          >
+        <section key={year} className={index === 0 ? "mt-4" : "mt-16"}>
+          <h2 className="chrome-rule chrome-label pb-3 text-white/70">
             {year}
           </h2>
-          <ul className="divide-outline-variant/50 border-outline-variant/50 divide-y border-b">
+          <ul className="divide-border border-border divide-y border-b">
             {yearly.map((order) => (
               <OrderHistoryRow key={order.id} order={order} />
             ))}

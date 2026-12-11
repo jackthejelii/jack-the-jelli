@@ -18,6 +18,7 @@ export default function Logo({
     <Image
       src="/logo.svg"
       alt={alt}
+      data-logo
       className="h-full w-auto object-contain"
       // priority is deprecated in Next 16 — see ProductGallery.tsx.
       loading={priority ? "eager" : "lazy"}

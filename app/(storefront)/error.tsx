@@ -2,10 +2,11 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { House, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 
 import MessageScreen, {
-  messageScreenActionClass,
+  messageScreenCtaClass,
+  messageScreenOutlineClass,
 } from "@/components/layout/MessageScreen";
 
 /**
@@ -28,14 +29,16 @@ export default function StorefrontError({
 
   return (
     <MessageScreen
+      variant="chrome"
       live="alert"
+      display="Something broke"
       eyebrow="Error"
       title="Something went wrong"
       description={
         <>
           We couldn&apos;t load this page. Please try again.
           {error.digest ? (
-            <span className="mt-6 block text-[12px]">
+            <span className="chrome-label mt-5 block text-white/55">
               Reference: {error.digest}
             </span>
           ) : null}
@@ -46,13 +49,12 @@ export default function StorefrontError({
           <button
             type="button"
             onClick={() => unstable_retry()}
-            className={messageScreenActionClass}
+            className={messageScreenCtaClass}
           >
             <RotateCcw className="size-4" aria-hidden="true" />
             Try Again
           </button>
-          <Link href="/" className={messageScreenActionClass}>
-            <House className="size-4" aria-hidden="true" />
+          <Link href="/" className={messageScreenOutlineClass}>
             Return Home
           </Link>
         </>

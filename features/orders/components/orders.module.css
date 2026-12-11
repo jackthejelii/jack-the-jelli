@@ -1,0 +1,56 @@
+/* Local chrome pieces for /track and /my-orders. The shared tokens and
+   `chrome-*` utilities live in app/globals.css; these are the few bits that
+   only these pages need. */
+
+/* Darkens the liquid chrome under the track hero so the display type and its
+   label stay legible over the brightest ribbons. */
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(to right, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 55%);
+}
+
+/* The iridescent fill that marks "you are here" — the current timeline dot
+   and the leading segment of a row's progress rail. */
+.irid {
+  background: var(--chrome-irid);
+  background-size: 200% 100%;
+  animation: irid-shift 6s linear infinite;
+}
+
+/* A soft halo around the current timeline dot. Opacity only. */
+.pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  background: var(--chrome-irid);
+  background-size: 200% 100%;
+  filter: blur(6px);
+  opacity: 0.55;
+  animation:
+    irid-shift 6s linear infinite,
+    halo 2.4s ease-in-out infinite;
+}
+
+@keyframes irid-shift {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes halo {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .irid,
+  .pulse {
+    animation: none;
+  }
+}

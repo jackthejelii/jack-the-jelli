@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
@@ -11,9 +10,18 @@ import GoogleButton from "@/features/auth/components/GoogleButton";
 import { claimReceiptOrder } from "@/features/checkout/lib/claim-actions";
 import { registerSchema } from "@/features/auth/lib/auth-schema";
 import {
-  boxedInputClassName,
-  fieldLabelClassName,
-} from "@/features/auth/lib/auth-form";
+  AuthDivider,
+  AuthFooterRow,
+  AuthHeader,
+  CtaArrow,
+  authAlertClassName,
+  authBodyClassName,
+  authCtaClassName,
+  authInputClassName,
+  authLabelClassName,
+  authLabelLinkClassName,
+  authMutedLabelClassName,
+} from "@/features/auth/components/auth-ui";
 
 type FieldErrors = Partial<
   Record<"name" | "email" | "password" | "phone", string>
@@ -128,14 +136,11 @@ export default function RegisterForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto flex w-full max-w-md flex-col gap-8"
+      className="flex w-full max-w-md flex-col gap-10"
     >
-      <header className="border-border border-b pb-6">
-        <h1 className="font-heading text-3xl tracking-widest">
-          Create Account
-        </h1>
+      <AuthHeader index="02" eyebrow="New here" title="Create account">
         {claimOrder && (
-          <p className="text-muted-foreground mt-3 text-sm">
+          <p className={authBodyClassName}>
             Order{" "}
             <span className="text-foreground tracking-[0.08em]">
               {claimOrder}
@@ -144,19 +149,15 @@ export default function RegisterForm({
           </p>
         )}
         {formError && (
-          <p
-            role="alert"
-            className="text-destructive mt-4 text-sm"
-            aria-live="polite"
-          >
+          <p role="alert" className={authAlertClassName} aria-live="polite">
             {formError}
           </p>
         )}
-      </header>
+      </AuthHeader>
 
       <div className="flex flex-col gap-6">
         <Field data-invalid={Boolean(errors.name) || undefined}>
-          <FieldLabel htmlFor="name" className={fieldLabelClassName}>
+          <FieldLabel htmlFor="name" className={authLabelClassName}>
             Full Name
           </FieldLabel>
           <Input
@@ -165,13 +166,13 @@ export default function RegisterForm({
             autoComplete="name"
             aria-invalid={Boolean(errors.name)}
             placeholder="Rafiq Ahmed"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
-          <FieldError>{errors.name}</FieldError>
+          <FieldError className="font-plain">{errors.name}</FieldError>
         </Field>
 
         <Field data-invalid={Boolean(errors.email) || undefined}>
-          <FieldLabel htmlFor="email" className={fieldLabelClassName}>
+          <FieldLabel htmlFor="email" className={authLabelClassName}>
             Email
           </FieldLabel>
           <Input
@@ -182,13 +183,13 @@ export default function RegisterForm({
             defaultValue={defaultEmail}
             aria-invalid={Boolean(errors.email)}
             placeholder="rafiq@example.com"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
-          <FieldError>{errors.email}</FieldError>
+          <FieldError className="font-plain">{errors.email}</FieldError>
         </Field>
 
         <Field data-invalid={Boolean(errors.password) || undefined}>
-          <FieldLabel htmlFor="password" className={fieldLabelClassName}>
+          <FieldLabel htmlFor="password" className={authLabelClassName}>
             Password
           </FieldLabel>
           <Input
@@ -198,14 +199,14 @@ export default function RegisterForm({
             autoComplete="new-password"
             aria-invalid={Boolean(errors.password)}
             placeholder="At least 8 characters"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
-          <FieldError>{errors.password}</FieldError>
+          <FieldError className="font-plain">{errors.password}</FieldError>
         </Field>
 
         <Field data-invalid={Boolean(errors.phone) || undefined}>
-          <FieldLabel htmlFor="phone" className={fieldLabelClassName}>
-            Phone <span className="normal-case">(optional)</span>
+          <FieldLabel htmlFor="phone" className={authLabelClassName}>
+            Phone <span className="text-white/45">(optional)</span>
           </FieldLabel>
           <Input
             id="phone"
@@ -214,47 +215,39 @@ export default function RegisterForm({
             autoComplete="tel"
             aria-invalid={Boolean(errors.phone)}
             placeholder="01XXXXXXXXX"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
-          <FieldError>{errors.phone}</FieldError>
+          <FieldError className="font-plain">{errors.phone}</FieldError>
         </Field>
       </div>
 
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-12 rounded-none text-sm tracking-widest uppercase"
-      >
-        {isPending ? "Creating Account…" : "Create Account"}
-      </Button>
+      <div className="flex flex-col gap-5">
+        <button type="submit" disabled={isPending} className={authCtaClassName}>
+          {isPending ? "Creating Account…" : "Create Account"}
+          <CtaArrow />
+        </button>
 
-      <div className="flex items-center gap-4">
-        <div className="border-border h-px flex-1 border-t" />
-        <span className="text-muted-foreground text-xs tracking-widest uppercase">
-          Or
-        </span>
-        <div className="border-border h-px flex-1 border-t" />
+        <AuthDivider />
+
+        {/* Google returns with a session but no way to run the claim inline, so
+            it lands on /claim, which does it and forwards to My Orders. */}
+        <GoogleButton
+          callbackURL={
+            claimOrder
+              ? `/claim?order=${encodeURIComponent(claimOrder)}`
+              : undefined
+          }
+        />
       </div>
 
-      {/* Google returns with a session but no way to run the claim inline, so
-          it lands on /claim, which does it and forwards to My Orders. */}
-      <GoogleButton
-        callbackURL={
-          claimOrder
-            ? `/claim?order=${encodeURIComponent(claimOrder)}`
-            : undefined
-        }
-      />
-
-      <p className="text-muted-foreground text-center text-sm">
-        Already have an account?{" "}
-        <Link
-          href="/login"
-          className="text-foreground underline underline-offset-4"
-        >
-          Sign in
+      <AuthFooterRow>
+        <span className={authMutedLabelClassName}>
+          Already have an account?
+        </span>
+        <Link href="/login" className={authLabelLinkClassName}>
+          Log in
         </Link>
-      </p>
+      </AuthFooterRow>
     </form>
   );
 }

@@ -36,6 +36,7 @@ export default async function ShippingPolicyPage() {
 
   return (
     <LegalDocument
+      eyebrow="(01) — Delivery"
       title="Shipping Policy"
       intro="Where we deliver, how long it takes, and what it costs."
     >
