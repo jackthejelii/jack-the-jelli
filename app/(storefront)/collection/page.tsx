@@ -69,6 +69,9 @@ export default async function CollectionPage({
   ]);
 
   const query = { q, category, sort };
+  // Only a category the filter list knows is named in the hero — a
+  // hand-edited slug falls back to "The Collections", same as the select.
+  const categoryName = categories.find((c) => c.slug === category)?.name;
 
   return (
     <>
@@ -78,7 +81,7 @@ export default async function CollectionPage({
           { name: "The Collections", path: "/collection" },
         ])}
       />
-      <CollectionHero />
+      <CollectionHero categoryName={categoryName} total={total} />
       {/* Remounts the grid on any filter change, so pages appended by
           "Discover More" don't survive into a different result set. */}
       <CollectionGrid

@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireAuth } from "@/lib/auth-guard";
+import OrderHeader from "@/features/orders/components/OrderHeader";
 import OrderReceipt from "@/features/orders/components/OrderReceipt";
 import OrderTimeline from "@/features/orders/components/OrderTimeline";
 import { getOrderForUser } from "@/features/orders/lib/orders";
-import { PAYMENT_STATUS_COPY } from "@/features/orders/lib/order-status";
 
 export const metadata: Metadata = {
   title: "Order",
@@ -32,45 +32,30 @@ export default async function MyOrderDetailPage({
   if (!order) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl px-5 pt-32 pb-32 md:px-16 md:pt-40">
+    <div className="mx-auto max-w-6xl px-5 pt-32 pb-32 md:px-10 md:pt-40">
       <Link
         href="/my-orders"
-        className="text-on-surface-variant hover:text-foreground mb-8 inline-flex items-center gap-2 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
+        className="chrome-label focus-visible:outline-ring mb-10 inline-flex items-center gap-2 text-white/65 transition-colors duration-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        My Orders
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        My orders
       </Link>
 
-      <header className="border-outline-variant/20 mb-12 flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+      <OrderHeader order={order} as="h1" />
+
+      <div className="mt-10 grid items-start gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div>
-          <h1 className="text-foreground font-serif text-[32px] leading-tight tracking-[0.06em] md:text-[40px]">
-            {order.orderNumber}
-          </h1>
-          <p className="text-on-surface-variant mt-2 text-[15px]">
-            Placed{" "}
-            {new Date(order.placedAt ?? order.createdAt).toLocaleDateString(
-              "en-GB",
-              { day: "numeric", month: "long", year: "numeric" },
-            )}
-          </p>
+          <h2 className="chrome-label chrome-rule mb-4 text-white/70">
+            Progress
+          </h2>
+          <OrderTimeline order={order} />
         </div>
-        <div className="text-right">
-          <p className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
-            Payment
-          </p>
-          <p className="text-foreground mt-1 text-[15px]">
-            {PAYMENT_STATUS_COPY[order.paymentStatus].customer}
-          </p>
+        <div className="mt-10 lg:mt-0">
+          <h2 className="chrome-label chrome-rule mb-4 text-white/70">
+            Receipt
+          </h2>
+          <OrderReceipt order={order} />
         </div>
-      </header>
-
-      <OrderTimeline order={order} />
-
-      <div className="mt-16">
-        <h2 className="border-outline-variant/20 text-on-surface-variant mb-6 border-b pb-3 text-[12px] font-semibold tracking-[0.1em] uppercase">
-          Your order
-        </h2>
-        <OrderReceipt order={order} />
       </div>
     </div>
   );

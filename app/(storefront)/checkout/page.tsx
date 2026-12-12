@@ -40,7 +40,6 @@ export default async function CheckoutPage() {
   if (settings.ordersPaused) {
     return (
       <MessageScreen
-        eyebrow="Closed"
         title="We're not taking orders right now"
         description={settings.ordersPausedMessage}
         actions={

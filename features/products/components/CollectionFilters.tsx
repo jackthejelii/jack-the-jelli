@@ -22,8 +22,17 @@ const sortLabels: Record<SortOption, string> = {
   "price-desc": "Price: High to Low",
 };
 
+// Square bordered boxes with the 10px tracked label inside, sized to match
+// the search box beside them. `data-[size=default]:h-11` because shadcn's own
+// data-size height outranks a bare h-11.
 const filterTriggerClasses =
-  "h-auto w-fit gap-1.5 rounded-none border-0 bg-transparent p-0 text-[12px] font-semibold tracking-widest text-(--on-surface-variant) uppercase transition-colors duration-300 hover:text-foreground focus-visible:ring-0 data-[state=open]:text-foreground data-placeholder:text-(--on-surface-variant)";
+  "chrome-label h-11 w-full gap-3 rounded-none border-border bg-transparent px-3 text-foreground transition-colors duration-300 hover:border-foreground focus-visible:border-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[size=default]:h-11 data-[state=open]:border-foreground sm:w-52 dark:bg-transparent dark:hover:bg-transparent [&_svg]:text-foreground";
+
+const filterContentClasses =
+  "rounded-none border border-border bg-popover shadow-none ring-0";
+
+const filterItemClasses =
+  "chrome-label rounded-none py-2.5 pl-2.5 focus:bg-white/10";
 
 /**
  * Filtering lives in the URL so the page can stay a Server Component and do
@@ -60,45 +69,75 @@ export default function CollectionFilters({
 
   return (
     <div
-      className="flex flex-col gap-6 border-y border-[rgba(138,121,104,0.2)] py-6 sm:flex-row sm:items-center sm:justify-between"
+      className="grid grid-cols-2 items-end gap-x-2 gap-y-5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-3"
       data-pending={isPending || undefined}
     >
-      <CollectionSearch onSearch={(value) => setParam("q", value)} />
+      {/* Each control sits under its own short rule and tracked label, the
+          homepage's nav-column treatment. */}
+      <div className="chrome-rule col-span-2 min-w-0 sm:col-span-1">
+        <p className="chrome-label text-white/55">Search</p>
+        <div className="mt-2">
+          <CollectionSearch onSearch={(value) => setParam("q", value)} />
+        </div>
+      </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
+      <div className="chrome-rule min-w-0">
+        <p className="chrome-label text-white/55">Category</p>
         <Select
           value={category}
           onValueChange={(value) => setParam("category", value)}
         >
           <SelectTrigger
-            className={filterTriggerClasses}
+            className={`${filterTriggerClasses} mt-2`}
             aria-label="Filter by category"
           >
-            <span>
-              Category
-              {activeCategoryName ? `: ${activeCategoryName}` : ""}
+            <span className="truncate">
+              {activeCategoryName ?? "All categories"}
             </span>
           </SelectTrigger>
-          <SelectContent position="popper" align="start" sideOffset={8}>
-            <SelectItem value="all">All Categories</SelectItem>
+          <SelectContent
+            position="popper"
+            align="start"
+            sideOffset={4}
+            className={filterContentClasses}
+          >
+            <SelectItem value="all" className={filterItemClasses}>
+              All categories
+            </SelectItem>
             {categories.map((c) => (
-              <SelectItem key={c.slug} value={c.slug}>
+              <SelectItem
+                key={c.slug}
+                value={c.slug}
+                className={filterItemClasses}
+              >
                 {c.name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+      </div>
 
+      <div className="chrome-rule min-w-0">
+        <p className="chrome-label text-white/55">Sort</p>
         <Select value={sort} onValueChange={(value) => setParam("sort", value)}>
           <SelectTrigger
-            className={filterTriggerClasses}
+            className={`${filterTriggerClasses} mt-2`}
             aria-label="Sort products"
           >
-            <span>Sort by: {sortLabels[sort]}</span>
+            <span className="truncate">{sortLabels[sort]}</span>
           </SelectTrigger>
-          <SelectContent position="popper" align="start" sideOffset={8}>
+          <SelectContent
+            position="popper"
+            align="start"
+            sideOffset={4}
+            className={filterContentClasses}
+          >
             {SORT_OPTIONS.map((option) => (
-              <SelectItem key={option} value={option}>
+              <SelectItem
+                key={option}
+                value={option}
+                className={filterItemClasses}
+              >
                 {sortLabels[option]}
               </SelectItem>
             ))}

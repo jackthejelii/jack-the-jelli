@@ -30,7 +30,7 @@ export default function GoogleButton({ callbackURL = "/" }: GoogleButtonProps) {
       variant="outline"
       disabled={isPending}
       onClick={handleClick}
-      className="h-12 w-full gap-3 rounded-none text-sm tracking-widest uppercase"
+      className="border-border hover:border-foreground font-plain focus-visible:outline-ring h-14 w-full gap-3 rounded-none bg-transparent text-[11px] font-semibold tracking-[0.12em] uppercase hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
         <path

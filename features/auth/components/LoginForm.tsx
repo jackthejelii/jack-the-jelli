@@ -3,16 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import GoogleButton from "@/features/auth/components/GoogleButton";
 import { loginSchema } from "@/features/auth/lib/auth-schema";
 import {
-  boxedInputClassName,
-  fieldLabelClassName,
-} from "@/features/auth/lib/auth-form";
+  AuthDivider,
+  AuthFooterRow,
+  AuthHeader,
+  CtaArrow,
+  authAlertClassName,
+  authBodyClassName,
+  authCtaClassName,
+  authInputClassName,
+  authLabelClassName,
+  authLabelLinkClassName,
+  authLinkClassName,
+  authMutedLabelClassName,
+} from "@/features/auth/components/auth-ui";
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
@@ -27,12 +36,13 @@ type FieldErrors = Partial<Record<"email" | "password", string>>;
  */
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   account_not_linked:
-    "This email is already registered with a password. Sign in with your email and password instead.",
+    "This email is already registered with a password. Log in with your email and password instead.",
   email_not_found:
-    "Google didn't share an email address for that account. Sign in with your email and password instead.",
+    "Google didn't share an email address for that account. Log in with your email and password instead.",
   signup_disabled: "New accounts can't be created with Google right now.",
-  invalid_code: "Google sign-in expired before it completed. Try again.",
-  no_code: "Google sign-in expired before it completed. Try again.",
+  invalid_code:
+    "Logging in with Google expired before it completed. Try again.",
+  no_code: "Logging in with Google expired before it completed. Try again.",
   unable_to_get_user_info:
     "We couldn't read your Google profile. Try again in a moment.",
   unable_to_create_user:
@@ -50,7 +60,8 @@ const OAUTH_CANCELLED = new Set(["access_denied", "user_cancelled_login"]);
 function oauthErrorMessage(code: string | undefined) {
   if (!code || OAUTH_CANCELLED.has(code)) return null;
   return (
-    OAUTH_ERROR_MESSAGES[code] ?? "Google sign-in failed. Please try again."
+    OAUTH_ERROR_MESSAGES[code] ??
+    "Logging in with Google failed. Please try again."
   );
 }
 
@@ -112,7 +123,7 @@ export default function LoginForm({
       if (error.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(parsed.data.email);
         setFormError(
-          "Verify your email before signing in. Check your inbox for the link we sent when you registered.",
+          "Verify your email before logging in. Check your inbox for the link we sent when you registered.",
         );
         return;
       }
@@ -127,7 +138,7 @@ export default function LoginForm({
         setFormError("Too many attempts. Wait a moment and try again.");
         return;
       }
-      setFormError(error.message ?? "Sign in failed. Please try again.");
+      setFormError(error.message ?? "Log in failed. Please try again.");
       return;
     }
 
@@ -156,28 +167,23 @@ export default function LoginForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto flex w-full max-w-md flex-col gap-8"
+      className="flex w-full max-w-md flex-col gap-10"
     >
-      <header className="border-border border-b pb-6">
-        <h1 className="font-heading text-3xl tracking-widest">Sign In</h1>
+      <AuthHeader title="Log in">
         {passwordReset && !formError && (
-          <p className="mt-4 text-sm" aria-live="polite">
-            Password updated. Sign in with your new password.
+          <p className={authBodyClassName} aria-live="polite">
+            Password updated. Log in with your new password.
           </p>
         )}
         {formError && (
-          <p
-            role="alert"
-            className="text-destructive mt-4 text-sm"
-            aria-live="polite"
-          >
+          <p role="alert" className={authAlertClassName} aria-live="polite">
             {formError}
           </p>
         )}
         {unverifiedEmail && (
-          <div className="mt-3">
+          <div>
             {resendState === "sent" ? (
-              <p className="text-sm">
+              <p className={authBodyClassName}>
                 Verification email sent. Check your inbox.
               </p>
             ) : (
@@ -185,7 +191,7 @@ export default function LoginForm({
                 type="button"
                 onClick={handleResend}
                 disabled={resendState === "pending"}
-                className="text-foreground text-sm underline underline-offset-4"
+                className={`${authLinkClassName} font-plain text-sm`}
               >
                 {resendState === "pending"
                   ? "Sending…"
@@ -194,11 +200,11 @@ export default function LoginForm({
             )}
           </div>
         )}
-      </header>
+      </AuthHeader>
 
       <div className="flex flex-col gap-6">
         <Field data-invalid={Boolean(errors.email) || undefined}>
-          <FieldLabel htmlFor="email" className={fieldLabelClassName}>
+          <FieldLabel htmlFor="email" className={authLabelClassName}>
             Email
           </FieldLabel>
           <Input
@@ -208,19 +214,19 @@ export default function LoginForm({
             autoComplete="email"
             aria-invalid={Boolean(errors.email)}
             placeholder="rafiq@example.com"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
-          <FieldError>{errors.email}</FieldError>
+          <FieldError className="font-plain">{errors.email}</FieldError>
         </Field>
 
         <Field data-invalid={Boolean(errors.password) || undefined}>
           <div className="flex items-center justify-between">
-            <FieldLabel htmlFor="password" className={fieldLabelClassName}>
+            <FieldLabel htmlFor="password" className={authLabelClassName}>
               Password
             </FieldLabel>
             <Link
               href="/forgot-password"
-              className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+              className={`${authLinkClassName} font-plain text-xs text-white/60 hover:text-white`}
             >
               Forgot password?
             </Link>
@@ -232,39 +238,31 @@ export default function LoginForm({
             autoComplete="current-password"
             aria-invalid={Boolean(errors.password)}
             placeholder="Your password"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
-          <FieldError>{errors.password}</FieldError>
+          <FieldError className="font-plain">{errors.password}</FieldError>
         </Field>
       </div>
 
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-12 rounded-none text-sm tracking-widest uppercase"
-      >
-        {isPending ? "Signing In…" : "Sign In"}
-      </Button>
+      <div className="flex flex-col gap-5">
+        <button type="submit" disabled={isPending} className={authCtaClassName}>
+          {isPending ? "Logging in…" : "Log in"}
+          <CtaArrow />
+        </button>
 
-      <div className="flex items-center gap-4">
-        <div className="border-border h-px flex-1 border-t" />
-        <span className="text-muted-foreground text-xs tracking-widest uppercase">
-          Or
-        </span>
-        <div className="border-border h-px flex-1 border-t" />
+        <AuthDivider />
+
+        <GoogleButton callbackURL={redirectTo} />
       </div>
 
-      <GoogleButton callbackURL={redirectTo} />
-
-      <p className="text-muted-foreground text-center text-sm">
-        Don&apos;t have an account?{" "}
-        <Link
-          href="/register"
-          className="text-foreground underline underline-offset-4"
-        >
+      <AuthFooterRow>
+        <span className={authMutedLabelClassName}>
+          Don&apos;t have an account?
+        </span>
+        <Link href="/register" className={authLabelLinkClassName}>
           Create one
         </Link>
-      </p>
+      </AuthFooterRow>
     </form>
   );
 }

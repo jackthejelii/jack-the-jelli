@@ -1,18 +1,22 @@
 "use client";
 
 import { useActionState } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import OrderHeader from "@/features/orders/components/OrderHeader";
 import OrderReceipt from "@/features/orders/components/OrderReceipt";
 import OrderTimeline from "@/features/orders/components/OrderTimeline";
 import { lookupOrder } from "@/features/orders/lib/track-actions";
 import { emptyTrackState } from "@/features/orders/lib/track-state";
-import { PAYMENT_STATUS_COPY } from "@/features/orders/lib/order-status";
-import {
-  fieldLabelClassName,
-  underlineInputClassName,
-} from "@/features/checkout/lib/checkout-form";
+
+/** Plain-face tracked label, so the form reads plain end to end. */
+const labelClassName =
+  "font-plain text-[11px] font-semibold tracking-[0.08em] text-white/65 uppercase";
+
+/** Square dark input: hairline box that brightens to white on focus. */
+const inputClassName =
+  "font-plain h-12 rounded-none border border-white/20 bg-white/[0.03] px-4 text-[16px] shadow-none transition-colors placeholder:text-white/35 hover:border-white/35 focus-visible:border-foreground focus-visible:bg-white/[0.05] focus-visible:ring-0 aria-invalid:border-destructive md:text-[15px]";
 
 /**
  * Guest order tracking: order number plus the phone number the order was
@@ -32,14 +36,11 @@ export default function TrackOrderForm({
 
   return (
     <div className="w-full">
-      <form
-        action={formAction}
-        className="border-outline-variant/20 bg-surface-container-low/40 border p-8 md:p-10"
-      >
-        <div className="flex flex-col gap-6 md:flex-row md:items-end">
-          <Field className="flex-1">
-            <FieldLabel htmlFor="order" className={fieldLabelClassName}>
-              Order Number
+      <form action={formAction} className="chrome-panel mt-10 p-5 md:p-8">
+        <div className="grid gap-5 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <Field>
+            <FieldLabel htmlFor="order" className={labelClassName}>
+              Order number
             </FieldLabel>
             <Input
               id="order"
@@ -48,13 +49,13 @@ export default function TrackOrderForm({
               placeholder="JJ-250805-K3M9"
               autoComplete="off"
               spellCheck={false}
-              className={`${underlineInputClassName} tracking-[0.1em] uppercase`}
+              className={`${inputClassName} tracking-[0.1em] uppercase`}
             />
           </Field>
 
-          <Field className="flex-1">
-            <FieldLabel htmlFor="phone" className={fieldLabelClassName}>
-              Phone Number
+          <Field>
+            <FieldLabel htmlFor="phone" className={labelClassName}>
+              Phone number
             </FieldLabel>
             <Input
               id="phone"
@@ -64,19 +65,24 @@ export default function TrackOrderForm({
               autoComplete="tel"
               defaultValue={state.values?.phone}
               placeholder="01XXXXXXXXX"
-              className={underlineInputClassName}
+              className={inputClassName}
             />
           </Field>
 
           <button
             type="submit"
             disabled={pending}
-            className="bg-foreground text-background hover:bg-secondary inline-flex shrink-0 items-center justify-center gap-2 px-10 py-3.5 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300 disabled:pointer-events-none disabled:opacity-40"
+            className="chrome-cta focus-visible:outline-ring h-12 px-12 text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2 md:w-48"
           >
             {pending && (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             )}
-            Track Order
+            Track order
+            <ArrowUpRight
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+              strokeWidth={2}
+            />
           </button>
         </div>
 
@@ -84,7 +90,7 @@ export default function TrackOrderForm({
           <p
             role="alert"
             aria-live="polite"
-            className="text-destructive mt-6 text-[14px]"
+            className="text-destructive mt-5 text-[14px]"
           >
             {state.message}
           </p>
@@ -92,42 +98,24 @@ export default function TrackOrderForm({
       </form>
 
       {state.order && (
-        <div className="mt-16">
-          <div className="border-outline-variant/20 mb-12 flex flex-wrap items-end justify-between gap-4 border-b pb-4">
+        <section className="mt-20 md:mt-28">
+          <OrderHeader order={state.order} />
+
+          <div className="mt-10 grid items-start gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <div>
-              <h2 className="text-foreground font-serif text-[28px] leading-tight tracking-tight">
-                Order {state.order.orderNumber}
-              </h2>
-              <p className="text-on-surface-variant mt-1 text-[15px]">
-                Placed{" "}
-                {new Date(
-                  state.order.placedAt ?? state.order.createdAt,
-                ).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </p>
+              <h3 className="chrome-label chrome-rule mb-4 text-white/70">
+                Progress
+              </h3>
+              <OrderTimeline order={state.order} />
             </div>
-            <div className="text-right">
-              <p className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
-                Payment
-              </p>
-              <p className="text-foreground mt-1 text-[15px]">
-                {PAYMENT_STATUS_COPY[state.order.paymentStatus].customer}
-              </p>
+            <div className="mt-10 lg:mt-0">
+              <h3 className="chrome-label chrome-rule mb-4 text-white/70">
+                Receipt
+              </h3>
+              <OrderReceipt order={state.order} />
             </div>
           </div>
-
-          <OrderTimeline order={state.order} />
-
-          <div className="mt-16">
-            <h3 className="border-outline-variant/20 text-on-surface-variant mb-6 border-b pb-3 text-[12px] font-semibold tracking-[0.1em] uppercase">
-              Your order
-            </h3>
-            <OrderReceipt order={state.order} />
-          </div>
-        </div>
+        </section>
       )}
     </div>
   );

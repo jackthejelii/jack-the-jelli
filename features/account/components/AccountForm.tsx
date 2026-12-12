@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
@@ -11,6 +10,13 @@ import {
   boxedInputClassName,
   fieldLabelClassName,
 } from "@/features/account/lib/account-form";
+
+/** The lib's boxed input, tuned for black: brighter hairline on hover/focus. */
+const inputClassName = `${boxedInputClassName} border-white/20 bg-white/[0.03] hover:border-white/35 focus-visible:bg-white/[0.05] focus-visible:ring-0 placeholder:text-white/35 md:text-[15px]`;
+
+/** Square status chip beside the email. */
+const chipClassName =
+  "inline-flex h-6 items-center border px-2 text-[10px] font-semibold tracking-[0.08em] uppercase";
 
 type FieldErrors = Partial<Record<"name" | "phone", string>>;
 
@@ -108,45 +114,37 @@ export default function AccountForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto flex w-full max-w-md flex-col gap-8"
+      className="mx-auto grid w-full max-w-5xl gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-16"
     >
-      <header className="border-border border-b pb-6">
-        <h1 className="font-heading text-3xl tracking-widest">Account</h1>
-        {formError && (
-          <p
-            role="alert"
-            className="text-destructive mt-4 text-sm"
-            aria-live="polite"
-          >
-            {formError}
-          </p>
-        )}
-        {successMessage && (
-          <p className="mt-4 text-sm" aria-live="polite">
-            {successMessage}
-          </p>
-        )}
+      <header>
+        <h1 className="chrome-display text-[clamp(3rem,9vw,7rem)]">Account</h1>
+        <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-white/65">
+          The name, email and phone number on file with us.
+        </p>
       </header>
 
-      <div className="flex flex-col gap-6">
+      <div className="chrome-panel flex flex-col gap-7 p-6 md:p-8">
         <Field>
           <FieldLabel htmlFor="email" className={fieldLabelClassName}>
             Email
           </FieldLabel>
-          <Input
-            id="email"
-            value={email}
-            disabled
-            className={boxedInputClassName}
-          />
-          <div className="mt-1 flex items-center gap-2">
+          <Input id="email" value={email} disabled className={inputClassName} />
+          <div className="mt-1 flex flex-wrap items-center gap-3">
             {emailVerified ? (
-              <Badge variant="outline">Verified</Badge>
+              <span
+                className={`${chipClassName} border-white/30 text-white/80`}
+              >
+                Verified
+              </span>
             ) : (
               <>
-                <Badge variant="destructive">Not verified</Badge>
+                <span
+                  className={`${chipClassName} border-destructive/60 text-destructive`}
+                >
+                  Not verified
+                </span>
                 {resendState === "sent" ? (
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-[13px] text-white/65">
                     Verification email sent. Check your inbox.
                   </span>
                 ) : (
@@ -154,7 +152,7 @@ export default function AccountForm({
                     type="button"
                     onClick={handleResendVerification}
                     disabled={resendState === "pending"}
-                    className="text-foreground text-xs underline underline-offset-4"
+                    className="text-foreground text-[13px] underline underline-offset-4 disabled:opacity-50"
                   >
                     {resendState === "pending"
                       ? "Sending…"
@@ -176,7 +174,7 @@ export default function AccountForm({
             autoComplete="name"
             defaultValue={initialName}
             aria-invalid={Boolean(errors.name)}
-            className={boxedInputClassName}
+            className={inputClassName}
           />
           <FieldError>{errors.name}</FieldError>
         </Field>
@@ -193,19 +191,42 @@ export default function AccountForm({
             defaultValue={initialPhone}
             aria-invalid={Boolean(errors.phone)}
             placeholder="01XXXXXXXXX"
-            className={boxedInputClassName}
+            className={inputClassName}
           />
           <FieldError>{errors.phone}</FieldError>
         </Field>
-      </div>
 
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-12 rounded-none text-sm tracking-widest uppercase"
-      >
-        {isPending ? "Saving…" : "Save Changes"}
-      </Button>
+        {formError && (
+          <p
+            role="alert"
+            className="text-destructive text-[14px]"
+            aria-live="polite"
+          >
+            {formError}
+          </p>
+        )}
+        {successMessage && (
+          <p className="text-[14px] text-white/80" aria-live="polite">
+            {successMessage}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="chrome-cta focus-visible:outline-ring mt-1 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {isPending && (
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          )}
+          {isPending ? "Saving…" : "Save changes"}
+          <ArrowUpRight
+            aria-hidden="true"
+            className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+            strokeWidth={2}
+          />
+        </button>
+      </div>
     </form>
   );
 }

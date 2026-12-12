@@ -17,9 +17,9 @@ import {
 } from "@/features/checkout/lib/delivery";
 import {
   fieldLabelClassName,
-  underlineInputClassName,
-  underlineSelectClassName,
-} from "@/features/checkout/lib/checkout-form";
+  inputClassName,
+  selectClassName,
+} from "@/features/checkout/components/checkout-styles";
 
 /**
  * Division → District → Thana.
@@ -66,10 +66,10 @@ export default function DistrictFields({
             onDistrictChange("");
           }}
         >
-          <SelectTrigger id="division" className={underlineSelectClassName}>
+          <SelectTrigger id="division" className={selectClassName}>
             <SelectValue placeholder="Select division" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="font-plain">
             {DIVISIONS.map((name) => (
               <SelectItem key={name} value={name}>
                 {name}
@@ -92,13 +92,13 @@ export default function DistrictFields({
           <SelectTrigger
             id="district"
             aria-invalid={Boolean(errors?.district)}
-            className={underlineSelectClassName}
+            className={selectClassName}
           >
             <SelectValue
               placeholder={division ? "Select district" : "Division first"}
             />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="font-plain">
             {districts.map((name) => (
               <SelectItem key={name} value={name}>
                 {name}
@@ -120,7 +120,7 @@ export default function DistrictFields({
           defaultValue={values?.thana}
           aria-invalid={Boolean(errors?.thana)}
           placeholder="e.g. Gulshan"
-          className={underlineInputClassName}
+          className={inputClassName}
         />
         <FieldError>{errors?.thana}</FieldError>
       </Field>

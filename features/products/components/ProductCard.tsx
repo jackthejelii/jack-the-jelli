@@ -4,10 +4,13 @@ import { useState } from "react";
 import AppLink from "@/components/layout/AppLink";
 import AddToCartButton from "@/features/products/components/AddToCartButton";
 import ColorSwatches from "@/features/products/components/ColorSwatches";
+import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
-import { formatPrice } from "@/features/products/lib/format";
+import { formatTaka } from "@/features/products/lib/format";
 import { defaultVariant } from "@/features/products/lib/variants";
 import { Product } from "@/features/products/lib/types";
+import styles from "@/features/products/products.module.css";
+import { cn } from "@/lib/utils";
 
 export default function ProductCard({
   product,
@@ -56,6 +59,9 @@ export default function ProductCard({
    * then and still fails safe if an off-spec file is ever uploaded.
    */
 
+  // Sold out is about the colour on screen, same as the detail page.
+  const soldOut = (selected?.stock ?? 0) <= 0;
+
   if (variant === "quiet") {
     // No swatch row: this whole tile is one link, and nesting a radiogroup
     // inside an anchor would make the colours unreachable by keyboard and
@@ -64,30 +70,30 @@ export default function ProductCard({
     return (
       <AppLink
         href={href}
-        className="focus-visible:outline-foreground group block focus-visible:outline-2 focus-visible:outline-offset-4"
+        data-popout-host=""
+        className={cn(
+          "chrome-card group focus-visible:outline-ring block overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-4",
+          styles.card,
+        )}
       >
         <div
           data-product-frame=""
-          className="bg-surface-container relative aspect-square overflow-hidden"
+          className={cn(styles.well, "aspect-square rounded-t-[9px]")}
         >
-          <ProductImage
-            src={selected?.thumbnail || "/image-placeholder.jpg"}
-            alt={product.name}
-            // Always below the fold where this variant is used.
-            loading="lazy"
-            sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 70vw"
-            className="object-contain transition-transform duration-700 group-hover:scale-105"
-          />
+          <PopoutImage>
+            <ProductImage
+              src={selected?.thumbnail || "/image-placeholder.jpg"}
+              alt={product.name}
+              // Always below the fold where this variant is used.
+              loading="lazy"
+              sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 70vw"
+              className="object-contain"
+            />
+          </PopoutImage>
+          {soldOut && <SoldOutTag />}
         </div>
 
-        <div data-product-caption="" className="mt-4 text-center">
-          <h3 className="text-foreground font-serif text-[18px] leading-[1.6]">
-            <span>{product.name}</span>
-          </h3>
-          <p className="text-on-surface-variant mt-1 text-[16px] leading-[1.6]">
-            <span>{formatPrice(product.price)}</span>
-          </p>
-        </div>
+        <Caption product={product} />
       </AppLink>
     );
   }
@@ -95,71 +101,139 @@ export default function ProductCard({
   return (
     // data-product-root marks the boundary AddToCartButton searches for the
     // image to fly to the cart — see features/cart/lib/fly-to-cart.ts.
-    <div className="group" data-product-root="">
-      <AppLink href={href} tabIndex={-1} aria-hidden="true">
-        <div
-          data-product-frame=""
-          className="bg-surface-container relative aspect-square overflow-hidden"
-        >
-          <ProductImage
-            // Keyed by the colourway so React swaps the element rather than
-            // reusing it — without this the browser keeps painting the old
-            // photograph until the new one has decoded. The remount is also
-            // what puts the placeholder back while the new colour loads.
-            key={selected?.id}
-            src={selected?.thumbnail || "/image-placeholder.jpg"}
-            alt={
-              selected?.color
-                ? `${product.name} in ${selected.color}`
-                : product.name
-            }
-            // priority is deprecated in Next 16 — see ProductGallery.tsx.
-            loading={priority ? "eager" : "lazy"}
-            fetchPriority={priority ? "high" : "auto"}
-            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            className="object-contain transition-transform duration-700 group-hover:scale-105"
-          />
+    <div
+      className={cn("chrome-card group flex h-full flex-col", styles.card)}
+      data-product-root=""
+      // Hovering anywhere on the card lifts the photo — see PopoutImage.
+      data-popout-host=""
+    >
+      <AppLink
+        href={href}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="block overflow-hidden rounded-t-[9px]"
+      >
+        <div data-product-frame="" className={cn(styles.well, "aspect-square")}>
+          <PopoutImage>
+            <ProductImage
+              // Keyed by the colourway so React swaps the element rather than
+              // reusing it — without this the browser keeps painting the old
+              // photograph until the new one has decoded. The remount is also
+              // what puts the placeholder back while the new colour loads.
+              key={selected?.id}
+              src={selected?.thumbnail || "/image-placeholder.jpg"}
+              alt={
+                selected?.color
+                  ? `${product.name} in ${selected.color}`
+                  : product.name
+              }
+              // priority is deprecated in Next 16 — see ProductGallery.tsx.
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+              className="object-contain"
+            />
+          </PopoutImage>
+          {soldOut && <SoldOutTag />}
         </div>
       </AppLink>
 
-      <div data-product-caption="" className="mt-4 text-center">
-        <h3 className="text-foreground font-serif text-[18px] leading-[1.6]">
-          <span>{product.name}</span>
-        </h3>
-        <p className="text-on-surface-variant mt-1 text-[16px] leading-[1.6]">
-          <span>{formatPrice(product.price)}</span>
-        </p>
+      <Caption product={product} href={href} />
 
+      <div className="mt-auto flex flex-col gap-3 px-3 pb-3 md:px-4 md:pb-4">
         {/* Renders nothing at all for a one-colour piece — see ColorSwatches. */}
         <ColorSwatches
           variants={product.variants}
           selectedId={selected?.id ?? ""}
           onSelect={setSelectedId}
           size="sm"
-          className="mt-3 justify-center"
         />
-      </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        {selected && (
-          <AddToCartButton
-            product={product}
-            colorway={{
-              id: selected.id,
-              color: selected.color,
-              hex: selected.hex,
-              stock: selected.stock,
-              thumbnail: selected.thumbnail,
-            }}
-          />
-        )}
-        <AppLink
-          href={href}
-          className="border-secondary text-foreground hover:bg-secondary hover:text-background ease-editorial inline-flex items-center justify-center rounded-none border bg-transparent px-3 py-3 text-[12px] font-semibold tracking-widest uppercase transition-[color,background-color,border-color,transform] duration-(--motion-quick) active:translate-y-px"
-        >
-          View details
-        </AppLink>
+        {/* One button on a phone's two-up grid (the name above is the link to
+            the page); both from sm up. */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {selected && (
+            <AddToCartButton
+              product={product}
+              colorway={{
+                id: selected.id,
+                color: selected.color,
+                hex: selected.hex,
+                stock: selected.stock,
+                thumbnail: selected.thumbnail,
+              }}
+            />
+          )}
+          <AppLink
+            href={href}
+            className="chrome-label border-border text-foreground hover:border-foreground focus-visible:outline-ring hidden h-11 items-center justify-center border px-3 transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:outline-offset-2 sm:inline-flex"
+          >
+            Details
+          </AppLink>
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** Small black tag over the light well, as on the homepage drop. */
+function SoldOutTag() {
+  return (
+    <span className="chrome-label absolute top-2.5 right-2.5 bg-black px-1.5 py-0.5 text-white">
+      Sold out
+    </span>
+  );
+}
+
+/**
+ * Category over name, price on the right — HomeDrop's caption. The name links
+ * on the default card (its image link is hidden from AT); on the quiet card
+ * the whole tile is already the link. Each line's text is wrapped in a span
+ * for the data-product-caption hook described above.
+ */
+function Caption({ product, href }: { product: Product; href?: string }) {
+  const name = (
+    <h3
+      className={cn(
+        "chrome-display mt-1.5 truncate pb-px text-[17px] leading-none sm:text-[20px] md:text-[22px]",
+        // Four-up collection grid: sized so the longest names in the
+        // catalogue fit at 1024px instead of ending in an ellipsis.
+        href && "lg:text-[16px] xl:text-[20px] 2xl:text-[22px]",
+      )}
+    >
+      <span>{product.name}</span>
+    </h3>
+  );
+
+  return (
+    <div
+      data-product-caption=""
+      // Stacked on a phone's two-up grid so the name gets the full width, and
+      // again on the collection's four-up desktop grid (the default card, the
+      // one given an href), where a name beside the price truncated at ~150px.
+      className={cn(
+        "flex flex-col gap-1.5 p-3 sm:flex-row sm:items-end sm:justify-between sm:gap-3 md:p-4",
+        href && "lg:flex-col lg:items-stretch lg:justify-start lg:gap-1.5",
+      )}
+    >
+      <div className="w-full min-w-0">
+        <p className="chrome-label text-white/55">
+          <span>{product.category}</span>
+        </p>
+        {href ? (
+          <AppLink
+            href={href}
+            className="focus-visible:outline-ring block hover:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {name}
+          </AppLink>
+        ) : (
+          name
+        )}
+      </div>
+      <p className="font-plain shrink-0 text-[13px] tabular-nums">
+        <span>{formatTaka(product.price)}</span>
+      </p>
     </div>
   );
 }

@@ -75,7 +75,7 @@ function NavItems() {
             }`}
           >
             {React.createElement(item.icon, { className: "size-4" })}
-            <span className="text-[12px] leading-none font-(--font-inter) tracking-widest uppercase">
+            <span className="font-sans text-[12px] leading-none tracking-widest uppercase">
               {item.label}
             </span>
           </AppLink>
@@ -92,7 +92,7 @@ function ViewStorefrontButton() {
       <Button
         asChild
         variant="outline"
-        className="border-primary text-primary hover:bg-primary hover:text-primary-foreground w-full justify-center rounded-none border px-4 py-5 text-[11px] font-(--font-inter) tracking-[0.18em] uppercase transition-colors"
+        className="border-primary text-primary hover:bg-primary hover:text-primary-foreground w-full justify-center rounded-none border px-4 py-5 font-sans text-[11px] tracking-[0.18em] uppercase transition-colors"
       >
         <AppLink href="/">View Storefront</AppLink>
       </Button>

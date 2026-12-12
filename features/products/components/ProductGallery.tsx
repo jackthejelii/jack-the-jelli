@@ -50,18 +50,15 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
         <CarouselContent className="ml-0">
           {images.map((image, i) => (
             <CarouselItem key={`${image.url}-${i}`} className="pl-0">
-              {/* Page background, not `surface-container`. The reference design
-                  puts a surface panel behind these images, but that assumes the
-                  photo fills the box — under object-contain a non-square source
-                  leaves the panel showing as bars. Matching the page instead
-                  lets the photo sit in open space, which is what the surface
-                  was standing in for.
+              {/* The light well HomeDrop uses: photographs are shot on white,
+                  so under object-contain an off-spec source letterboxes into
+                  near-white instead of into black bars.
                   aspect-square matches ProductCard and the mandated 1:1 upload
                   spec. The height cap lives here (not on the row) so a short
                   viewport only shrinks the image, not the info column next to
                   it — `svh` so a collapsing mobile URL bar doesn't overshoot;
                   above ~2K the cap exceeds the column width and goes inert. */}
-              <div className="bg-background relative aspect-square overflow-hidden lg:mx-auto lg:max-w-[calc(100svh-14rem)]">
+              <div className="border-border relative aspect-square overflow-hidden rounded-[14px] border bg-[#ececea] lg:mx-auto lg:max-w-[calc(100svh-14rem)]">
                 <ProductImage
                   src={image.url}
                   alt={
@@ -88,12 +85,12 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
             <CarouselPrevious
               variant="ghost"
               size="icon"
-              className="bg-background/80 text-foreground hover:bg-foreground hover:text-background left-4 size-10 rounded-none transition-colors duration-300 disabled:opacity-40"
+              className="left-3 size-10 rounded-none border-0 bg-black/80 text-white transition-colors duration-300 hover:bg-white hover:text-black disabled:opacity-40"
             />
             <CarouselNext
               variant="ghost"
               size="icon"
-              className="bg-background/80 text-foreground hover:bg-foreground hover:text-background right-4 size-10 rounded-none transition-colors duration-300 disabled:opacity-40"
+              className="right-3 size-10 rounded-none border-0 bg-black/80 text-white transition-colors duration-300 hover:bg-white hover:text-black disabled:opacity-40"
             />
           </>
         )}
@@ -114,10 +111,10 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
               aria-label={`View image ${i + 1} of ${images.length}`}
               aria-current={i === current}
               className={cn(
-                "bg-surface-container relative aspect-square overflow-hidden border transition-opacity duration-300",
+                "focus-visible:outline-ring relative aspect-square overflow-hidden bg-[#ececea] outline-offset-2 transition-opacity duration-300 focus-visible:outline-2",
                 i === current
-                  ? "border-foreground opacity-100"
-                  : "border-transparent opacity-60 hover:opacity-100",
+                  ? "outline-foreground opacity-100 outline-1"
+                  : "opacity-50 hover:opacity-100",
               )}
             >
               <ProductImage

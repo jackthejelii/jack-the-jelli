@@ -1,5 +1,4 @@
 import { Plus } from "lucide-react";
-import { sectionHeadingClassName } from "@/features/checkout/lib/checkout-form";
 
 /**
  * The four questions a first-time cash-on-delivery buyer actually asks before
@@ -46,25 +45,33 @@ const QUESTIONS = [
 
 export default function ContactFaq() {
   return (
-    <section aria-labelledby="faq-heading">
-      <h2 id="faq-heading" className={sectionHeadingClassName}>
-        Common questions
-      </h2>
+    <section
+      aria-labelledby="faq-heading"
+      className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16"
+    >
+      <div>
+        <h2
+          id="faq-heading"
+          className="chrome-display text-[clamp(2.2rem,3.8vw,4.5rem)]"
+        >
+          Common questions
+        </h2>
+      </div>
 
-      <div className="mt-2">
+      <div className="border-border border-t">
         {QUESTIONS.map((item) => (
-          <details
-            key={item.question}
-            className="border-outline-variant/20 group border-b"
-          >
-            <summary className="hover:text-on-surface-variant focus-visible:outline-foreground ease-editorial text-foreground flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[16px] leading-snug transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
-              {item.question}
+          <details key={item.question} className="border-border group border-b">
+            <summary className="focus-visible:outline-foreground flex cursor-pointer list-none items-start gap-4 py-6 transition-opacity duration-(--motion-quick) hover:opacity-70 focus-visible:outline-2 focus-visible:-outline-offset-2 md:gap-6 [&::-webkit-details-marker]:hidden">
+              <span className="chrome-display flex-1 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-[0.95]">
+                {item.question}
+              </span>
               <Plus
                 aria-hidden="true"
-                className="text-on-surface-variant ease-editorial size-4 shrink-0 transition-transform duration-(--motion-quick) group-open:rotate-45"
+                strokeWidth={1.5}
+                className="mt-0.5 size-5 shrink-0 transition-transform duration-(--motion-quick) group-open:rotate-45"
               />
             </summary>
-            <p className="text-on-surface-variant max-w-[65ch] pb-5 text-[15px] leading-relaxed">
+            <p className="font-plain max-w-[60ch] pb-7 text-[15px] leading-relaxed text-white/70">
               {item.answer}
             </p>
           </details>

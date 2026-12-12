@@ -14,8 +14,6 @@
     "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0",
     "@vinext/cloudflare": "^1.5.1",
     "better-auth": "^1.6.25",
     "class-variance-authority": "^0.7.1",

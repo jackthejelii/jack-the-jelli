@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import {
-  boxedInputClassName,
-  fieldLabelClassName,
-} from "@/features/auth/lib/auth-form";
+  AuthHeader,
+  CtaArrow,
+  authAlertClassName,
+  authBodyClassName,
+  authCtaClassName,
+  authInputClassName,
+  authLabelClassName,
+} from "@/features/auth/components/auth-ui";
 
 interface ResetPasswordFormProps {
   token?: string;
@@ -31,21 +35,18 @@ export default function ResetPasswordForm({
     // callback never ran and the URL simply carries no token at all.
     const expired = linkError === "INVALID_TOKEN";
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6 text-center">
-        <h1 className="font-heading text-3xl tracking-widest">
-          {expired ? "Link Expired" : "Invalid Reset Link"}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {expired
-            ? "Reset links are valid for one hour and can only be used once. Request a new one to continue."
-            : "This password reset link is missing or malformed. Request a new one."}
-        </p>
-        <Button
-          asChild
-          className="h-12 rounded-none text-sm tracking-widest uppercase"
-        >
-          <Link href="/forgot-password">Request New Link</Link>
-        </Button>
+      <div className="flex w-full max-w-md flex-col gap-10">
+        <AuthHeader title={expired ? "Link Expired" : "Invalid Reset Link"}>
+          <p className={authBodyClassName}>
+            {expired
+              ? "Reset links are valid for one hour and can only be used once. Request a new one to continue."
+              : "This password reset link is missing or malformed. Request a new one."}
+          </p>
+        </AuthHeader>
+        <Link href="/forgot-password" className={authCtaClassName}>
+          Request New Link
+          <CtaArrow />
+        </Link>
       </div>
     );
   }
@@ -96,26 +97,19 @@ export default function ResetPasswordForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto flex w-full max-w-md flex-col gap-8"
+      className="flex w-full max-w-md flex-col gap-10"
     >
-      <header className="border-border border-b pb-6">
-        <h1 className="font-heading text-3xl tracking-widest">
-          Reset Password
-        </h1>
+      <AuthHeader title="Reset password">
         {error && (
-          <p
-            role="alert"
-            className="text-destructive mt-4 text-sm"
-            aria-live="polite"
-          >
+          <p role="alert" className={authAlertClassName} aria-live="polite">
             {error}
           </p>
         )}
-      </header>
+      </AuthHeader>
 
       <div className="flex flex-col gap-6">
         <Field>
-          <FieldLabel htmlFor="password" className={fieldLabelClassName}>
+          <FieldLabel htmlFor="password" className={authLabelClassName}>
             New Password
           </FieldLabel>
           <Input
@@ -124,12 +118,12 @@ export default function ResetPasswordForm({
             type="password"
             autoComplete="new-password"
             placeholder="At least 8 characters"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="confirmPassword" className={fieldLabelClassName}>
+          <FieldLabel htmlFor="confirmPassword" className={authLabelClassName}>
             Confirm Password
           </FieldLabel>
           <Input
@@ -138,18 +132,15 @@ export default function ResetPasswordForm({
             type="password"
             autoComplete="new-password"
             placeholder="Re-enter your new password"
-            className={boxedInputClassName}
+            className={authInputClassName}
           />
         </Field>
       </div>
 
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-12 rounded-none text-sm tracking-widest uppercase"
-      >
+      <button type="submit" disabled={isPending} className={authCtaClassName}>
         {isPending ? "Resetting…" : "Reset Password"}
-      </Button>
+        <CtaArrow />
+      </button>
     </form>
   );
 }

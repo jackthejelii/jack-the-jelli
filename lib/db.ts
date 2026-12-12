@@ -87,6 +87,17 @@ declare global {
 }
 
 async function connectGlobal(): Promise<Connection> {
+  // The Node counterpart of the loop in connectScoped. defineModel only
+  // registers a model with mongoose the first time its proxy is touched, so a
+  // request that populate()s a ref it never touched directly — the homepage's
+  // getFeaturedProducts populating "Category" on a cold dev server — threw
+  // MissingSchemaError. Registering every known schema here closes that gap.
+  // Cheap (a handful of map lookups) and repeated on every call so models
+  // defined after the first connect, e.g. across dev hot reloads, are caught.
+  for (const [name, schema] of schemas) {
+    if (!mongoose.models[name]) mongoose.model(name, schema);
+  }
+
   if (global._mongooseConn) return global._mongooseConn.connection;
 
   if (!global._mongoosePromise) {
@@ -147,7 +158,8 @@ function currentConnection(what: string): Connection {
  */
 export function currentClient(): unknown {
   const client = currentConnection("The MongoDB client").getClient();
-  if (!client) throw new Error("MongoDB is not connected. Await connectDB() first.");
+  if (!client)
+    throw new Error("MongoDB is not connected. Await connectDB() first.");
   return client;
 }
 

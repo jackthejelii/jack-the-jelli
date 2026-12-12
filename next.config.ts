@@ -99,15 +99,15 @@ const nextConfig: NextConfig = {
     return [
       {
         /**
-         * The hero clip and its poster. Next only applies its own
+         * The homepage showreel clip and its poster. Next only applies its own
          * `immutable` caching to the SHA-named files under `_next/static`;
          * anything served straight out of `public/` gets revalidated on every
-         * visit unless told otherwise, which for a ~500 KB video on the
+         * visit unless told otherwise, which for a ~1 MB video on the
          * landing page is a round trip nobody needs.
          *
-         * Safe because the filenames carry a version (`hero-landscape-v1…`):
-         * re-encoding means bumping to `-v2` in scripts/encode-hero.mjs and
-         * in HeroVideo.tsx, which changes the URL rather than the bytes
+         * Safe because the filenames carry a version (`showreel-v1…`):
+         * re-encoding means bumping to `-v2` in ShowreelCard.tsx and
+         * its poster path, which changes the URL rather than the bytes
          * behind it. Never overwrite one of these files in place.
          */
         source: "/media/:path*",

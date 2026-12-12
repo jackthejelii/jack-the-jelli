@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { getSession } from "@/lib/auth-guard";
 import { hasReceiptFor } from "@/features/checkout/lib/receipt";
 import ClearCartOnMount from "@/features/checkout/components/ClearCartOnMount";
+import styles from "@/features/checkout/components/checkout.module.css";
+import ChromeField from "@/features/homepage/components/ChromeField";
 import OrderReceipt from "@/features/orders/components/OrderReceipt";
 import {
   getOrderByNumber,
@@ -58,116 +61,159 @@ export default async function CheckoutSuccessPage({
   if (!order) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-40 pb-40 text-center md:px-16">
-        <h1 className="text-foreground font-serif text-[40px] leading-tight tracking-tight">
-          We can&apos;t show that order
+        <h1 className="chrome-display text-[clamp(2.6rem,7vw,5.5rem)]">
+          We can&apos;t show
+          <br />
+          <span className="chrome-outline-text">that order</span>
         </h1>
-        <p className="text-on-surface-variant mt-4 text-[16px] leading-relaxed">
+        <p className="font-plain text-on-surface-variant mt-6 max-w-md text-[15px] leading-relaxed">
           This confirmation link has expired, or it belongs to another browser.
           You can still look the order up with its number and the phone number
           you gave.
         </p>
-        <Link
-          href="/track"
-          className="border-foreground text-foreground hover:bg-foreground hover:text-background mt-10 inline-flex items-center justify-center border px-10 py-4 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
-        >
+        <Link href="/track" className="chrome-cta chrome-label mt-10 h-14 w-56">
           Track an order
+          <ArrowUpRight
+            className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-32 pb-32 text-center md:px-16 md:pt-40">
+    <div className="pt-28 pb-32 md:pt-32">
       {/* The cart is only emptied here — a rejected order has to leave it
           intact so the customer can fix a line and retry. */}
       <ClearCartOnMount orderNumber={order.orderNumber} />
 
-      <h1 className="text-foreground font-serif text-[40px] leading-[1.1] tracking-tight md:text-[56px]">
-        Order Confirmed
-      </h1>
-      <p className="text-on-surface-variant mt-6 max-w-md text-[16px] leading-relaxed">
-        Your acquisition has been secured. We are preparing your piece with the
-        utmost care.
-      </p>
+      {/* ======================================================= CHROME BAND */}
+      <div className="px-2 md:px-3">
+        <section className="chrome-frame flex min-h-[64svh] flex-col items-center justify-center px-4 py-16 text-center md:py-20">
+          <ChromeField seed={0.61} className="absolute inset-0" />
+          <div className={styles.shade} />
+          <div className="chrome-grain" />
 
-      <div className="border-outline-variant/20 mt-12 flex w-full max-w-sm flex-col items-center gap-3 border-y py-8">
-        <span className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
-          Order Number
-        </span>
-        <span className="text-foreground text-[18px] tracking-[0.15em]">
-          {order.orderNumber}
-        </span>
+          <div className="relative z-10 flex flex-col items-center">
+            <h1 className="chrome-display text-[clamp(3.2rem,11vw,10rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.35)]">
+              <span className={styles.mask}>
+                <span style={{ "--d": "120ms" } as React.CSSProperties}>
+                  Order
+                </span>
+              </span>
+              <span className={styles.mask}>
+                <span style={{ "--d": "240ms" } as React.CSSProperties}>
+                  confirmed
+                </span>
+              </span>
+            </h1>
+            <p
+              className={`${styles.fadeIn} font-plain mt-6 max-w-md text-[15px] leading-relaxed text-white/85`}
+              style={{ "--d": "600ms" } as React.CSSProperties}
+            >
+              Your acquisition has been secured. We are preparing your piece
+              with the utmost care.
+            </p>
+
+            {/* The one number worth writing down, on a solid plate so it
+                reads against any frame of the chrome behind it. */}
+            <div
+              className={`${styles.fadeIn} font-plain mt-10 flex min-w-64 flex-col items-center gap-2 border border-white/20 bg-black/70 px-8 py-5 backdrop-blur-md`}
+              style={{ "--d": "750ms" } as React.CSSProperties}
+            >
+              <span className="text-[11px] font-semibold tracking-[0.12em] text-white/60 uppercase">
+                Order Number
+              </span>
+              <span className="text-foreground text-[22px] font-semibold tracking-[0.15em] tabular-nums">
+                {order.orderNumber}
+              </span>
+            </div>
+
+            <div
+              className={`${styles.fadeIn} mt-8 flex flex-wrap items-center justify-center gap-3`}
+              style={{ "--d": "900ms" } as React.CSSProperties}
+            >
+              <Link
+                href={`/track?order=${encodeURIComponent(order.orderNumber)}`}
+                className="chrome-cta chrome-label h-14 w-56"
+              >
+                Track this order
+                <ArrowUpRight
+                  className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </Link>
+              <Link
+                href="/collection"
+                className="chrome-label inline-flex h-14 w-56 items-center justify-center border border-white/70 bg-black/40 text-white backdrop-blur-sm transition-colors duration-300 hover:bg-white hover:text-black"
+              >
+                Continue shopping
+              </Link>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <section className="mt-16 w-full text-left">
-        <h2 className="border-outline-variant/20 text-on-surface-variant border-b pb-3 text-[12px] font-semibold tracking-[0.1em] uppercase">
-          What happens next
-        </h2>
-        <ol className="mt-6 flex flex-col gap-6">
-          {WHAT_HAPPENS_NEXT.map((step, index) => (
-            <li key={step.title} className="flex gap-5">
-              <span className="text-on-surface-variant shrink-0 font-serif text-[20px] tabular-nums">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <div>
-                <h3 className="text-foreground font-serif text-[18px]">
+      <div className="mx-auto mt-20 max-w-5xl px-5 md:mt-28 md:px-6">
+        {/* ================================================ WHAT HAPPENS NEXT */}
+        <section>
+          <ol className="grid gap-8 md:grid-cols-3 md:gap-6">
+            {WHAT_HAPPENS_NEXT.map((step) => (
+              <li key={step.title} className="chrome-rule">
+                <h2 className="chrome-display mt-2 text-[26px] md:text-[30px]">
                   {step.title}
-                </h3>
-                <p className="text-on-surface-variant mt-1 text-[15px] leading-relaxed">
+                </h2>
+                <p className="font-plain text-on-surface-variant mt-3 max-w-xs text-[14px] leading-relaxed">
                   {step.body}
                 </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-      <section className="mt-16 w-full">
-        <h2 className="border-outline-variant/20 text-on-surface-variant mb-6 border-b pb-3 text-left text-[12px] font-semibold tracking-[0.1em] uppercase">
-          Your order
-        </h2>
-        <OrderReceipt order={order} />
-      </section>
-
-      {/* Offered after the order, never as a gate — the whole point of the
-          guest-first flow is that this screen is the first time an account is
-          even mentioned. */}
-      {!session && (
-        <div className="border-outline-variant/20 bg-surface-container-low/40 mt-12 w-full border p-8 text-left">
-          <h2 className="text-foreground font-serif text-[22px]">
-            Keep track of this order
+        {/* ====================================================== YOUR ORDER */}
+        <section className="mt-20 md:mt-24">
+          <h2 className="chrome-display mb-8 text-[clamp(2.2rem,5vw,4rem)]">
+            Receipt
           </h2>
-          {/* Deliberately makes no promise about the email matching: the
-              order is attached from this browser's receipt cookie, not by
-              address, so it works even when checkout was completed without
-              one. */}
-          <p className="text-on-surface-variant mt-2 text-[15px] leading-relaxed">
-            Create an account and this order comes with it, plus every future
-            one, under My Orders. Any email will do; the order is carried across
-            from this browser.
-          </p>
-          <Link
-            href={`/register?claim=${encodeURIComponent(order.orderNumber)}`}
-            className="bg-foreground text-background hover:bg-secondary mt-6 inline-flex items-center justify-center px-10 py-3.5 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
-          >
-            Create an account
-          </Link>
-        </div>
-      )}
+          <OrderReceipt order={order} />
+        </section>
 
-      <div className="mt-16 flex flex-wrap items-center justify-center gap-4">
-        <Link
-          href="/collection"
-          className="border-foreground text-foreground hover:bg-foreground hover:text-background inline-flex items-center justify-center border px-10 py-4 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
-        >
-          Continue shopping
-        </Link>
-        <Link
-          href={`/track?order=${encodeURIComponent(order.orderNumber)}`}
-          className="text-on-surface-variant hover:text-foreground px-4 py-4 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
-        >
-          Track this order
-        </Link>
+        {/* Offered after the order, never as a gate — the whole point of the
+            guest-first flow is that this screen is the first time an account
+            is even mentioned. */}
+        {!session && (
+          <section className="chrome-panel mt-16 flex flex-col gap-6 p-6 md:flex-row md:items-end md:justify-between md:p-8">
+            <div>
+              <h2 className="chrome-display text-[clamp(1.9rem,3.6vw,2.75rem)]">
+                Keep track of this order
+              </h2>
+              {/* Deliberately makes no promise about the email matching: the
+                  order is attached from this browser's receipt cookie, not by
+                  address, so it works even when checkout was completed
+                  without one. */}
+              <p className="font-plain text-on-surface-variant mt-3 max-w-lg text-[14px] leading-relaxed">
+                Create an account and this order comes with it, plus every
+                future one, under My Orders. Any email will do; the order is
+                carried across from this browser.
+              </p>
+            </div>
+            <Link
+              href={`/register?claim=${encodeURIComponent(order.orderNumber)}`}
+              className="chrome-cta chrome-label h-14 w-56 shrink-0"
+            >
+              Create an account
+              <ArrowUpRight
+                className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </Link>
+          </section>
+        )}
       </div>
     </div>
   );

@@ -2,23 +2,39 @@
 
 import { useActionState, useState } from "react";
 import AppLink from "@/components/layout/AppLink";
-import { Truck } from "lucide-react";
+import { ArrowUpRight, Truck } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCartRevalidation } from "@/features/cart/hooks/useCartRevalidation";
-import { useCartHydrated, useCartStore } from "@/features/cart/lib/cartStore";
+import {
+  ensureIdempotencyKey,
+  useCartHydrated,
+  useCartStore,
+} from "@/features/cart/lib/cartStore";
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import CheckoutSummary from "@/features/checkout/components/CheckoutSummary";
 import DistrictFields from "@/features/checkout/components/DistrictFields";
 import {
+  fieldHintClassName,
   fieldLabelClassName,
-  sectionHeadingClassName,
-  underlineInputClassName,
-} from "@/features/checkout/lib/checkout-form";
+  inputClassName,
+  textareaClassName,
+} from "@/features/checkout/components/checkout-styles";
 import { emptyCheckoutState } from "@/features/checkout/lib/checkout-state";
 import { placeOrder } from "@/features/checkout/lib/order-actions";
 import type { DeliveryRates } from "@/features/checkout/lib/delivery";
+
+/** A form group's heading: a 3px rule, then the display face. */
+function StepHeading({ title }: { title: string }) {
+  return (
+    <div className="chrome-rule">
+      <h2 className="chrome-display mt-2 text-[clamp(1.9rem,3.6vw,2.75rem)]">
+        {title}
+      </h2>
+    </div>
+  );
+}
 
 export interface CheckoutDefaults {
   fullName?: string;
@@ -59,6 +75,17 @@ export default function CheckoutView({
   const withdrawn = useCartStore((state) => state.withdrawn);
   const idempotencyKey = useCartStore((state) => state.idempotencyKey);
   const [district, setDistrict] = useState(state.values?.district ?? "");
+
+  // The hidden input carries the key, but the store starts with none and only
+  // mints one in the browser (see newIdempotencyKey). Should that not have
+  // happened by the time Place Order is pressed, mint it here rather than let
+  // the schema refuse the order as "Could not identify this order".
+  const submit = (formData: FormData) => {
+    if (!formData.get("idempotencyKey")) {
+      formData.set("idempotencyKey", ensureIdempotencyKey());
+    }
+    return formAction(formData);
+  };
 
   // Re-price and re-check stock once the persisted cart is available, so a
   // week-old cart doesn't quote last month's numbers on the final screen.
@@ -103,19 +130,26 @@ export default function CheckoutView({
   if (hydrated && lines.length === 0) {
     return (
       <div className="mx-auto flex max-w-360 flex-col items-center px-5 pt-40 pb-40 text-center md:px-16">
-        <h1 className="text-foreground font-serif text-[40px] leading-tight tracking-tight">
-          Nothing to check out
+        <h1 className="chrome-display text-[clamp(2.8rem,8vw,6.5rem)]">
+          Nothing to
+          <br />
+          <span className="chrome-outline-text">check out</span>
         </h1>
-        <p className="text-on-surface-variant mt-4 max-w-md text-[16px] leading-relaxed">
+        <p className="font-plain text-on-surface-variant mt-6 max-w-md text-[15px] leading-relaxed">
           {withdrawn.length > 0
             ? "The last of your pieces sold out or was withdrawn before you could order it. Nothing was placed."
             : "Your cart is empty. Every piece is made in small numbers, and the collection is worth a look."}
         </p>
         <AppLink
           href="/collection"
-          className="border-foreground text-foreground hover:bg-foreground hover:text-background mt-10 inline-flex items-center justify-center border px-10 py-4 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
+          className="chrome-cta chrome-label mt-10 h-14 w-60"
         >
           Browse the collection
+          <ArrowUpRight
+            className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
         </AppLink>
       </div>
     );
@@ -123,7 +157,7 @@ export default function CheckoutView({
 
   return (
     <form
-      action={formAction}
+      action={submit}
       className="mx-auto max-w-360 px-5 pt-32 pb-32 md:px-16 md:pt-40"
     >
       {/* The cart, reduced to the only three things the server reads. */}
@@ -142,19 +176,21 @@ export default function CheckoutView({
           network retries — this is what makes a double-click one order. */}
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-7">
-          <h1 className="text-foreground font-serif text-[40px] leading-[1.1] tracking-tight md:text-[48px]">
-            Secure Checkout
-          </h1>
-          <p className="text-on-surface-variant mt-3 text-[16px] leading-relaxed">
-            Please provide your details below to complete your order.
-          </p>
+      <header className="mb-12 md:mb-16">
+        <h1 className="chrome-display text-[clamp(3rem,9vw,8rem)]">
+          Check<span className="chrome-irid-text">out</span>
+        </h1>
+        <p className="font-plain text-on-surface-variant mt-5 max-w-md text-[15px] leading-relaxed">
+          Please provide your details below to complete your order.
+        </p>
+      </header>
 
+      <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-7">
           {withdrawn.length > 0 && (
             <p
               role="status"
-              className="border-outline-variant/40 bg-surface-container-low text-on-surface-variant mt-8 border px-4 py-3 text-[14px]"
+              className="font-plain border-border bg-card text-on-surface-variant mb-10 border px-4 py-3 text-[14px]"
             >
               {withdrawn.length === 1
                 ? `${withdrawn[0]} is no longer available and has been removed from your order.`
@@ -166,7 +202,7 @@ export default function CheckoutView({
             <p
               role="alert"
               aria-live="polite"
-              className="border-destructive/40 bg-destructive/5 text-destructive mt-8 border px-4 py-3 text-[14px]"
+              className="font-plain border-destructive/50 bg-destructive/10 text-destructive mb-10 border px-4 py-3 text-[14px]"
             >
               {/* `items` and `idempotencyKey` are hidden inputs, so their zod
                   errors have no field on screen to render under. Promoting
@@ -178,9 +214,9 @@ export default function CheckoutView({
             </p>
           )}
 
-          <section className="mt-12">
-            <h2 className={sectionHeadingClassName}>Contact Information</h2>
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+          <section>
+            <StepHeading title="Contact information" />
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
               <Field
                 data-invalid={Boolean(state.errors?.fullName) || undefined}
               >
@@ -194,7 +230,7 @@ export default function CheckoutView({
                   defaultValue={state.values?.fullName ?? defaults.fullName}
                   aria-invalid={Boolean(state.errors?.fullName)}
                   placeholder="e.g. Rafiq Ahmed"
-                  className={underlineInputClassName}
+                  className={inputClassName}
                 />
                 <FieldError>{state.errors?.fullName}</FieldError>
               </Field>
@@ -212,10 +248,10 @@ export default function CheckoutView({
                   defaultValue={state.values?.phone ?? defaults.phone}
                   aria-invalid={Boolean(state.errors?.phone)}
                   placeholder="01XXXXXXXXX"
-                  className={underlineInputClassName}
+                  className={inputClassName}
                 />
                 <FieldError>{state.errors?.phone}</FieldError>
-                <p className="text-on-surface-variant mt-1 text-[12px]">
+                <p className={fieldHintClassName}>
                   We call this number to confirm every order before it ships.
                 </p>
               </Field>
@@ -235,10 +271,10 @@ export default function CheckoutView({
                   defaultValue={state.values?.email ?? defaults.email}
                   aria-invalid={Boolean(state.errors?.email)}
                   placeholder="you@example.com"
-                  className={underlineInputClassName}
+                  className={inputClassName}
                 />
                 <FieldError>{state.errors?.email}</FieldError>
-                <p className="text-on-surface-variant mt-1 text-[12px]">
+                <p className={fieldHintClassName}>
                   For a written receipt. Leave it blank if you&apos;d rather
                   not.
                 </p>
@@ -246,9 +282,9 @@ export default function CheckoutView({
             </div>
           </section>
 
-          <section className="mt-12">
-            <h2 className={sectionHeadingClassName}>Shipping Destination</h2>
-            <div className="mt-6 flex flex-col gap-6">
+          <section className="mt-16">
+            <StepHeading title="Shipping destination" />
+            <div className="mt-8 flex flex-col gap-6">
               <Field data-invalid={Boolean(state.errors?.street) || undefined}>
                 <FieldLabel htmlFor="street" className={fieldLabelClassName}>
                   Street Address / Apartment
@@ -260,7 +296,7 @@ export default function CheckoutView({
                   defaultValue={state.values?.street}
                   aria-invalid={Boolean(state.errors?.street)}
                   placeholder="House / Flat No., Road Name, Area"
-                  className={underlineInputClassName}
+                  className={inputClassName}
                 />
                 <FieldError>{state.errors?.street}</FieldError>
               </Field>
@@ -283,31 +319,33 @@ export default function CheckoutView({
                   defaultValue={state.values?.notes}
                   aria-invalid={Boolean(state.errors?.notes)}
                   placeholder="Landmark, preferred delivery time, anything else the courier should know."
-                  className="border-outline-variant/50 focus-visible:border-foreground rounded-none border-0 border-b bg-transparent px-0 text-[16px] shadow-none transition-colors focus-visible:ring-0"
+                  className={textareaClassName}
                 />
                 <FieldError>{state.errors?.notes}</FieldError>
               </Field>
             </div>
           </section>
 
-          <section className="mt-12">
-            <h2 className={sectionHeadingClassName}>Payment Method</h2>
+          <section className="mt-16">
+            <StepHeading title="Payment method" />
             {/* One method, so this is a statement rather than a choice. An
                 online-payment tile would be a promise the storefront can't
                 keep — there is no gateway. */}
-            <div className="border-outline-variant/40 bg-surface-container-low mt-6 flex items-center gap-4 border p-5">
-              <Truck
-                className="text-on-surface-variant size-5 shrink-0"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-foreground text-[16px]">
+            <div className="chrome-panel font-plain mt-8 flex items-center gap-4 p-5">
+              <span className="border-border flex size-11 shrink-0 items-center justify-center border">
+                <Truck className="text-foreground size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-foreground text-[16px] font-semibold">
                   Cash on Delivery (COD)
                 </p>
                 <p className="text-on-surface-variant mt-0.5 text-[13px]">
                   Pay the courier in cash when your piece arrives.
                 </p>
               </div>
+              <span className="chrome-label bg-foreground text-background hidden shrink-0 px-2 py-1 sm:inline">
+                Only option
+              </span>
             </div>
           </section>
         </div>

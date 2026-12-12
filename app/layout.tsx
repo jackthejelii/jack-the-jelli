@@ -1,24 +1,10 @@
 import type { Metadata } from "next";
-import { EB_Garamond, Inter } from "next/font/google";
 import "./globals.css";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Analytics } from "@vercel/analytics/next";
 import RouteProgress from "@/components/layout/RouteProgress";
 import SmoothScroll from "@/components/layout/SmoothScroll";
 import { Toaster } from "@/components/ui/sonner";
+import { bodyFont, inter, titleFont } from "@/lib/fonts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-
-const garamond = EB_Garamond({
-  variable: "--font-garamond",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "600"],
-});
 
 export const metadata: Metadata = {
   // Lets `openGraph.images` (and any `alternates.canonical` added per page)
@@ -45,12 +31,13 @@ export const metadata: Metadata = {
     // `title`/`description`, and the image below still applies everywhere.
     images: [
       {
-        // public/link-preview.jpg is 2001x2001 — square, not the 1.91:1
-        // Facebook prefers, so it renders as a large square card and X
-        // centre-crops it. Swap the file (same name) to change that.
-        url: "/link-preview.jpg",
-        width: 2001,
-        height: 2001,
+        // 1200x630 (1.91:1), the shape Messenger, WhatsApp, X and LinkedIn
+        // render, so nothing gets centre-cropped. It's the square
+        // link-preview.jpg logo letterboxed on black. When replacing it, use
+        // a new filename too: Facebook caches previews by image URL.
+        url: "/link-preview-v2.jpg",
+        width: 1200,
+        height: 630,
         alt: "Jack The Jelli",
       },
     ],
@@ -77,8 +64,11 @@ export default function RootLayout({
    rather than min-h-full: a percentage min-height needs a sized parent,
    and <html> no longer is one. */
   return (
-    <html lang="en" className={`${garamond.variable} ${inter.variable}`}>
-      <body className="text-primary m-0 flex min-h-dvh flex-col font-(--font-inter) antialiased">
+    <html
+      lang="en"
+      className={`${titleFont.variable} ${bodyFont.variable} ${inter.variable}`}
+    >
+      <body className="text-primary m-0 flex min-h-dvh flex-col font-sans antialiased">
         {/* Storefront chrome (nav + footer) lives in app/(storefront)/layout.tsx
             so /admin opts out by route rather than by a pathname check. */}
         {children}
@@ -91,18 +81,6 @@ export default function RootLayout({
             reduced-motion handling (see the note in app/globals.css). */}
         <SmoothScroll />
         <Toaster />
-        {/* Real-user Core Web Vitals. Renders nothing and loads its script
-            after hydration, so it costs no paint time — and it reports what
-            actual shoppers on actual Bangladeshi networks experience, which
-            is the only measurement that settles whether a change helped.
-            Inert outside Vercel, so local dev and any other host ignore it. */}
-        <SpeedInsights />
-        {/* Page views and referrers, enabled on the Vercel project on
-            11 September 2026. Cookieless and it stores no personal data, which
-            is what lets the privacy policy keep its short processor list — if
-            that ever changes, the policy changes with it. Same deal as
-            SpeedInsights: no paint cost, inert off Vercel. */}
-        <Analytics />
       </body>
     </html>
   );

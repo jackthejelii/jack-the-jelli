@@ -17,7 +17,10 @@
   /* Shadcn standard theme mapping */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* next/font sets --font-garamond and --font-inter on <html> (app/layout.tsx).
+  /* lib/fonts.ts sets --font-title (titles), --font-body (Fragile Bombers,
+     everything else) and --font-inter (font-plain) on <html>. They replaced EB Garamond as titles, which the history below
+     still names; the fallback-inside-var() rule applies unchanged.
+     next/font sets --font-garamond and --font-inter on <html> (app/layout.tsx).
      The fallback goes *inside* var(), not after it: app/global-error.tsx renders
      its own <html> with no next/font, so --font-garamond is undefined there, and
      `var(--font-garamond), Georgia` would make the whole declaration invalid at
@@ -25,9 +28,13 @@
      --font-serif has to be declared here at all — left out, Tailwind's own
      default (a Georgia stack) silently supplies it, which is what kept EB
      Garamond off every page despite being loaded on all of them. */
-  --font-sans: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
-  --font-serif: var(--font-garamond, Georgia), "Times New Roman", serif;
-  --font-heading: var(--font-garamond, Georgia), "Times New Roman", serif;
+  --font-sans: var(--font-body, ui-sans-serif), system-ui, sans-serif;
+  --font-accent: var(--font-body, ui-sans-serif), system-ui, sans-serif;
+  /* Forms and must-read information (prices, delivery, materials, receipts,
+     policies) stay in a plain sans. */
+  --font-plain: var(--font-inter, ui-sans-serif), system-ui, sans-serif;
+  --font-serif: var(--font-title, ui-sans-serif), system-ui, sans-serif;
+  --font-heading: var(--font-title, ui-sans-serif), system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -194,6 +201,336 @@
   --chart-5: oklch(0.645 0.246 16.439);
 }
 
+/* ===================================================== CHROME THEME ====
+   The storefront's look since the homepage redesign (2026-12-11): liquid
+   iridescent chrome, glitch, heavy display type on near-black, small tracked
+   uppercase labels under short white rules. The homepage itself is styled by
+   features/homepage/homepage.module.css; everything else uses the tokens and
+   `chrome-*` utilities below.
+
+   Turned on by rendering an empty `<div className="theme-chrome contents" />`
+   marker in a route group's layout — the (home), (storefront) and (auth)
+   layouts do. It is matched as
+   `body:has(.theme-chrome)` as well as on the element itself so the tokens
+   reach Radix portals (cart sheet, dropdowns, dialogs, toasts), which mount
+   on <body> outside the layout. /admin has no marker, so it stays light. */
+:root {
+  --chrome-irid: linear-gradient(
+    100deg,
+    #ff2d55 0%,
+    #ffb86b 18%,
+    #f7f7f7 32%,
+    #39f3ff 48%,
+    #7b5cff 64%,
+    #ff4fd8 80%,
+    #ff2d55 100%
+  );
+}
+
+body:has(.theme-chrome),
+.theme-chrome {
+  color-scheme: dark;
+
+  --background: #050505;
+  --foreground: #f4f4f2;
+  --card: #0c0c0c;
+  --card-foreground: #f4f4f2;
+  --popover: #0c0c0c;
+  --popover-foreground: #f4f4f2;
+
+  --primary: #f4f4f2;
+  --primary-foreground: #050505;
+
+  --secondary: #1c1c1c;
+  --secondary-foreground: #f4f4f2;
+  --secondary-hover: #d9d9d6;
+
+  --muted: #141414;
+  --muted-foreground: rgba(244, 244, 242, 0.55);
+
+  --accent: #1a1a1a;
+  --accent-foreground: #f4f4f2;
+
+  --destructive: #ff4d6a;
+
+  --border: rgba(244, 244, 242, 0.14);
+  --input: rgba(244, 244, 242, 0.22);
+  --ring: #39f3ff;
+
+  --surface-container: #0c0c0c;
+  --surface-container-low: #080808;
+  --surface-container-highest: #161616;
+  --on-surface-variant: rgba(244, 244, 242, 0.62);
+  --outline-variant: rgba(244, 244, 242, 0.22);
+}
+
+/* logo.svg is a fixed black fill; invert it wherever the chrome theme is on.
+   In the base layer so a filter utility on a particular logo (the homepage
+   hero adds a drop shadow) still wins. */
+@layer base {
+  body:has(.theme-chrome) [data-logo] {
+    filter: invert(1);
+  }
+}
+
+@keyframes chrome-irid-shift {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* Display type: the title face, uppercase, tight. Size it per use. */
+@utility chrome-display {
+  font-family: var(--font-title), system-ui, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+  line-height: 0.84;
+}
+
+/* The 10px tracked uppercase label used for eyebrows, nav and meta lines. */
+@utility chrome-label {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-synthesis: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+/* A short 3px white rule over a group (nav columns, section heads). */
+@utility chrome-rule {
+  position: relative;
+  padding-top: 10px;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--foreground);
+  }
+}
+
+@utility chrome-irid-text {
+  background: var(--chrome-irid);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chrome-irid-shift 8s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility chrome-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--foreground);
+}
+
+/* Solid white call-to-action box; inverts to an outlined black box on hover.
+   Pair with chrome-label and a fixed height (h-12 / h-14). */
+@utility chrome-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--foreground);
+  color: var(--background);
+  transition:
+    background var(--motion-quick) ease,
+    color var(--motion-quick) ease,
+    box-shadow var(--motion-quick) ease;
+  &:hover {
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--foreground);
+  }
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}
+
+/* Large rounded frame (hero bands, image panels). Put a ChromeField,
+   chrome-shade (or a local scrim) and chrome-grain inside for the
+   liquid-chrome band look. */
+@utility chrome-frame {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* Dark panel/card with an iridescent rim that appears on hover. */
+@utility chrome-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--chrome-irid);
+    background-size: 200% 100%;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 300ms ease;
+    animation: chrome-irid-shift 6s linear infinite;
+    pointer-events: none;
+  }
+  &:hover::after,
+  &:focus-within::after {
+    opacity: 1;
+  }
+}
+
+/* Same panel with no hover rim, for static content blocks. */
+@utility chrome-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+/* Film grain over a chrome band so it reads as a photograph, not a gradient.
+   An empty absolutely-positioned layer: `<div className="chrome-grain" />`
+   inside a chrome-frame, above the ChromeField. */
+@keyframes chrome-grain-shift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-6%, 4%);
+  }
+  50% {
+    transform: translate(5%, -3%);
+  }
+  75% {
+    transform: translate(-3%, -6%);
+  }
+}
+@utility chrome-grain {
+  position: absolute;
+  inset: -50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: chrome-grain-shift 0.9s steps(4) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The homepage hero's scrim: lifts type off the brightest chrome. */
+@utility chrome-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 42%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 22%);
+}
+
+/* RGB-split glitch that fires every few seconds. Needs `data-text` equal to
+   the element's text, which the red/cyan ghosts copy. */
+@keyframes chrome-glitch-a {
+  0%,
+  91%,
+  100% {
+    opacity: 0;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  92% {
+    opacity: 0.85;
+    transform: translate(-4px, 1px);
+    clip-path: inset(12% 0 58% 0);
+  }
+  94% {
+    opacity: 0.85;
+    transform: translate(3px, -2px);
+    clip-path: inset(62% 0 8% 0);
+  }
+  96% {
+    opacity: 0.85;
+    transform: translate(-2px, 0);
+    clip-path: inset(34% 0 40% 0);
+  }
+}
+@keyframes chrome-glitch-b {
+  0%,
+  91%,
+  100% {
+    opacity: 0;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  92% {
+    opacity: 0.85;
+    transform: translate(4px, -1px);
+    clip-path: inset(48% 0 22% 0);
+  }
+  95% {
+    opacity: 0.85;
+    transform: translate(-3px, 2px);
+    clip-path: inset(6% 0 76% 0);
+  }
+  97% {
+    opacity: 0.85;
+    transform: translate(2px, 0);
+    clip-path: inset(70% 0 4% 0);
+  }
+}
+@utility chrome-glitch {
+  position: relative;
+  &::before,
+  &::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+  }
+  &::before {
+    color: #39f3ff;
+    animation: chrome-glitch-a 5s infinite steps(1);
+  }
+  &::after {
+    color: #ff2d55;
+    animation: chrome-glitch-b 5s infinite steps(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after {
+      animation: none;
+    }
+  }
+}
+
+/* Shimmering skeleton block on black. */
+@utility chrome-skeleton {
+  background: linear-gradient(90deg, #111 0%, #1c1c1c 50%, #111 100%);
+  background-size: 200% 100%;
+  animation: chrome-irid-shift 1.6s linear infinite;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -203,6 +540,34 @@
   }
   html {
     @apply font-sans;
+    /* The display faces ship one weight; no smeared fake bold. Inter's 600
+       is a real file, so font-semibold still works where it applies. */
+    font-synthesis: none;
+  }
+  /* Every title is in the title face (Quadrangle), even one written without font-serif or
+     font-heading. In the base layer, so a font utility on the element still
+     wins. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading;
+  }
+  /* Button text is short uppercase UI copy: the accent face (font-accent).
+     Base layer, so a font utility on a given button still wins. */
+  button {
+    @apply font-accent;
+    font-synthesis: none;
+  }
+  /* Forms read plain end to end, their buttons included. */
+  form,
+  form button,
+  input,
+  textarea,
+  select {
+    @apply font-plain;
   }
 }
 
@@ -232,6 +597,8 @@ body::-webkit-scrollbar {
    600 is the only Inter weight above 400 that is actually loaded — see the
    font note in app/layout.tsx. */
 @utility label-caps {
+  font-family: var(--font-accent);
+  font-synthesis: none;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -338,408 +705,6 @@ body::-webkit-scrollbar {
     opacity: 1;
     transform: none;
   }
-
-  .featured-mask > *,
-  .featured-drift[data-reveal-item] {
-    transform: none;
-  }
-
-  .featured-rule {
-    transform: scaleX(1);
-  }
-
-  .featured-frame [data-product-frame] {
-    clip-path: none;
-  }
-
-  /* Without this the product names and prices stay clipped out of their own
-     line boxes forever. The entrance is decoration; the catalogue is not. */
-  .featured-frame [data-product-caption] > * > span {
-    transform: none;
-  }
-}
-
-/* Featured strip — features/homepage/components/FeaturedStrip.tsx.
-   The one place on the site that gets a richer entrance than the shared rise
-   and fade. It is a marketing surface seen once per visit, which is where a
-   delight budget belongs; the catalogue and the checkout are not.
-
-   Everything here hangs off the group's single [data-revealed] rather than
-   observing individually, for the same reason the strip uses <Reveal group> at
-   all — slides parked past the right edge never intersect the viewport.
-
-   The direction is the point. The cards drift in from the right, along the
-   axis they scroll on and in the same direction the auto-scroll then carries
-   them, so the entrance and the idle drift read as one continuous movement
-   instead of two unrelated effects. */
-.featured-strip {
-  /* Wider than the site default. The cards travel further and laterally, and
-     at 70ms that overlap reads as one blurred mass rather than a sequence. */
-  --motion-stagger: 90ms;
-  /* How far a card travels along the carousel axis. */
-  --motion-drift: 3rem;
-}
-
-/* Display type rises out from behind its own edge. No opacity: the clipped
-   edge is what makes it read as type being set rather than a div fading in,
-   and fading it as well just softens the effect it exists for. */
-.featured-mask {
-  display: block;
-  overflow: hidden;
-  /* Room for descenders inside the clip, taken straight back out of the
-     layout so the mask cannot change the heading's spacing. */
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-}
-
-.featured-mask > * {
-  display: block;
-  transform: translate3d(0, 110%, 0);
-  transition: transform var(--motion-reveal-lg) var(--motion-ease)
-    var(--reveal-delay, 0ms);
-}
-
-.reveal-group[data-revealed="true"] .featured-mask > * {
-  transform: none;
-}
-
-/* The hairline beside the eyebrow, drawn left to right. */
-.featured-rule {
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--motion-reveal) var(--motion-ease)
-    var(--reveal-delay, 0ms);
-}
-
-.reveal-group[data-revealed="true"] .featured-rule {
-  transform: scaleX(1);
-}
-
-/* Overrides the vertical rise in [data-reveal-item] for the cards only. The
-   revealed rule that follows it is one specificity point higher, so the rest
-   position still wins without !important. */
-.featured-drift[data-reveal-item] {
-  transform: translate3d(var(--motion-drift), 0.5rem, 0) scale(0.97);
-}
-
-/* The photograph is wiped upward inside its frame while the card itself is
-   still arriving — the lookbook reveal, and the reason this section looks
-   more considered than a row of fading tiles.
-
-   clip-path rather than a sliding cover panel: one property, no extra node,
-   and it leaves ProductCard's own hover transition on the <img> untouched.
-   The offset delay puts the wipe just behind its card rather than on top of
-   it, so the two read as cause and effect. */
-.featured-frame [data-product-frame] {
-  clip-path: inset(0 0 100% 0);
-  transition: clip-path var(--motion-reveal-lg) var(--motion-ease)
-    calc(var(--reveal-delay, 0ms) + 120ms);
-}
-
-.reveal-group[data-revealed="true"] .featured-frame [data-product-frame] {
-  clip-path: inset(0 0 0 0);
-}
-
-/* The caption is struck a beat after its own photograph, so the card arrives
-   as a plate being set rather than as a box that appeared: the frame wipes
-   open, and only then are the name and price typeset beneath it.
-
-   Same device as .featured-mask and the hero's .hero-mask — the clip sits on
-   the line box and a span travels inside it — applied one level down, at the
-   card. No opacity here either: the clipped edge is the whole point, and
-   fading as well would soften the only thing that makes it read as type being
-   set. The two lines are one --motion-stagger apart, which is what makes them
-   read as a caption rather than as two elements that happened to move.
-
-   The 260ms offset puts the strike behind the photo wipe's own 120ms offset,
-   so the order down the card is always frame, then name, then price. */
-.featured-frame [data-product-caption] > * {
-  display: block;
-  overflow: hidden;
-  /* Room for descenders inside the clip, taken back out of the layout. */
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-}
-
-.featured-frame [data-product-caption] > * > span {
-  display: block;
-  transform: translate3d(0, 115%, 0);
-  transition: transform var(--motion-reveal-lg) var(--motion-ease)
-    calc(var(--reveal-delay, 0ms) + 260ms);
-}
-
-.featured-frame [data-product-caption] > * + * > span {
-  transition-delay: calc(
-    var(--reveal-delay, 0ms) + 260ms + var(--motion-stagger)
-  );
-}
-
-.reveal-group[data-revealed="true"]
-  .featured-frame
-  [data-product-caption]
-  > *
-  > span {
-  transform: none;
-}
-
-/* Hover. Separate element from the reveal item on purpose: the item is still
-   carrying a 420ms entrance transition on transform, and a lift borrowing
-   that duration would feel like the card was wading. */
-.featured-lift {
-  transition: transform var(--motion-quick) var(--motion-ease);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .featured-lift:hover {
-    transform: translate3d(0, -4px, 0);
-  }
-
-  /* ProductCard's shared 700ms zoom is a considered pace for a grid you are
-     browsing and far too slow for a card you are pointing at — at that length
-     the image is still moving after the eye has settled. Scoped here rather
-     than changed at the source, which would also retime the collection grid
-     and the related-products row. */
-  .featured-lift [data-product-frame] img {
-    transition-duration: 320ms;
-  }
-
-  .featured-lift:hover h3::after {
-    transform: scaleX(1);
-  }
-}
-
-/* The name earns an underline on hover, so the whole tile reads as one link
-   rather than a picture that happens to be clickable. */
-.featured-lift h3 {
-  position: relative;
-  display: inline-block;
-}
-
-.featured-lift h3::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: -0.1em;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--motion-quick) var(--motion-ease);
-}
-
-/* Hero media — features/homepage/components/HeroSection.tsx.
-
-   Two arrangements, chosen by the viewport's *shape* rather than its width,
-   because what is actually being decided is whether a cover-crop still
-   contains the product. The wallet spans 20.0%-79.7% of the clip's width
-   (measured by edge-detecting all 240 frames; it is centred to within 2px),
-   and a 5:4 viewport shows the middle 70% of the frame — so at 5:4 it just
-   survives. Anything taller would cut into it, so below that the media stops
-   filling the frame and sits in a band at its own 11:9 aspect instead.
-
-   The narrowest centred crop that keeps the whole wallet is 768 of 1280px,
-   which is 1.067:1 — barely portrait. That is why there is no 9:16 encode:
-   this subject cannot be cropped to a phone's shape, only framed within it.
-
-   `HeroVideo.tsx` matches on the same query to pick its source; the two have
-   to agree. */
-.hero-stage {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  /* The clip's own backdrop, sampled from its top and bottom edge rows. Both
-     are uniform across the width to within 17/255 and stable to ±1 over the
-     whole clip, so these two flats continue the studio sweep above and below
-     the band without a seam. The 50% switch is always covered by the media,
-     which is centred, so it is never itself visible.
-
-     Hard-coded rather than themed: this is the footage's own colour, and the
-     footage does not change in dark mode. */
-  background: linear-gradient(to bottom, #a49c91 0 50%, #d8d4ce 50% 100%);
-}
-
-/* Banded — the clip's own aspect, full width. */
-.hero-media {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 11 / 9;
-}
-
-/* Full-bleed. */
-@media (min-aspect-ratio: 5/4) {
-  .hero-media {
-    position: absolute;
-    inset: 0;
-    width: auto;
-    aspect-ratio: auto;
-  }
-}
-
-/* Hero arrival.
-   The media lands slightly oversized and settles to true scale, so the first
-   thing on the page is already in motion when it is read. Replaces a 10s
-   hover-driven zoom that only played if a cursor happened to rest on the hero
-   and reversed the moment it left. One pass, on load, then still: this is an
-   arrival, not an ambient effect. Longer than --motion-reveal on purpose — it
-   is a full-bleed element, and at 420ms something viewport-sized reads as a
-   lurch.
-
-   Applied to the media wrapper rather than to the poster, so the poster and
-   the video it fades into settle as one object. */
-@keyframes hero-settle {
-  from {
-    transform: scale(1.06);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-@utility hero-settle {
-  animation: hero-settle 1400ms var(--motion-ease) both;
-}
-
-/* Hero veil — the ground the lockup reads against.
-
-   The hero used to carry no scrim, and the measurement behind that was sound
-   for what it covered: one filled block sitting in the bottom band, where the
-   backdrop is 8.3:1 or better. It does not survive four elements of copy. The
-   wallet opens during the rotation and reaches far lower in the frame than the
-   closed bifold does, and body text set over white and red leather fails
-   contrast outright.
-
-   So this is legibility, not decoration, and it is drawn in the footage's own
-   colour rather than the usual black wash: #d8d4ce is the exact flat the
-   clip's bottom edge rows already are, and .hero-stage already paints it below
-   the band. Fading up into that colour reads as the studio sweep deepening
-   toward the floor, not as a panel laid over the picture. On the banded
-   arrangement, where the bottom of the stage is that flat already, the veil is
-   invisible by construction.
-
-   Sits between .hero-stage and the lockup, so it grounds the copy without
-   touching the media's own settle. */
-.hero-veil {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 62%;
-  pointer-events: none;
-  background: linear-gradient(
-    to top,
-    #d8d4ce 0%,
-    color-mix(in srgb, #d8d4ce 88%, transparent) 34%,
-    transparent 100%
-  );
-}
-
-/* Hero lockup — the rule, headline, supporting line and control stacked over
-   the media in features/homepage/components/HeroSection.tsx.
-
-   This is the featured strip's vocabulary brought to the hero: a hairline
-   drawn left to right, display type rising out of its own edge, then the
-   quieter elements arriving behind it. The hero was the loudest surface on the
-   site running the least of the system's own devices, which is what made it
-   read as empty rather than as restrained.
-
-   Driven by CSS animations on a fixed timeline rather than by <Reveal>. Every
-   element here is above the fold on every viewport, so an IntersectionObserver
-   entrance would hold the page's only control at opacity 0 until the client
-   bundle hydrates — and on the slow connections this storefront actually
-   serves, that is precisely the moment there is nothing else on screen to
-   read. `both` supplies the hidden start state during the delay, so the
-   sequence needs no JavaScript at all and cannot outlast a stalled bundle.
-
-   --hero-delay is set per element at the call site, the way Reveal sets
-   --reveal-delay, so the running order lives with the markup it describes. */
-@keyframes hero-rule-draw {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-/* No opacity, matching .featured-mask: the clipped edge is what makes this
-   read as type being set rather than a div fading in. */
-@keyframes hero-line-rise {
-  from {
-    transform: translate3d(0, 110%, 0);
-  }
-}
-
-@keyframes hero-fade-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, var(--motion-rise), 0);
-  }
-}
-
-.hero-rule {
-  transform-origin: left;
-  animation: hero-rule-draw var(--motion-reveal) var(--motion-ease)
-    var(--hero-delay, 0ms) both;
-}
-
-.hero-mask {
-  display: block;
-  overflow: hidden;
-  /* Room for descenders inside the clip, taken straight back out of the
-     layout so the mask cannot change the heading's line spacing. */
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-}
-
-.hero-mask > * {
-  display: block;
-  animation: hero-line-rise var(--motion-reveal-lg) var(--motion-ease)
-    var(--hero-delay, 0ms) both;
-}
-
-.hero-rise {
-  animation: hero-fade-rise var(--motion-reveal) var(--motion-ease)
-    var(--hero-delay, 0ms) both;
-}
-
-/* Hero call to action — features/homepage/components/HeroSection.tsx.
-   The hero carries one element of copy now, so it has to read as a control
-   on its own, with no headline above it to introduce it. A filled block over
-   a light backdrop does most of that (the footage measures 8.3:1 or better
-   behind it, worst frame of the rotation), and this does the rest: a single
-   band of light crossing the face, the way it would cross a polished surface
-   in the same studio the clip was shot in.
-
-   Held off for most of the cycle rather than sweeping continuously — the
-   pause is what stops it reading as a loading bar. The gradient is angled
-   past the element on both sides so neither edge of the band is ever visible
-   parked at rest. */
-@keyframes cta-sheen {
-  0%,
-  62% {
-    transform: translateX(-170%) skewX(-18deg);
-  }
-  100% {
-    transform: translateX(170%) skewX(-18deg);
-  }
-}
-
-.cta-sheen {
-  position: relative;
-  overflow: hidden;
-}
-
-.cta-sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 30%,
-    color-mix(in srgb, var(--color-background) 42%, transparent) 50%,
-    transparent 70%
-  );
-  animation: cta-sheen 4600ms var(--motion-ease) infinite;
 }
 
 /* Filtering feedback — features/products/components/CollectionGrid.tsx.
@@ -829,21 +794,27 @@ body::-webkit-scrollbar {
   animation: skeleton-sweep 1600ms var(--motion-ease) infinite;
 }
 
-/* This project deliberately ships no `prefers-reduced-motion` branch.
+/* Motion rule: full motion by default, stilled under reduced motion.
 
-   Motion here is treated as part of the design rather than as decoration laid
-   over it, and the owner's decision is that it runs at every OS setting. The
-   block that used to sit here neutralised the skeleton pulse, the route
-   indicator, the page fade, every scroll reveal, the featured strip's whole
-   entrance, the cart tick and the hero, and it has been removed rather than
-   narrowed.
+   The redesign is meant to be loud (lively, Y2K, flashy), and every visitor
+   gets that by default. Visitors who switch on their OS "Reduce motion"
+   setting (often for vestibular disorders, migraine or motion sickness) get
+   the same look with the continuous or large movement stopped: the WebGL
+   chrome field renders one still frame, the ticker, floating product cards,
+   grain, iridescent text and headline glitch hold still, entrances appear
+   instantly, the showreel waits on its poster, and Lenis smooth scroll is off.
 
-   Two things this does NOT license, because neither is a motion preference:
+   Small, user-triggered or functional motion is NOT stilled: hovers, the cart
+   tick, menus and sheets opening, the route progress bar, page fade and
+   loading skeletons. Add a reduced-motion branch to any new continuous or
+   large animation, next to the animation itself.
+
+   The glitch fires one short burst every 5s over small text, well inside the
+   three-flashes-a-second limit. Keep any new flashing effect inside it too.
+
+   Two things hold at every setting:
    nothing may be left permanently invisible when an animation fails to run
    (every entrance in this file fills with `both`, or rests visible), and no
-   control may become unreachable while something is moving. The featured
-   strip's drift, for instance, still stops on drag and resumes after a dwell.
-
-   Restore a branch here only on an explicit decision to revisit that, not as
-   incidental tidying.
+   control may become unreachable while something is moving. The homepage
+   showreel has its own pause button for exactly that reason.
 */

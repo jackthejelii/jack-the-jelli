@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowRight, Loader2, Truck } from "lucide-react";
+import { ArrowUpRight, Loader2, Truck } from "lucide-react";
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import {
   lineLabel,
@@ -66,15 +66,19 @@ export default function CheckoutSummary({
   const shortfall = amountToFreeDelivery(subtotal, rates.freeDeliveryThreshold);
 
   return (
-    <aside className="border-outline-variant bg-surface-container-low border p-6 md:p-8 lg:sticky lg:top-32">
-      <h2 className="text-foreground font-serif text-[28px] leading-tight tracking-tight">
-        Order Summary
+    <aside className="chrome-panel font-plain p-5 md:p-7 lg:sticky lg:top-32">
+      <h2 className="chrome-display text-[clamp(1.9rem,3.2vw,2.5rem)]">
+        Order summary
       </h2>
 
-      <ul className="border-outline-variant/20 mt-6 border-b pb-6">
+      <ul className="border-border mt-6 border-y">
         {items.map((line) => (
-          <li key={lineKey(line)} className="flex gap-4 py-3">
-            <div className="bg-surface-container relative h-16 w-14 shrink-0 overflow-hidden">
+          <li
+            key={lineKey(line)}
+            className="border-border flex items-center gap-4 border-b py-4 last:border-b-0"
+          >
+            {/* A light well: product photos are shot on white. */}
+            <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-[6px] bg-[#ececea]">
               <Image
                 src={line.thumbnail || "/image-placeholder.jpg"}
                 alt=""
@@ -84,14 +88,14 @@ export default function CheckoutSummary({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-foreground text-[15px] leading-snug">
+              <p className="text-foreground text-[14px] leading-snug font-semibold">
                 {line.name}
               </p>
               {line.color && (
                 <p className="text-on-surface-variant mt-0.5 flex items-center gap-1.5 text-[12px]">
                   <span
                     aria-hidden="true"
-                    className="border-outline-variant/50 size-2.5 shrink-0 border"
+                    className="size-2.5 shrink-0 border border-white/30"
                     style={{ backgroundColor: line.hex }}
                   />
                   {line.color}
@@ -115,7 +119,7 @@ export default function CheckoutSummary({
       {unavailable && unavailable.length > 0 && (
         <div
           role="alert"
-          className="border-destructive/40 bg-destructive/5 mt-6 border p-4"
+          className="border-destructive/50 bg-destructive/10 mt-6 border p-4"
         >
           <p className="text-destructive text-[12px] font-semibold tracking-widest uppercase">
             Some pieces are no longer available
@@ -184,11 +188,11 @@ export default function CheckoutSummary({
         )}
       </dl>
 
-      <div className="border-outline-variant/20 mt-6 flex items-baseline justify-between border-t pt-6">
+      <div className="chrome-rule mt-6 flex items-baseline justify-between pt-5">
         <span className="text-foreground text-[12px] font-semibold tracking-widest uppercase">
           Total
         </span>
-        <span className="text-foreground font-serif text-[32px] leading-none tabular-nums">
+        <span className="text-foreground text-[30px] leading-none font-semibold tracking-tight tabular-nums">
           {formatPrice(total)}
         </span>
       </div>
@@ -196,7 +200,7 @@ export default function CheckoutSummary({
       <button
         type="submit"
         disabled={pending || blocked || sellable.length === 0}
-        className="bg-foreground text-background hover:bg-secondary group mt-6 inline-flex w-full items-center justify-center gap-2 py-4 text-[12px] font-semibold tracking-widest uppercase transition-colors duration-300 disabled:pointer-events-none disabled:opacity-40"
+        className="chrome-cta focus-visible:ring-ring/50 mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase outline-none focus-visible:ring-3"
       >
         {pending ? (
           <>
@@ -206,8 +210,9 @@ export default function CheckoutSummary({
         ) : (
           <>
             Complete Order
-            <ArrowRight
-              className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+            <ArrowUpRight
+              className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+              strokeWidth={2}
               aria-hidden="true"
             />
           </>

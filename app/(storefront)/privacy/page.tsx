@@ -59,12 +59,12 @@ export default async function PrivacyPolicyPage() {
       <p>
         An account stores your name, your email address, and (if you register
         with a password) a cryptographic hash of that password. We never store
-        the password itself. If you sign in with Google instead, Google tells us
+        the password itself. If you log in with Google instead, Google tells us
         your name, email address and profile picture; we request nothing more,
         and we never gain access to your Gmail, contacts or Drive.
       </p>
       <p>
-        We ask you to verify your email address before you can sign in, so that
+        We ask you to verify your email address before you can log in, so that
         an account cannot be created in your name against an address you do not
         control.
       </p>
@@ -73,20 +73,12 @@ export default async function PrivacyPolicyPage() {
       <p>
         Your basket is kept in your own browser&rsquo;s storage. If you are
         signed in it is also saved to your account, so it follows you between
-        devices. Signing in or out clears the basket held on that device.
+        devices. Logging in or out clears the basket held on that device.
       </p>
       <p>
         We set one cookie: the session cookie that keeps you signed in. It is
         not used for advertising, and we run no advertising pixels and no
         third-party advertising trackers of any kind.
-      </p>
-      <p>
-        We do measure how the site itself performs, through Vercel&rsquo;s Speed
-        Insights and Web Analytics. These record things like which page was
-        loaded, how quickly it rendered, the referring site, and a coarse
-        country-level location. They set no cookies, do not follow you to other
-        websites, and are not used to build a profile of you — we use them to
-        find slow and broken pages, nothing else.
       </p>
 
       <h2>How we use it</h2>
@@ -120,8 +112,8 @@ export default async function PrivacyPolicyPage() {
       </p>
       <ul>
         <li>
-          <strong>Vercel</strong>: hosts the website, keeps standard server
-          logs, and provides the performance measurement described above.
+          <strong>Cloudflare</strong>: hosts the website and keeps standard
+          server logs.
         </li>
         <li>
           <strong>MongoDB Atlas</strong>: stores orders, accounts and baskets.
@@ -131,7 +123,7 @@ export default async function PrivacyPolicyPage() {
           and password-reset messages.
         </li>
         <li>
-          <strong>Google</strong>: only if you choose to sign in with Google.
+          <strong>Google</strong>: only if you choose to log in with Google.
         </li>
         <li>
           <strong>Cloudinary</strong>: serves our product photographs. It

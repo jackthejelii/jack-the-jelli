@@ -2,15 +2,20 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { loginSchema } from "@/features/auth/lib/auth-schema";
 import {
-  boxedInputClassName,
-  fieldLabelClassName,
-} from "@/features/auth/lib/auth-form";
+  AuthFooterRow,
+  AuthHeader,
+  CtaArrow,
+  authBodyClassName,
+  authCtaClassName,
+  authInputClassName,
+  authLabelClassName,
+  authLabelLinkClassName,
+} from "@/features/auth/components/auth-ui";
 
 const emailSchema = loginSchema.pick({ email: true });
 
@@ -56,22 +61,18 @@ export default function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6 text-center">
-        <h1 className="font-heading text-3xl tracking-widest">
-          Check Your Email
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          If an account exists for that address, we&apos;ve sent a link to reset
-          your password.
-        </p>
-        <p className="text-muted-foreground text-sm">
-          <Link
-            href="/login"
-            className="text-foreground underline underline-offset-4"
-          >
-            Back to sign in
+      <div className="flex w-full max-w-md flex-col gap-10">
+        <AuthHeader title="Check your email">
+          <p className={authBodyClassName} aria-live="polite">
+            If an account exists for that address, we&apos;ve sent a link to
+            reset your password.
+          </p>
+        </AuthHeader>
+        <AuthFooterRow>
+          <Link href="/login" className={authLabelLinkClassName}>
+            Back to log in
           </Link>
-        </p>
+        </AuthFooterRow>
       </div>
     );
   }
@@ -79,20 +80,17 @@ export default function ForgotPasswordForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto flex w-full max-w-md flex-col gap-8"
+      className="flex w-full max-w-md flex-col gap-10"
     >
-      <header className="border-border border-b pb-6">
-        <h1 className="font-heading text-3xl tracking-widest">
-          Forgot Password
-        </h1>
-        <p className="text-muted-foreground mt-4 text-sm">
+      <AuthHeader title="Forgot password">
+        <p className={authBodyClassName}>
           Enter your email and we&apos;ll send you a link to reset your
           password.
         </p>
-      </header>
+      </AuthHeader>
 
       <Field data-invalid={Boolean(error) || undefined}>
-        <FieldLabel htmlFor="email" className={fieldLabelClassName}>
+        <FieldLabel htmlFor="email" className={authLabelClassName}>
           Email
         </FieldLabel>
         <Input
@@ -102,27 +100,21 @@ export default function ForgotPasswordForm() {
           autoComplete="email"
           aria-invalid={Boolean(error)}
           placeholder="rafiq@example.com"
-          className={boxedInputClassName}
+          className={authInputClassName}
         />
-        <FieldError>{error}</FieldError>
+        <FieldError className="font-plain">{error}</FieldError>
       </Field>
 
-      <Button
-        type="submit"
-        disabled={isPending}
-        className="h-12 rounded-none text-sm tracking-widest uppercase"
-      >
+      <button type="submit" disabled={isPending} className={authCtaClassName}>
         {isPending ? "Sending…" : "Send Reset Link"}
-      </Button>
+        <CtaArrow />
+      </button>
 
-      <p className="text-muted-foreground text-center text-sm">
-        <Link
-          href="/login"
-          className="text-foreground underline underline-offset-4"
-        >
-          Back to sign in
+      <AuthFooterRow>
+        <Link href="/login" className={authLabelLinkClassName}>
+          Back to log in
         </Link>
-      </p>
+      </AuthFooterRow>
     </form>
   );
 }

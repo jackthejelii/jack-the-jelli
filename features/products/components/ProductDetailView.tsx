@@ -103,14 +103,14 @@ export default function ProductDetailView({
       // pt-24 on mobile rather than pt-32: 32px of the old top padding bought
       // nothing on a phone and cost 32px of the only screen that decides
       // whether the shopper keeps scrolling. pb clears the fixed buy bar.
-      className="mx-auto max-w-360 px-5 pt-24 pb-40 md:px-16 md:pt-40 md:pb-32"
+      className="px-4 pt-28 pb-40 md:px-6 md:pt-32 md:pb-32"
       data-product-root=""
     >
       <AppLink
         href="/collection"
-        className="text-on-surface-variant hover:text-foreground ease-editorial label-caps mb-8 inline-flex w-fit items-center gap-2 transition-colors duration-(--motion-quick)"
+        className="chrome-label ease-editorial mb-6 inline-flex w-fit items-center gap-1.5 border-b border-white/40 pb-1 text-white/70 transition-colors duration-(--motion-quick) hover:border-white hover:text-white"
       >
-        <ArrowLeft className="size-4" aria-hidden="true" />
+        <ArrowLeft className="size-3" aria-hidden="true" />
         The Collections
       </AppLink>
 
@@ -119,7 +119,7 @@ export default function ProductDetailView({
           The entrance class sits on each column's own element rather than in a
           wrapper, so the flex row and the sticky column keep the DOM they had
           when this was an observer-driven Reveal. */}
-      <div className="flex flex-col gap-10 lg:flex-row lg:gap-12">
+      <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">
         <div className={cn(COLUMN_ENTRANCE, "w-full lg:w-3/5")}>
           {/* Keyed by colourway so switching colours mounts a fresh carousel.
               Without it embla keeps the old slide index, and picking a colour
@@ -145,19 +145,18 @@ export default function ProductDetailView({
             // page is for, and the details answer it.
             style={{ animationDelay: "var(--motion-stagger)" }}
           >
-            <p className="text-on-surface-variant label-caps">
-              {product.category}
-            </p>
-            <h1 className="text-foreground mt-2 font-serif text-[40px] leading-[1.2] tracking-tight md:text-[56px] md:leading-[1.1]">
+            <p className="chrome-label text-white/55">{product.category}</p>
+            <h1 className="chrome-display mt-3 text-[clamp(2.8rem,5.6vw,5.75rem)] break-words">
               {product.name}
             </h1>
-            <p className="text-foreground mt-4 text-[18px] leading-[1.6]">
+            <p className="font-plain mt-5 text-[22px] leading-none tabular-nums">
               {formatPrice(product.price)}
             </p>
 
+            {/* Must-read copy stays in Inter (font-plain), per the type split. */}
             {product.description && (
-              <div className="border-outline-variant/40 mt-8 border-t pt-6">
-                <p className="text-on-surface-variant text-[16px] leading-[1.6]">
+              <div className="border-border mt-8 border-t pt-6">
+                <p className="font-plain text-[15px] leading-[1.65] text-white/70">
                   {product.description}
                 </p>
               </div>
@@ -166,12 +165,12 @@ export default function ProductDetailView({
             {/* Absent entirely for a one-colour piece, so nothing on the page
                 implies a choice that isn't there. */}
             {product.variants.length > 1 && (
-              <div className="mt-8">
+              <div className="chrome-rule mt-8">
                 {/* Just "Colour" now. The selected name used to be appended
                     here after an em-dash, because it was the only place any
                     colour was named; every chip carries its own name below it
                     instead, which is where the eye already is when choosing. */}
-                <p className="text-on-surface-variant label-caps">Colour</p>
+                <p className="chrome-label text-white/55">Colour</p>
                 <ColorSwatches
                   variants={product.variants}
                   selectedId={selected?.id ?? ""}
@@ -188,7 +187,7 @@ export default function ProductDetailView({
             <div className="mt-8 flex flex-col gap-4" aria-live="polite">
               <p
                 className={cn(
-                  "label-caps flex items-center gap-2",
+                  "chrome-label flex items-center gap-2",
                   // Low stock earns the darker weight: scarcity is one of only
                   // two honest persuasion levers this brand has, and it used to
                   // render identically to "In stock" three shades down the
@@ -196,14 +195,18 @@ export default function ProductDetailView({
                   // is the first time the page shows three.
                   stockStatus === "low-stock"
                     ? "text-foreground"
-                    : "text-on-surface-variant",
+                    : "text-white/60",
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
                     "size-2",
-                    soldOut ? "bg-outline-variant" : "bg-foreground",
+                    soldOut
+                      ? "bg-white/25"
+                      : stockStatus === "low-stock"
+                        ? "bg-(image:--chrome-irid)"
+                        : "bg-foreground",
                   )}
                 />
                 {/* About the selected colour, not the piece: a sold-out black
@@ -231,7 +234,7 @@ export default function ProductDetailView({
                 <button
                   type="button"
                   onClick={() => setSelectedId(alternative.id)}
-                  className="text-foreground decoration-outline-variant hover:decoration-foreground ease-editorial self-start text-left text-[15px] leading-[1.6] underline underline-offset-4 transition-colors duration-(--motion-quick)"
+                  className="font-plain text-foreground ease-editorial self-start text-left text-[15px] leading-[1.6] underline decoration-white/40 underline-offset-4 transition-colors duration-(--motion-quick) hover:decoration-white"
                 >
                   The {alternative.color} is ready to ship.
                 </button>

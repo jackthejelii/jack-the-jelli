@@ -16,8 +16,7 @@ export interface SwatchVariant {
  * one of a set, which is what a radio group means, and it buys arrow-key
  * movement between the swatches for free from the browser.
  *
- * Square, hairline-bordered, zero radius — the same treatment as every other
- * bordered element on the site. Selection reads as an offset outline rather
+ * Square and hairline-bordered, like the site's other small controls. Selection reads as an offset outline rather
  * than a thicker border, so the chip itself never changes size and the row
  * doesn't reflow as the shopper moves through it.
  *
@@ -83,7 +82,7 @@ export default function ColorSwatches({
               "ease-editorial shrink-0 transition-opacity duration-(--motion-quick)",
               // The ring is drawn on the chip inside, not here, so the hit area
               // can be 44px without a 44px block of colour.
-              "focus-visible:outline-foreground focus-visible:outline-2 focus-visible:outline-offset-2",
+              "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
               soldOut && "opacity-45",
               showNames ? "flex w-16 flex-col items-center gap-2" : "block",
             )}
@@ -92,8 +91,8 @@ export default function ColorSwatches({
               className={cn(
                 "ease-editorial relative block border transition-[outline-color] duration-(--motion-quick)",
                 selected
-                  ? "border-outline-variant outline-foreground outline-1 outline-offset-2"
-                  : "border-outline-variant/50 outline-1 outline-offset-2 outline-transparent",
+                  ? "outline-foreground border-white/30 outline-1 outline-offset-2"
+                  : "border-white/20 outline-1 outline-offset-2 outline-transparent",
                 size === "sm" ? "size-4" : "size-6",
               )}
               style={{ backgroundColor: variant.hex }}
@@ -113,8 +112,8 @@ export default function ColorSwatches({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "ease-editorial text-center text-[11px] leading-[1.3] transition-colors duration-(--motion-quick)",
-                  selected ? "text-foreground" : "text-on-surface-variant",
+                  "chrome-label ease-editorial text-center transition-colors duration-(--motion-quick)",
+                  selected ? "text-foreground" : "text-white/60",
                 )}
               >
                 {variant.color}

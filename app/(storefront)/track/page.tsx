@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import TrackHero, {
+  TrackStandfirst,
+} from "@/features/orders/components/TrackHero";
 import TrackOrderForm from "@/features/orders/components/TrackOrderForm";
 
 export const metadata: Metadata = {
@@ -23,18 +26,12 @@ export default async function TrackOrderPage({
   const { order } = await searchParams;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col px-5 pt-32 pb-32 md:px-16 md:pt-40">
-      <header className="mb-16 text-center">
-        <h1 className="text-foreground font-serif text-[40px] leading-[1.1] tracking-tight md:text-[56px]">
-          Track Your Order
-        </h1>
-        <p className="text-on-surface-variant mx-auto mt-4 max-w-md text-[18px] leading-relaxed">
-          Enter your order number and the phone number you gave to see where
-          your piece is.
-        </p>
-      </header>
-
-      <TrackOrderForm defaultOrderNumber={order} />
+    <div className="mx-auto max-w-6xl px-2 pt-28 pb-32 md:px-3 md:pt-32">
+      <TrackHero />
+      <div className="px-1 md:px-3">
+        <TrackStandfirst />
+        <TrackOrderForm defaultOrderNumber={order} />
+      </div>
     </div>
   );
 }

@@ -2,14 +2,21 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import {
-  boxedInputClassName,
-  fieldLabelClassName,
-} from "@/features/auth/lib/auth-form";
+  AuthFooterRow,
+  AuthHeader,
+  CtaArrow,
+  authAlertClassName,
+  authBodyClassName,
+  authCtaClassName,
+  authInputClassName,
+  authLabelClassName,
+  authLabelLinkClassName,
+  authLinkClassName,
+} from "@/features/auth/components/auth-ui";
 
 /**
  * Better Auth redirects here with `?error=<BASE_ERROR_CODES key>` when the
@@ -84,25 +91,20 @@ export default function VerifyEmailNotice({
 
   if (verified) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6 text-center">
-        <h1 className="font-heading text-3xl tracking-widest">
-          Email Verified
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {claimed
-            ? "Your account is ready, and your order is waiting inside it."
-            : "Your account is ready. Welcome to Jack The Jelli."}
-        </p>
-        <Button
-          asChild
-          className="h-12 rounded-none text-sm tracking-widest uppercase"
-        >
-          {/* Someone who just verified in order to keep an order should land
-              on the order, not on the homepage. */}
-          <Link href={claimed ? "/my-orders" : "/"}>
-            {claimed ? "View My Orders" : "Continue Shopping"}
-          </Link>
-        </Button>
+      <div className="flex w-full max-w-md flex-col gap-10">
+        <AuthHeader title="Email verified">
+          <p className={authBodyClassName}>
+            {claimed
+              ? "Your account is ready, and your order is waiting inside it."
+              : "Your account is ready. Welcome to Jack The Jelli."}
+          </p>
+        </AuthHeader>
+        {/* Someone who just verified in order to keep an order should land on
+            the order, not on the homepage. */}
+        <Link href={claimed ? "/my-orders" : "/"} className={authCtaClassName}>
+          {claimed ? "View My Orders" : "Continue Shopping"}
+          <CtaArrow />
+        </Link>
       </div>
     );
   }
@@ -110,59 +112,59 @@ export default function VerifyEmailNotice({
   const failure = error ? (VERIFY_ERRORS[error] ?? GENERIC_ERROR) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-6 text-center">
-      <h1 className="font-heading text-3xl tracking-widest">
-        {failure ? failure.heading : "Check Your Email"}
-      </h1>
-      <p className="text-muted-foreground text-sm">
-        {failure
-          ? failure.body
-          : initialEmail
-            ? `We sent a verification link to ${initialEmail}. Click it to activate your account.`
-            : "We sent a verification link to your email. Click it to activate your account."}
-      </p>
-
-      {claimed && !failure && (
-        <p className="text-on-surface-variant text-sm">
-          Your order is already attached. It will be under My Orders as soon as
-          you verify.
+    <div className="flex w-full max-w-md flex-col gap-10">
+      <AuthHeader title={failure ? failure.heading : "Check your email"}>
+        <p className={authBodyClassName}>
+          {failure
+            ? failure.body
+            : initialEmail
+              ? `We sent a verification link to ${initialEmail}. Click it to activate your account.`
+              : "We sent a verification link to your email. Click it to activate your account."}
         </p>
-      )}
+
+        {claimed && !failure && (
+          <p className="font-plain text-on-surface-variant text-sm">
+            Your order is already attached. It will be under My Orders as soon
+            as you verify.
+          </p>
+        )}
+      </AuthHeader>
 
       {sent ? (
-        <p className="text-sm">Verification email sent. Check your inbox.</p>
+        <p className={authBodyClassName} aria-live="polite">
+          Verification email sent. Check your inbox.
+        </p>
       ) : (
-        <form onSubmit={handleResend} className="flex flex-col gap-4 text-left">
+        <form onSubmit={handleResend} className="flex flex-col gap-5">
           {(failure || !initialEmail) && (
             <Field>
-              <FieldLabel
-                htmlFor="resend-email"
-                className={fieldLabelClassName}
-              >
+              <FieldLabel htmlFor="resend-email" className={authLabelClassName}>
                 Email
               </FieldLabel>
               <Input
                 id="resend-email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="rafiq@example.com"
-                className={boxedInputClassName}
+                className={authInputClassName}
               />
             </Field>
           )}
           {formError && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className={authAlertClassName}>
               {formError}
             </p>
           )}
-          <Button
+          <button
             type="submit"
             disabled={isPending}
-            className="h-12 rounded-none text-sm tracking-widest uppercase"
+            className={authCtaClassName}
           >
             {isPending ? "Sending…" : "Resend Verification Email"}
-          </Button>
+            <CtaArrow />
+          </button>
         </form>
       )}
 
@@ -171,33 +173,24 @@ export default function VerifyEmailNotice({
           so sign-up can't be used to probe which emails are registered. That
           leaves this screen as the dead end unless it says so. */}
       {!failure && (
-        <p className="text-muted-foreground text-sm">
+        <p className={authBodyClassName}>
           Nothing arriving? This address may already have an account:{" "}
-          <Link
-            href="/login"
-            className="text-foreground underline underline-offset-4"
-          >
-            sign in
+          <Link href="/login" className={authLinkClassName}>
+            log in
           </Link>{" "}
           or{" "}
-          <Link
-            href="/forgot-password"
-            className="text-foreground underline underline-offset-4"
-          >
+          <Link href="/forgot-password" className={authLinkClassName}>
             reset your password
           </Link>
           .
         </p>
       )}
 
-      <p className="text-muted-foreground text-sm">
-        <Link
-          href="/login"
-          className="text-foreground underline underline-offset-4"
-        >
-          Back to sign in
+      <AuthFooterRow>
+        <Link href="/login" className={authLabelLinkClassName}>
+          Back to log in
         </Link>
-      </p>
+      </AuthFooterRow>
     </div>
   );
 }

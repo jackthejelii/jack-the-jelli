@@ -1,5 +1,4 @@
-import { ArrowRight } from "lucide-react";
-import { sectionHeadingClassName } from "@/features/checkout/lib/checkout-form";
+import { ArrowUpRight } from "lucide-react";
 import { getSettings } from "@/lib/settings";
 import { formatBdPhone } from "@/features/orders/lib/phone";
 
@@ -20,9 +19,10 @@ interface Channel {
  * What is left is the pair the form cannot replace: a number for someone who
  * wants to speak to a person now, and the account they probably arrived from.
  *
- * Rendered as a ruled index rather than cards. Same information, but a card
- * would frame each channel as an offer to consider; a ruled row reads as a
- * directory entry, which is what someone looking for a phone number wants.
+ * Rendered as rule-topped columns, like the homepage's nav, rather than cards.
+ * Same information, but a card would frame each channel as an offer to
+ * consider; a ruled column reads as a directory entry, which is what someone
+ * looking for a phone number wants.
  *
  * A function of the shop's settings rather than a module constant: both the
  * number and the handle are editable from /admin/settings, and a constant
@@ -52,44 +52,47 @@ export default async function ContactChannels() {
   const CHANNELS = channels(contactPhone, instagram);
 
   return (
-    <nav aria-labelledby="channels-heading">
-      <h2 id="channels-heading" className={sectionHeadingClassName}>
-        Rather talk to us
-      </h2>
+    <nav
+      aria-labelledby="channels-heading"
+      className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16"
+    >
+      <div>
+        <h2
+          id="channels-heading"
+          className="chrome-display text-[clamp(2.2rem,3.8vw,4.5rem)]"
+        >
+          Rather talk to us
+        </h2>
+      </div>
 
       {/* Deliberately not wrapped in Reveal: a link that depends on an
           IntersectionObserver having run is a link that can fail to appear,
           which is the same reason the homepage keeps its CTAs outside it. */}
-      <ul className="border-outline-variant/20 mt-6 grid grid-cols-1 border-t sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-10 sm:grid-cols-2 sm:gap-6">
         {CHANNELS.map((channel) => (
-          <li
-            key={channel.label}
-            className="border-outline-variant/20 border-b sm:[&:nth-child(odd)]:border-r"
-          >
+          <li key={channel.label} className="chrome-rule">
             <a
               href={channel.href}
               {...(channel.external
                 ? { target: "_blank", rel: "noopener noreferrer" }
                 : {})}
-              className="hover:bg-muted focus-visible:outline-foreground ease-editorial group flex h-full min-h-32 flex-col justify-between gap-4 p-6 transition-colors duration-(--motion-quick) focus-visible:outline-2 focus-visible:-outline-offset-2 md:p-8"
+              className="focus-visible:outline-foreground group flex h-full flex-col gap-6 pt-1 transition-opacity duration-(--motion-quick) hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-4"
             >
-              <span className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
+              <span className="chrome-label flex items-center justify-between">
                 {channel.label}
-              </span>
-
-              <span className="flex items-end justify-between gap-4">
-                <span className="flex flex-col gap-1">
-                  <span className="text-foreground font-serif text-[18px] leading-tight break-all">
-                    {channel.value}
-                  </span>
-                  <span className="text-on-surface-variant text-[14px] leading-relaxed">
-                    {channel.detail}
-                  </span>
-                </span>
-                <ArrowRight
+                <ArrowUpRight
                   aria-hidden="true"
-                  className="text-on-surface-variant ease-editorial size-4 shrink-0 translate-y-[-2px] transition-transform duration-(--motion-quick) group-hover:translate-x-1"
+                  className="size-4 shrink-0 transition-transform duration-(--motion-quick) group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  strokeWidth={1.5}
                 />
+              </span>
+              <span className="flex flex-col gap-2">
+                <span className="font-plain text-[clamp(1.4rem,2.6vw,2rem)] leading-tight tracking-[-0.02em] break-all">
+                  {channel.value}
+                </span>
+                <span className="chrome-label text-muted-foreground">
+                  {channel.detail}
+                </span>
               </span>
             </a>
           </li>

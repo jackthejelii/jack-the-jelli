@@ -3,7 +3,7 @@
 import AppLink from "@/components/layout/AppLink";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -71,17 +71,19 @@ export default function CartSheet({
           generated: same distance, same duration band, the site's curve. */}
       <SheetContent
         side="right"
-        className="bg-background ease-editorial w-full gap-0 border-l p-0 duration-300 sm:max-w-md"
+        className="bg-background ease-editorial border-border w-full gap-0 border-l p-0 duration-300 sm:max-w-md [&>[data-slot=sheet-close]]:top-5 [&>[data-slot=sheet-close]]:right-5 [&>[data-slot=sheet-close]]:rounded-none"
       >
-        <SheetHeader className="border-outline-variant/20 border-b px-6 py-6">
-          <SheetTitle className="font-serif text-[24px] leading-tight font-normal tracking-tight">
+        {/* Display-type head. The count is for screen readers only: the
+            lines below already show it. */}
+        <SheetHeader className="border-border gap-0 border-b px-6 pt-7 pb-6">
+          <SheetDescription className="sr-only">
+            {count === 0
+              ? "Your cart is empty"
+              : `${count} ${count === 1 ? "piece" : "pieces"} in your cart`}
+          </SheetDescription>
+          <SheetTitle className="chrome-display text-[clamp(2.6rem,9vw,3.5rem)] font-normal">
             Your Cart
           </SheetTitle>
-          <SheetDescription className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
-            {count === 0
-              ? "Empty"
-              : `${count} ${count === 1 ? "piece" : "pieces"}`}
-          </SheetDescription>
         </SheetHeader>
 
         {/* Rendered above both branches on purpose: withdrawing the only line
@@ -91,7 +93,7 @@ export default function CartSheet({
         {withdrawn.length > 0 && (
           <p
             role="status"
-            className="border-outline-variant/20 text-on-surface-variant border-b px-6 py-4 text-[13px] leading-relaxed"
+            className="font-plain border-border text-on-surface-variant border-b px-6 py-4 text-[13px] leading-relaxed"
           >
             {withdrawn.length === 1
               ? `${withdrawn[0]} is no longer available and has been removed.`
@@ -101,15 +103,25 @@ export default function CartSheet({
 
         {lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
-            <p className="text-on-surface-variant text-[16px] leading-relaxed">
-              Nothing here yet. Every piece is made in small numbers.
+            <p className="chrome-display chrome-outline-text text-[clamp(2.4rem,10vw,3.25rem)]">
+              Nothing
+              <br />
+              here yet
+            </p>
+            <p className="font-plain text-on-surface-variant max-w-[30ch] text-[14px] leading-relaxed">
+              Every piece is made in small numbers.
             </p>
             <AppLink
               href="/collection"
               onClick={closeCart}
-              className="border-foreground text-foreground hover:bg-foreground hover:text-background inline-flex items-center justify-center border px-8 py-3.5 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
+              className="chrome-cta chrome-label mt-2 h-14 w-60"
             >
               Browse the collection
+              <ArrowUpRight
+                className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
             </AppLink>
           </div>
         ) : (
@@ -124,12 +136,12 @@ export default function CartSheet({
               ))}
             </ul>
 
-            <div className="border-outline-variant/20 border-t px-6 py-6">
-              <div className="flex items-baseline justify-between">
+            <div className="font-plain border-border border-t px-6 pt-5 pb-6">
+              <div className="chrome-rule flex items-baseline justify-between pt-4">
                 <span className="text-on-surface-variant text-[12px] font-semibold tracking-[0.1em] uppercase">
                   Subtotal
                 </span>
-                <span className="text-foreground font-serif text-[22px] tabular-nums">
+                <span className="text-foreground text-[22px] font-semibold tracking-tight tabular-nums">
                   {formatPrice(subtotal)}
                 </span>
               </div>
@@ -149,7 +161,7 @@ export default function CartSheet({
               {hasSoldOut ? (
                 <span
                   aria-disabled="true"
-                  className="bg-foreground text-background mt-5 inline-flex w-full items-center justify-center gap-2 py-4 text-[12px] font-semibold tracking-[0.1em] uppercase opacity-40"
+                  className="chrome-cta chrome-label mt-5 h-14 w-full"
                 >
                   Checkout
                 </span>
@@ -157,11 +169,12 @@ export default function CartSheet({
                 <AppLink
                   href="/checkout"
                   onClick={closeCart}
-                  className="bg-foreground text-background hover:bg-secondary group mt-5 inline-flex w-full items-center justify-center gap-2 py-4 text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
+                  className="chrome-cta chrome-label mt-5 h-14 w-full"
                 >
                   Checkout
-                  <ArrowRight
-                    className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                  <ArrowUpRight
+                    className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                    strokeWidth={2}
                     aria-hidden="true"
                   />
                 </AppLink>
@@ -170,7 +183,7 @@ export default function CartSheet({
               <button
                 type="button"
                 onClick={closeCart}
-                className="text-on-surface-variant hover:text-foreground mt-4 w-full text-[12px] font-semibold tracking-[0.1em] uppercase transition-colors duration-300"
+                className="chrome-label text-on-surface-variant hover:text-foreground mt-4 w-full py-1 transition-colors duration-300"
               >
                 Continue shopping
               </button>

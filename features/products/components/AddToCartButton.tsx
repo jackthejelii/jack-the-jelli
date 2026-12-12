@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { lineLabel, useCartStore } from "@/features/cart/lib/cartStore";
@@ -94,22 +94,21 @@ export default function AddToCartButton({
       onClick={handleClick}
       disabled={soldOut}
       className={cn(
-        // hover:bg-secondary-hover, not hover:bg-secondary: the latter put the
-        // #faf9f6 label at 3.98:1, under the AA floor for this 12px/600 text,
-        // so the primary action got harder to read the moment you pointed at
-        // it. See the token note in app/globals.css.
-        "bg-foreground text-background hover:bg-secondary-hover ease-editorial group inline-flex items-center justify-center gap-2 rounded-none tracking-widest uppercase transition-[color,background-color,transform] duration-(--motion-quick) active:translate-y-px disabled:pointer-events-none disabled:opacity-40",
-        "label-caps",
-        variant === "detail" && "w-full py-4",
-        variant === "card" && "w-full px-3 py-3",
-        variant === "sticky" && "shrink-0 px-6 py-3.5",
+        // The homepage's white CTA box: solid off-white, inverting to an
+        // outlined black box on hover (chrome-cta in app/globals.css).
+        "chrome-cta chrome-label active:translate-y-px",
+        "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+        variant === "detail" && "h-14 w-full",
+        variant === "card" && "h-11 w-full px-3",
+        variant === "sticky" && "h-12 shrink-0 px-6",
         className,
       )}
     >
       {soldOut ? "Sold out" : "Add to cart"}
       {variant === "detail" && !soldOut && (
-        <ArrowRight
-          className="ease-editorial size-4 transition-transform duration-(--motion-quick) group-hover:translate-x-1"
+        <ArrowUpRight
+          className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+          strokeWidth={2}
           aria-hidden="true"
         />
       )}

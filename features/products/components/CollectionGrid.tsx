@@ -8,7 +8,7 @@ import ProductCard from "@/features/products/components/ProductCard";
 import ProductCardSkeleton from "@/features/products/components/ProductCardSkeleton";
 import type { CategoryFilterOption } from "@/features/products/lib/categories";
 import {
-  PRODUCTS_PER_PAGE,
+  PRODUCT_SKELETON_COUNT,
   type SortOption,
 } from "@/features/products/lib/constants";
 import { loadMoreProducts } from "@/features/products/lib/product-actions";
@@ -89,14 +89,16 @@ export default function CollectionGrid({
     // in app/globals.css, so neither this component nor the filters re-render
     // to express it. Nothing is threaded between them but the DOM.
     <section
-      className="mx-auto max-w-360 px-5 pb-32 md:px-16"
+      className="px-2 pt-6 pb-28 md:px-3 md:pt-8 md:pb-36"
       data-collection=""
     >
-      <CollectionFilters categories={categories} />
+      <div className="px-2 md:px-3">
+        <CollectionFilters categories={categories} />
+      </div>
 
       {products.length > 0 ? (
         <div
-          className="mt-12 grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-8 grid grid-cols-2 gap-2 md:mt-10 md:gap-3 lg:grid-cols-4"
           data-results=""
         >
           {/* Deliberately a mount animation rather than the scroll-driven
@@ -113,17 +115,26 @@ export default function CollectionGrid({
                 animationDelay: `calc(${Math.min(i, 5)} * var(--motion-stagger))`,
               }}
             >
-              <ProductCard product={product} priority={i < 3} />
+              <ProductCard product={product} priority={i < 4} />
             </div>
           ))}
         </div>
       ) : (
         <div
           role="status"
-          className="mt-16 flex flex-col items-center gap-5 text-center"
+          className="chrome-panel mt-8 flex flex-col items-center gap-6 px-6 py-20 text-center md:mt-10 md:py-28"
           data-results=""
         >
-          <p className="text-on-surface-variant text-[16px]">
+          <p className="chrome-display text-[clamp(2.2rem,6vw,4.5rem)]">
+            {isEmptyCatalogue ? (
+              "Check back soon"
+            ) : (
+              <>
+                Nothing <span className="chrome-outline-text">here</span>
+              </>
+            )}
+          </p>
+          <p className="max-w-sm text-[14px] leading-relaxed text-white/65">
             {isEmptyCatalogue
               ? "No pieces are available yet. Check back soon."
               : "No pieces match your filters."}
@@ -132,12 +143,12 @@ export default function CollectionGrid({
               shopper to clear a filter, without giving them anything to press.
               These are that sentence made operable. */}
           {!isEmptyCatalogue && (
-            <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {query.q && (
                 <button
                   type="button"
                   onClick={() => clearParams("q")}
-                  className="text-foreground hover:text-on-surface-variant border-b border-current pb-0.5 text-[12px] font-semibold tracking-widest uppercase transition-colors duration-300"
+                  className="chrome-label border-border text-foreground hover:border-foreground h-12 border px-6 transition-colors duration-300"
                 >
                   Clear search
                 </button>
@@ -146,7 +157,7 @@ export default function CollectionGrid({
                 <button
                   type="button"
                   onClick={() => clearParams("q", "category")}
-                  className="text-foreground hover:text-on-surface-variant border-b border-current pb-0.5 text-[12px] font-semibold tracking-widest uppercase transition-colors duration-300"
+                  className="chrome-cta chrome-label h-12 px-6"
                 >
                   Clear all filters
                 </button>
@@ -158,10 +169,10 @@ export default function CollectionGrid({
 
       {isPending && (
         <div
-          className="mt-12 grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-2 grid grid-cols-2 gap-2 md:mt-3 md:gap-3 lg:grid-cols-4"
           aria-hidden="true"
         >
-          {Array.from({ length: PRODUCTS_PER_PAGE }).map((_, i) => (
+          {Array.from({ length: PRODUCT_SKELETON_COUNT }).map((_, i) => (
             <ProductCardSkeleton key={i} />
           ))}
         </div>
@@ -170,7 +181,7 @@ export default function CollectionGrid({
       {loadMoreError && (
         <p
           role="alert"
-          className="text-on-surface-variant mt-12 text-center text-[14px]"
+          className="font-plain mt-10 text-center text-[14px] text-white/65"
         >
           Couldn&apos;t load more pieces.{" "}
           <button

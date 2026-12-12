@@ -174,6 +174,37 @@ export async function getSettings(): Promise<SiteSettings> {
 }
 
 /**
+ * Whether the storefront should be shown as closed.
+ *
+ * The maintenance switch lives in the one Settings document, and local
+ * development reads the same database as production. Without this, closing
+ * the live shop also closes `npm run dev`, and the only way to keep working
+ * would be to reopen production.
+ *
+ * So the *page gate* ignores the switch under `next dev` / `vite dev`. That is
+ * safe because NODE_ENV is "development" only there: `next build`, `vinext`
+ * builds and every Cloudflare deploy (Previews included) run as "production",
+ * so a deployed site can never take this branch.
+ *
+ * Deliberately applied where the switch is *read for gating*, not in
+ * `getSettings()`: the admin settings page must still show the real value, or
+ * saving that form locally would write "off" to production.
+ *
+ * Cloudflare Previews skip the switch too. They read the same database, so
+ * without this a client-review link is closed whenever the live shop is.
+ * `STOREFRONT_PREVIEW` is a plain-text binding that cloudflare.config.ts sets
+ * only when `isPreview` is true, so the production Worker never has it.
+ *
+ * Deliberately NOT used by `placeOrder`: dev and Previews write to the live
+ * database, so checkout stays refused there while the shop is closed.
+ */
+export function isStorefrontClosed(settings: SiteSettings): boolean {
+  if (process.env.NODE_ENV === "development") return false;
+  if (process.env.STOREFRONT_PREVIEW === "1") return false;
+  return settings.maintenanceMode;
+}
+
+/**
  * Just the three numbers the pricing helpers need.
  *
  * Client Components get this rather than the whole settings object: the rest
