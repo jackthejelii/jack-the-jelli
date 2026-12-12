@@ -56,6 +56,15 @@ export function lineLabel(line: { name: string; color: string }): string {
  * in the store (not component state) precisely so it survives a re-render, a
  * failed submit and a page reload — and rotates on every cart mutation, since
  * a changed cart is a genuinely different order.
+ *
+ * Never minted at module scope. This file is imported by the nav's cart badge,
+ * so it is evaluated during every server render, and on Cloudflare Workers
+ * that first evaluation counts as global scope, where generating a random
+ * value throws ("Disallowed operation called within global scope") and takes
+ * the whole SSR pass down with it. Node allows it, so `next dev` never shows
+ * the failure. The store therefore starts with an empty key and the first one
+ * is minted in `merge` below, which only runs when the persisted cart is read
+ * back, and that only ever happens in the browser.
  */
 function newIdempotencyKey(): string {
   // randomUUID needs a secure context; localhost counts, and so does every
@@ -114,7 +123,8 @@ export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
       items: [],
-      idempotencyKey: newIdempotencyKey(),
+      // Empty on purpose: see newIdempotencyKey. `merge` fills it in.
+      idempotencyKey: "",
       isOpen: false,
       withdrawn: [],
       ownerId: null,
@@ -291,9 +301,34 @@ export const useCartStore = create<CartState>()(
         idempotencyKey: state.idempotencyKey,
         ownerId: state.ownerId,
       }),
+      // The default shallow merge, plus the first key for a visitor who has
+      // none yet. Runs on every rehydrate, including a first visit with
+      // nothing stored (zustand still merges `undefined` into the defaults),
+      // and never on the server, where there is no localStorage to read. A
+      // stored key is kept as is, so a reload between a failed submit and its
+      // retry still resolves to one order.
+      merge: (persisted, current) => {
+        const next = { ...current, ...(persisted as Partial<CartState>) };
+        return next.idempotencyKey
+          ? next
+          : { ...next, idempotencyKey: newIdempotencyKey() };
+      },
     },
   ),
 );
+
+/**
+ * The current key, minting and storing one if the store somehow has none (a
+ * browser whose localStorage refused the read, so `merge` never ran). Checkout
+ * calls this at submit so an order can never go out with an empty key.
+ */
+export function ensureIdempotencyKey(): string {
+  const { idempotencyKey } = useCartStore.getState();
+  if (idempotencyKey) return idempotencyKey;
+  const fresh = newIdempotencyKey();
+  useCartStore.setState({ idempotencyKey: fresh });
+  return fresh;
+}
 
 /**
  * Whether the persisted cart has been read back yet.

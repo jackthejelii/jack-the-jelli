@@ -7,7 +7,11 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCartRevalidation } from "@/features/cart/hooks/useCartRevalidation";
-import { useCartHydrated, useCartStore } from "@/features/cart/lib/cartStore";
+import {
+  ensureIdempotencyKey,
+  useCartHydrated,
+  useCartStore,
+} from "@/features/cart/lib/cartStore";
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import CheckoutSummary from "@/features/checkout/components/CheckoutSummary";
 import DistrictFields from "@/features/checkout/components/DistrictFields";
@@ -71,6 +75,17 @@ export default function CheckoutView({
   const withdrawn = useCartStore((state) => state.withdrawn);
   const idempotencyKey = useCartStore((state) => state.idempotencyKey);
   const [district, setDistrict] = useState(state.values?.district ?? "");
+
+  // The hidden input carries the key, but the store starts with none and only
+  // mints one in the browser (see newIdempotencyKey). Should that not have
+  // happened by the time Place Order is pressed, mint it here rather than let
+  // the schema refuse the order as "Could not identify this order".
+  const submit = (formData: FormData) => {
+    if (!formData.get("idempotencyKey")) {
+      formData.set("idempotencyKey", ensureIdempotencyKey());
+    }
+    return formAction(formData);
+  };
 
   // Re-price and re-check stock once the persisted cart is available, so a
   // week-old cart doesn't quote last month's numbers on the final screen.
@@ -142,7 +157,7 @@ export default function CheckoutView({
 
   return (
     <form
-      action={formAction}
+      action={submit}
       className="mx-auto max-w-360 px-5 pt-32 pb-32 md:px-16 md:pt-40"
     >
       {/* The cart, reduced to the only three things the server reads. */}
