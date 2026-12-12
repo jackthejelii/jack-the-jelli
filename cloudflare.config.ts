@@ -60,6 +60,10 @@ export default defineConfig({
           ? "23cbdd0aa7d94c6ba725a62c89769ad4"
           : "79822d38f9784e9d8186579821675028",
       }),
+      // Previews only: lets a client-review link browse the shop while the
+      // live site is in maintenance (see isStorefrontClosed in lib/settings.ts).
+      // Checkout still refuses orders. `false` leaves it off production.
+      STOREFRONT_PREVIEW: isPreview ? bindings.text("1") : false,
 
       // Runtime configuration. All declared as secrets so no value lives in
       // this file: locally they are read from .env.local, in production they

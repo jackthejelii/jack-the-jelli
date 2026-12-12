@@ -190,11 +190,17 @@ export async function getSettings(): Promise<SiteSettings> {
  * `getSettings()`: the admin settings page must still show the real value, or
  * saving that form locally would write "off" to production.
  *
- * Deliberately NOT used by `placeOrder`: dev writes to the live database, so
- * checkout stays refused in dev while the shop is closed.
+ * Cloudflare Previews skip the switch too. They read the same database, so
+ * without this a client-review link is closed whenever the live shop is.
+ * `STOREFRONT_PREVIEW` is a plain-text binding that cloudflare.config.ts sets
+ * only when `isPreview` is true, so the production Worker never has it.
+ *
+ * Deliberately NOT used by `placeOrder`: dev and Previews write to the live
+ * database, so checkout stays refused there while the shop is closed.
  */
 export function isStorefrontClosed(settings: SiteSettings): boolean {
   if (process.env.NODE_ENV === "development") return false;
+  if (process.env.STOREFRONT_PREVIEW === "1") return false;
   return settings.maintenanceMode;
 }
 
