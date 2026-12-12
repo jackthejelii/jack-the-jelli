@@ -31,12 +31,13 @@ export const metadata: Metadata = {
     // `title`/`description`, and the image below still applies everywhere.
     images: [
       {
-        // public/link-preview.jpg is 2001x2001 — square, not the 1.91:1
-        // Facebook prefers, so it renders as a large square card and X
-        // centre-crops it. Swap the file (same name) to change that.
-        url: "/link-preview.jpg",
-        width: 2001,
-        height: 2001,
+        // 1200x630 (1.91:1), the shape Messenger, WhatsApp, X and LinkedIn
+        // render, so nothing gets centre-cropped. It's the square
+        // link-preview.jpg logo letterboxed on black. When replacing it, use
+        // a new filename too: Facebook caches previews by image URL.
+        url: "/link-preview-v2.jpg",
+        width: 1200,
+        height: 630,
         alt: "Jack The Jelli",
       },
     ],
