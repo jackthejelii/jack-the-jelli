@@ -6,6 +6,7 @@ import Logo from "@/components/layout/Logo";
 import UserMenu from "@/components/layout/UserMenu";
 import CartButton from "@/features/cart/components/CartButton";
 import ChromeField from "@/features/homepage/components/ChromeField";
+import HomeTicker from "@/features/homepage/components/HomeTicker";
 import MobileMenu from "@/features/homepage/components/MobileMenu";
 import ShowreelCard from "@/features/homepage/components/ShowreelCard";
 import HomeDrop, {
@@ -50,15 +51,6 @@ const NAV = [
       { href: "/returns", text: "Returns" },
     ],
   },
-];
-
-const TICKER = [
-  "Flame Bifold",
-  "Hand-embossed",
-  "Cash on delivery",
-  "Made in Bangladesh",
-  "They're jelly of the gear",
-  "Faux leather",
 ];
 
 export default function Homepage() {
@@ -171,29 +163,7 @@ export default function Homepage() {
       </div>
 
       {/* ============================================================= TICKER */}
-      <div className={`${styles.marquee} my-10 py-5 md:my-16 md:py-7`}>
-        {[0, 1].map((copy) => (
-          <div
-            key={copy}
-            aria-hidden={copy === 1}
-            className={styles.marqueeTrack}
-          >
-            {TICKER.map((word, i) => (
-              <span
-                key={word}
-                className={`${styles.display} flex items-center px-5 text-[clamp(2rem,5vw,4.5rem)] md:px-8`}
-              >
-                <span className={i % 2 ? styles.outlineText : styles.iridText}>
-                  {word}
-                </span>
-                <span className="ml-10 text-[0.4em] text-white/40 md:ml-16">
-                  ✦
-                </span>
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
+      <HomeTicker />
 
       {/* =============================================================== DROP */}
       <section className="px-2 md:px-3">

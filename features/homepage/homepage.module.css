@@ -295,21 +295,32 @@
 
 /* -------------------------------------------------------------- Marquee --- */
 
-.marquee {
-  display: flex;
+.ticker {
   overflow: hidden;
   white-space: nowrap;
   border-block: 1px solid var(--th-line);
 }
-.marqueeTrack {
+/* Moved by HomeTicker on every frame, so no CSS animation here. */
+.tickerTrack {
   display: flex;
-  flex-shrink: 0;
-  animation: marquee 38s linear infinite;
+  width: max-content;
+  will-change: transform;
 }
-@keyframes marquee {
-  to {
-    transform: translateX(-100%);
-  }
+.tickerItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-right: 0.5em;
+  font-size: clamp(2.2rem, 6vw, 5.5rem);
+  color: var(--th-fg);
+}
+.tickerDot {
+  flex-shrink: 0;
+  width: 0.18em;
+  height: 0.18em;
+  border-radius: 999px;
+  background: var(--th-irid);
+  background-size: 400% 100%;
 }
 
 .iridText {
@@ -324,11 +335,6 @@
   to {
     background-position: 200% 0;
   }
-}
-
-.outlineText {
-  color: transparent;
-  -webkit-text-stroke: 1px var(--th-fg);
 }
 
 /* ------------------------------------------------------------ Product card --- */
