@@ -37,8 +37,7 @@ export default function ContactPage() {
           <div className="chrome-grain" />
           <div className="relative z-10 flex flex-col gap-6 p-4 md:flex-row md:items-end md:justify-between md:p-6">
             <div>
-              <p className="chrome-label text-white/80">(01) — Contact</p>
-              <h1 className="chrome-display mt-3 text-[clamp(3.4rem,11vw,10rem)] text-white">
+              <h1 className="chrome-display text-[clamp(3.4rem,11vw,10rem)] text-white">
                 Get In Touch
               </h1>
             </div>
@@ -55,12 +54,9 @@ export default function ContactPage() {
           className="mt-20 grid gap-10 md:mt-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16"
         >
           <div>
-            <p className="chrome-label text-muted-foreground">
-              (02) — Write to us
-            </p>
             <h2
               id="write-heading"
-              className="chrome-display mt-3 text-[clamp(2.2rem,3.8vw,4.5rem)]"
+              className="chrome-display text-[clamp(2.2rem,3.8vw,4.5rem)]"
             >
               Send a message
             </h2>

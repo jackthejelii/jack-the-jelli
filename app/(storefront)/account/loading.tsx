@@ -10,10 +10,9 @@ export default function AccountLoading() {
     <div className="mx-auto w-full max-w-360 px-5 py-16 pt-32 md:px-16 md:pt-40">
       <div className="mx-auto grid w-full max-w-5xl gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-16">
         <div>
-          <p className="chrome-label text-white/55">(01) — Your details</p>
           <p
             aria-hidden="true"
-            className="chrome-display mt-3 text-[clamp(3rem,9vw,7rem)]"
+            className="chrome-display text-[clamp(3rem,9vw,7rem)]"
           >
             Account
           </p>

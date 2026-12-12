@@ -99,7 +99,7 @@ export default function TrackOrderForm({
 
       {state.order && (
         <section className="mt-20 md:mt-28">
-          <OrderHeader order={state.order} eyebrow="(02) — Your order" />
+          <OrderHeader order={state.order} />
 
           <div className="mt-10 grid items-start gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
             <div>

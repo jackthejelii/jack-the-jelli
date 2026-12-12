@@ -81,7 +81,7 @@ export default async function CollectionPage({
           { name: "The Collections", path: "/collection" },
         ])}
       />
-      <CollectionHero categoryName={categoryName} total={total} search={q} />
+      <CollectionHero categoryName={categoryName} total={total} />
       {/* Remounts the grid on any filter change, so pages appended by
           "Discover More" don't survive into a different result set. */}
       <CollectionGrid

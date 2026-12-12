@@ -169,12 +169,7 @@ export default function Homepage() {
       <section className="px-2 md:px-3">
         <div className="mb-6 flex items-end justify-between gap-6 px-2 md:mb-8 md:px-3">
           <div>
-            <p className={`${styles.label} text-white/50`}>
-              (01) — In stock now
-            </p>
-            <h2
-              className={`${styles.display} mt-2 text-[clamp(2.6rem,7vw,6rem)]`}
-            >
+            <h2 className={`${styles.display} text-[clamp(2.6rem,7vw,6rem)]`}>
               The drop
             </h2>
           </div>
@@ -192,30 +187,30 @@ export default function Homepage() {
 
       {/* ========================================================= SIGNATURES */}
       <section className="mt-24 px-2 md:mt-36 md:px-3">
-        <div className="mb-6 px-2 md:mb-8 md:px-3">
-          <p className={`${styles.label} text-white/50`}>(02) — Signatures</p>
-        </div>
         <div className="grid gap-2 md:grid-cols-2 md:gap-3">
           {[
             {
               href: "/collection?category=flame-wallet",
               img: flameImage,
               title: "Flame",
-              sub: "Hand-embossed flame motif",
               alt: "A black and brown croc-embossed Flame wallet held at a back jeans pocket, clipped to a chain",
             },
             {
               href: "/collection",
               img: regularImage,
               title: "Regular",
-              sub: "Clean bifold, daily carry",
               alt: "A black Regular bifold wallet with an embossed logo, floating over a curved white surface",
             },
-          ].map((p) => (
+          ].map((p, i) => (
             <AppLink
               key={p.title}
               href={p.href}
-              className={`${styles.panel} aspect-[4/5] md:aspect-[4/4.6]`}
+              // Capped on desktop so a whole panel fits the screen: at half
+              // the page width, 4:4.6 alone runs taller than a laptop
+              // viewport. The cap narrows the panel to keep its ratio, so the
+              // pair is drawn in to meet at the middle instead of leaving a
+              // gap on the right. @container lets the title size to the panel.
+              className={`${styles.panel} @container aspect-[4/5] md:aspect-[4/4.6] md:w-[min(100%,calc(75svh*4/4.6))] ${i === 0 ? "md:justify-self-end" : "md:justify-self-start"}`}
             >
               <Image
                 src={p.img}
@@ -228,15 +223,12 @@ export default function Homepage() {
               <span className={styles.panelSheen} />
               <span className={styles.panelShade} />
               <span className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 md:p-6">
-                <span>
-                  <span className={`${styles.label} block text-white/70`}>
-                    / {p.sub}
-                  </span>
-                  <span
-                    className={`${styles.display} mt-2 block text-[clamp(3rem,8vw,7.5rem)]`}
-                  >
-                    {p.title}
-                  </span>
+                {/* Sized to the panel's width, so "Regular" never runs off
+                    the edge however narrow the panel gets. */}
+                <span
+                  className={`${styles.display} block text-[min(7.5rem,12cqi)]`}
+                >
+                  {p.title}
                 </span>
                 <ArrowUpRight className="mb-2 h-7 w-7" strokeWidth={1.5} />
               </span>
@@ -247,8 +239,7 @@ export default function Homepage() {
 
       {/* ========================================================= MANIFESTO */}
       <section className="mx-auto mt-28 max-w-[1500px] px-4 md:mt-40 md:px-6">
-        <p className={`${styles.label} text-white/50`}>(03) — Why it hits</p>
-        <p className="mt-6 max-w-[22ch] text-[clamp(1.9rem,4.6vw,4.2rem)] leading-[1.02] font-semibold tracking-[-0.035em]">
+        <p className="mx-auto max-w-[42ch] text-center text-[clamp(1.9rem,4.6vw,4.2rem)] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">
           Pull it out at the table and watch it go{" "}
           <span className={styles.iridText}>quietly jelly</span>. Built for
           daily carry, cut to be looked at twice.
@@ -268,14 +259,9 @@ export default function Homepage() {
               "Built to carry",
               "Durable faux leather with clean-finished edges.",
             ],
-          ].map(([title, body], i) => (
+          ].map(([title, body]) => (
             <div key={title}>
-              <p className={`${styles.label} text-white/45`}>
-                {String(i + 1).padStart(2, "0")}
-              </p>
-              <p
-                className={`${styles.display} mt-3 text-[28px] md:text-[34px]`}
-              >
+              <p className={`${styles.display} text-[28px] md:text-[34px]`}>
                 {title}
               </p>
               <p className="mt-3 max-w-xs text-[14px] leading-relaxed text-white/60">
@@ -295,12 +281,7 @@ export default function Homepage() {
           <div className={styles.heroShade} />
           <div className={styles.grain} />
           <div className="relative z-10 flex flex-col items-center">
-            <p className={styles.label}>
-              / Handmade in Bangladesh / Cash on delivery
-            </p>
-            <h2
-              className={`${styles.display} mt-5 text-[clamp(3rem,10vw,10rem)]`}
-            >
+            <h2 className={`${styles.display} text-[clamp(3rem,10vw,10rem)]`}>
               Carry
               <br />
               something loud

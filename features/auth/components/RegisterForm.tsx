@@ -138,7 +138,7 @@ export default function RegisterForm({
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >
-      <AuthHeader index="02" eyebrow="New here" title="Create account">
+      <AuthHeader title="Create account">
         {claimOrder && (
           <p className={authBodyClassName}>
             Order{" "}

@@ -28,7 +28,6 @@ export default function AdminError({
     <MessageScreen
       variant="admin"
       live="alert"
-      eyebrow="Error"
       title="Something went wrong"
       description={
         <>

@@ -22,31 +22,19 @@
   background: #ececea;
 }
 
-/* Card lift + photo zoom on hover; the iridescent rim is chrome-card's. */
+/* Card lift on hover; the iridescent rim is chrome-card's, and the photo's
+   pop-out is PopoutImage's (popout.module.css). */
 .card {
   transition: transform 400ms cubic-bezier(0.2, 0.8, 0.1, 1);
 }
 .card:hover {
   transform: translateY(-4px);
 }
-.zoom {
-  position: absolute;
-  inset: 0;
-  transition: transform 700ms cubic-bezier(0.2, 0.8, 0.1, 1);
-}
-.card:hover .zoom,
-.zoomHost:hover .zoom {
-  transform: scale(1.05);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .card,
-  .zoom {
+  .card {
     transition: none;
   }
-  .card:hover,
-  .card:hover .zoom,
-  .zoomHost:hover .zoom {
+  .card:hover {
     transform: none;
   }
 }

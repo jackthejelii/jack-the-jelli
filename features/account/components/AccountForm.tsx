@@ -117,10 +117,7 @@ export default function AccountForm({
       className="mx-auto grid w-full max-w-5xl gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-16"
     >
       <header>
-        <p className="chrome-label text-white/55">(01) — Your details</p>
-        <h1 className="chrome-display mt-3 text-[clamp(3rem,9vw,7rem)]">
-          Account
-        </h1>
+        <h1 className="chrome-display text-[clamp(3rem,9vw,7rem)]">Account</h1>
         <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-white/65">
           The name, email and phone number on file with us.
         </p>

@@ -40,20 +40,12 @@ export function CtaArrow() {
 }
 
 interface AuthHeaderProps {
-  /** Two-digit step shown in the eyebrow, e.g. "01". */
-  index: string;
-  eyebrow: string;
   title: string;
   children?: React.ReactNode;
 }
 
-/** Numbered eyebrow under a short white rule, then the display heading. */
-export function AuthHeader({
-  index,
-  eyebrow,
-  title,
-  children,
-}: AuthHeaderProps) {
+/** The display heading, then any supporting copy. */
+export function AuthHeader({ title, children }: AuthHeaderProps) {
   // The display face is wide (~1em a glyph) and can't break mid-word, so
   // the size is capped by the longest word against the column's own width.
   // A short title ("Log in") is also capped by its full length, so it stays
@@ -64,9 +56,6 @@ export function AuthHeader({
 
   return (
     <header className="@container flex flex-col gap-5">
-      <p className="chrome-label chrome-rule w-fit min-w-24 text-white/70">
-        ({index}) — {eyebrow}
-      </p>
       <h1 className="chrome-display" style={{ fontSize: fit }}>
         {title}
       </h1>

@@ -63,8 +63,7 @@ export default function MobileMenu() {
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">Site navigation</SheetDescription>
 
-        <div className="flex items-center justify-between">
-          <p className={`${styles.label} text-white/60`}>/ Menu</p>
+        <div className="flex items-center justify-end">
           <SheetClose asChild>
             <button
               type="button"

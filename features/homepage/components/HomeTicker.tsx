@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Logo from "@/components/layout/Logo";
 import styles from "@/features/homepage/homepage.module.css";
 
 const TICKER = [
@@ -79,7 +80,11 @@ export default function HomeTicker() {
               <span className={word === TAGLINE ? styles.iridText : ""}>
                 {word}
               </span>
-              <span className={styles.tickerDot} />
+              {/* The brand mark as the separator. Decorative: alt="" and the
+                  copy is aria-hidden anyway on the second pass. */}
+              <span className={styles.tickerLogo}>
+                <Logo alt="" />
+              </span>
             </span>
           )),
         )}

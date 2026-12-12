@@ -51,8 +51,7 @@ export default function ContactForm() {
   if (state.ok) {
     return (
       <div className="chrome-panel flex min-h-80 flex-col justify-end p-6 md:p-10">
-        <p className="chrome-label text-muted-foreground">/ Received</p>
-        <h2 className="chrome-display chrome-irid-text mt-3 w-fit text-[clamp(2.4rem,5vw,4rem)]">
+        <h2 className="chrome-display chrome-irid-text w-fit text-[clamp(2.4rem,5vw,4rem)]">
           Message sent
         </h2>
         <p

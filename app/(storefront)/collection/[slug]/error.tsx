@@ -29,7 +29,6 @@ export default function ProductError({
 }) {
   return (
     <MessageScreen
-      eyebrow="Something went wrong"
       title="This piece would not load"
       description="The catalogue did not answer just now. It is very likely temporary."
       actions={

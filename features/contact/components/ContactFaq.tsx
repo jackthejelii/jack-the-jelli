@@ -50,22 +50,18 @@ export default function ContactFaq() {
       className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16"
     >
       <div>
-        <p className="chrome-label text-muted-foreground">(03) — Answers</p>
         <h2
           id="faq-heading"
-          className="chrome-display mt-3 text-[clamp(2.2rem,3.8vw,4.5rem)]"
+          className="chrome-display text-[clamp(2.2rem,3.8vw,4.5rem)]"
         >
           Common questions
         </h2>
       </div>
 
       <div className="border-border border-t">
-        {QUESTIONS.map((item, i) => (
+        {QUESTIONS.map((item) => (
           <details key={item.question} className="border-border group border-b">
             <summary className="focus-visible:outline-foreground flex cursor-pointer list-none items-start gap-4 py-6 transition-opacity duration-(--motion-quick) hover:opacity-70 focus-visible:outline-2 focus-visible:-outline-offset-2 md:gap-6 [&::-webkit-details-marker]:hidden">
-              <span className="chrome-label text-muted-foreground w-6 shrink-0 pt-1.5 tabular-nums">
-                {String(i + 1).padStart(2, "0")}
-              </span>
               <span className="chrome-display flex-1 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-[0.95]">
                 {item.question}
               </span>
@@ -75,7 +71,7 @@ export default function ContactFaq() {
                 className="mt-0.5 size-5 shrink-0 transition-transform duration-(--motion-quick) group-open:rotate-45"
               />
             </summary>
-            <p className="font-plain max-w-[60ch] pb-7 pl-10 text-[15px] leading-relaxed text-white/70 md:pl-12">
+            <p className="font-plain max-w-[60ch] pb-7 text-[15px] leading-relaxed text-white/70">
               {item.answer}
             </p>
           </details>

@@ -13,7 +13,6 @@ import MessageScreen, {
 export default function ProductNotFound() {
   return (
     <MessageScreen
-      eyebrow="404"
       title="This piece is no longer here"
       description="It may have been retired from the collection, or the address may be incomplete."
       actions={

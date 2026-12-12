@@ -21,25 +21,11 @@ import { emptyCheckoutState } from "@/features/checkout/lib/checkout-state";
 import { placeOrder } from "@/features/checkout/lib/order-actions";
 import type { DeliveryRates } from "@/features/checkout/lib/delivery";
 
-/**
- * A numbered form group in the homepage's voice: a 3px rule, a "(01) — …"
- * eyebrow, then the heading in the display face.
- */
-function StepHeading({
-  step,
-  eyebrow,
-  title,
-}: {
-  step: number;
-  eyebrow: string;
-  title: string;
-}) {
+/** A form group's heading: a 3px rule, then the display face. */
+function StepHeading({ title }: { title: string }) {
   return (
     <div className="chrome-rule">
-      <p className="chrome-label mt-1 text-white/50">
-        ({String(step).padStart(2, "0")}) — {eyebrow}
-      </p>
-      <h2 className="chrome-display mt-3 text-[clamp(1.9rem,3.6vw,2.75rem)]">
+      <h2 className="chrome-display mt-2 text-[clamp(1.9rem,3.6vw,2.75rem)]">
         {title}
       </h2>
     </div>
@@ -129,8 +115,7 @@ export default function CheckoutView({
   if (hydrated && lines.length === 0) {
     return (
       <div className="mx-auto flex max-w-360 flex-col items-center px-5 pt-40 pb-40 text-center md:px-16">
-        <p className="chrome-label text-white/50">(00) — Checkout</p>
-        <h1 className="chrome-display mt-4 text-[clamp(2.8rem,8vw,6.5rem)]">
+        <h1 className="chrome-display text-[clamp(2.8rem,8vw,6.5rem)]">
           Nothing to
           <br />
           <span className="chrome-outline-text">check out</span>
@@ -177,10 +162,7 @@ export default function CheckoutView({
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
       <header className="mb-12 md:mb-16">
-        <p className="chrome-label text-white/50">
-          / Secure checkout / Cash on delivery
-        </p>
-        <h1 className="chrome-display mt-4 text-[clamp(3rem,9vw,8rem)]">
+        <h1 className="chrome-display text-[clamp(3rem,9vw,8rem)]">
           Check<span className="chrome-irid-text">out</span>
         </h1>
         <p className="font-plain text-on-surface-variant mt-5 max-w-md text-[15px] leading-relaxed">
@@ -218,11 +200,7 @@ export default function CheckoutView({
           )}
 
           <section>
-            <StepHeading
-              step={1}
-              eyebrow="Contact"
-              title="Contact information"
-            />
+            <StepHeading title="Contact information" />
             <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
               <Field
                 data-invalid={Boolean(state.errors?.fullName) || undefined}
@@ -290,11 +268,7 @@ export default function CheckoutView({
           </section>
 
           <section className="mt-16">
-            <StepHeading
-              step={2}
-              eyebrow="Delivery"
-              title="Shipping destination"
-            />
+            <StepHeading title="Shipping destination" />
             <div className="mt-8 flex flex-col gap-6">
               <Field data-invalid={Boolean(state.errors?.street) || undefined}>
                 <FieldLabel htmlFor="street" className={fieldLabelClassName}>
@@ -338,7 +312,7 @@ export default function CheckoutView({
           </section>
 
           <section className="mt-16">
-            <StepHeading step={3} eyebrow="Payment" title="Payment method" />
+            <StepHeading title="Payment method" />
             {/* One method, so this is a statement rather than a choice. An
                 online-payment tile would be a promise the storefront can't
                 keep — there is no gateway. */}

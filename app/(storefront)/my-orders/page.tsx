@@ -34,8 +34,7 @@ export default async function MyOrdersPage({
     <div className="mx-auto max-w-6xl px-5 pt-32 pb-32 md:px-10 md:pt-40">
       <header className="border-border flex flex-wrap items-end justify-between gap-6 border-b pb-10">
         <div>
-          <p className="chrome-label text-white/55">(01) — Account</p>
-          <h1 className="chrome-display mt-3 text-[clamp(3rem,9vw,7.5rem)]">
+          <h1 className="chrome-display text-[clamp(3rem,9vw,7.5rem)]">
             My orders
           </h1>
           <p className="mt-5 text-[15px] leading-relaxed text-white/65">
@@ -46,7 +45,7 @@ export default async function MyOrdersPage({
         {orders.length > 0 && (
           <p className="text-right">
             <span className="chrome-display chrome-outline-text block text-[clamp(3rem,7vw,5.5rem)] tabular-nums">
-              {String(orders.length).padStart(2, "0")}
+              {orders.length}
             </span>
             <span className="chrome-label mt-3 block text-white/55">
               {orders.length === 1 ? "Order" : "Orders"}

@@ -73,15 +73,15 @@ export default function CartSheet({
         side="right"
         className="bg-background ease-editorial border-border w-full gap-0 border-l p-0 duration-300 sm:max-w-md [&>[data-slot=sheet-close]]:top-5 [&>[data-slot=sheet-close]]:right-5 [&>[data-slot=sheet-close]]:rounded-none"
       >
-        {/* Display-type head over a 3px rule, as the homepage's section heads.
-            The count rides as a label rather than a sentence. */}
+        {/* Display-type head. The count is for screen readers only: the
+            lines below already show it. */}
         <SheetHeader className="border-border gap-0 border-b px-6 pt-7 pb-6">
-          <SheetDescription className="chrome-label text-white/50">
+          <SheetDescription className="sr-only">
             {count === 0
-              ? "(00) — Empty"
-              : `(${String(count).padStart(2, "0")}) — ${count === 1 ? "piece" : "pieces"}`}
+              ? "Your cart is empty"
+              : `${count} ${count === 1 ? "piece" : "pieces"} in your cart`}
           </SheetDescription>
-          <SheetTitle className="chrome-display mt-3 text-[clamp(2.6rem,9vw,3.5rem)] font-normal">
+          <SheetTitle className="chrome-display text-[clamp(2.6rem,9vw,3.5rem)] font-normal">
             Your Cart
           </SheetTitle>
         </SheetHeader>

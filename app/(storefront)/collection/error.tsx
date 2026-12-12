@@ -27,7 +27,6 @@ export default function CollectionError({
   return (
     <MessageScreen
       live="alert"
-      eyebrow="Error"
       title="Something went wrong"
       description={
         <>

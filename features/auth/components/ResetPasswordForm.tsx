@@ -36,11 +36,7 @@ export default function ResetPasswordForm({
     const expired = linkError === "INVALID_TOKEN";
     return (
       <div className="flex w-full max-w-md flex-col gap-10">
-        <AuthHeader
-          index="04"
-          eyebrow="Recovery"
-          title={expired ? "Link Expired" : "Invalid Reset Link"}
-        >
+        <AuthHeader title={expired ? "Link Expired" : "Invalid Reset Link"}>
           <p className={authBodyClassName}>
             {expired
               ? "Reset links are valid for one hour and can only be used once. Request a new one to continue."
@@ -103,7 +99,7 @@ export default function ResetPasswordForm({
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >
-      <AuthHeader index="04" eyebrow="Recovery" title="Reset password">
+      <AuthHeader title="Reset password">
         {error && (
           <p role="alert" className={authAlertClassName} aria-live="polite">
             {error}

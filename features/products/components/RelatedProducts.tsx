@@ -35,12 +35,9 @@ export default function RelatedProducts({ products }: { products: Product[] }) {
       >
         <div className="flex items-end justify-between gap-6 px-2 md:px-3">
           <div>
-            <p className="chrome-label text-white/55">
-              (02) — You may also like
-            </p>
             <h2
               id="related-products-heading"
-              className="chrome-display mt-2 text-[clamp(2.4rem,6.5vw,5.5rem)]"
+              className="chrome-display text-[clamp(2.4rem,6.5vw,5.5rem)]"
             >
               Pieces at this level
             </h2>

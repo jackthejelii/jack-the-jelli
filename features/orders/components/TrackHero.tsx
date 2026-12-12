@@ -13,8 +13,7 @@ export default function TrackHero() {
       <div className="chrome-grain" />
 
       <div className="relative z-10 p-5 md:p-8">
-        <p className="chrome-label text-white/70">(01) — Order status</p>
-        <h1 className="chrome-display mt-3 text-[clamp(2.8rem,8.5vw,7rem)]">
+        <h1 className="chrome-display text-[clamp(2.8rem,8.5vw,7rem)]">
           Track your
           <br />
           order

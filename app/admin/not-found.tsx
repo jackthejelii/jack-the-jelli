@@ -15,7 +15,6 @@ export default function AdminNotFound() {
   return (
     <MessageScreen
       variant="admin"
-      eyebrow="404"
       title="Record not found"
       description="This order, product or customer may have been deleted, or the address is incomplete."
       actions={

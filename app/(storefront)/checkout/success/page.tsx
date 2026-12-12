@@ -61,8 +61,7 @@ export default async function CheckoutSuccessPage({
   if (!order) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col items-center px-5 pt-40 pb-40 text-center md:px-16">
-        <p className="chrome-label text-white/50">(00) — Order</p>
-        <h1 className="chrome-display mt-4 text-[clamp(2.6rem,7vw,5.5rem)]">
+        <h1 className="chrome-display text-[clamp(2.6rem,7vw,5.5rem)]">
           We can&apos;t show
           <br />
           <span className="chrome-outline-text">that order</span>
@@ -98,10 +97,7 @@ export default async function CheckoutSuccessPage({
           <div className="chrome-grain" />
 
           <div className="relative z-10 flex flex-col items-center">
-            <p className="chrome-label text-white/80">
-              / Order confirmed / Cash on delivery
-            </p>
-            <h1 className="chrome-display mt-5 text-[clamp(3.2rem,11vw,10rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.35)]">
+            <h1 className="chrome-display text-[clamp(3.2rem,11vw,10rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.35)]">
               <span className={styles.mask}>
                 <span style={{ "--d": "120ms" } as React.CSSProperties}>
                   Order
@@ -164,14 +160,10 @@ export default async function CheckoutSuccessPage({
       <div className="mx-auto mt-20 max-w-5xl px-5 md:mt-28 md:px-6">
         {/* ================================================ WHAT HAPPENS NEXT */}
         <section>
-          <p className="chrome-label text-white/50">(01) — What happens next</p>
-          <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-6">
-            {WHAT_HAPPENS_NEXT.map((step, index) => (
+          <ol className="grid gap-8 md:grid-cols-3 md:gap-6">
+            {WHAT_HAPPENS_NEXT.map((step) => (
               <li key={step.title} className="chrome-rule">
-                <p className="chrome-label mt-1 text-white/45">
-                  {String(index + 1).padStart(2, "0")}
-                </p>
-                <h2 className="chrome-display mt-3 text-[26px] md:text-[30px]">
+                <h2 className="chrome-display mt-2 text-[26px] md:text-[30px]">
                   {step.title}
                 </h2>
                 <p className="font-plain text-on-surface-variant mt-3 max-w-xs text-[14px] leading-relaxed">
@@ -184,8 +176,7 @@ export default async function CheckoutSuccessPage({
 
         {/* ====================================================== YOUR ORDER */}
         <section className="mt-20 md:mt-24">
-          <p className="chrome-label text-white/50">(02) — Your order</p>
-          <h2 className="chrome-display mt-3 mb-8 text-[clamp(2.2rem,5vw,4rem)]">
+          <h2 className="chrome-display mb-8 text-[clamp(2.2rem,5vw,4rem)]">
             Receipt
           </h2>
           <OrderReceipt order={order} />
@@ -197,8 +188,7 @@ export default async function CheckoutSuccessPage({
         {!session && (
           <section className="chrome-panel mt-16 flex flex-col gap-6 p-6 md:flex-row md:items-end md:justify-between md:p-8">
             <div>
-              <p className="chrome-label text-white/50">(03) — Keep it</p>
-              <h2 className="chrome-display mt-3 text-[clamp(1.9rem,3.6vw,2.75rem)]">
+              <h2 className="chrome-display text-[clamp(1.9rem,3.6vw,2.75rem)]">
                 Keep track of this order
               </h2>
               {/* Deliberately makes no promise about the email matching: the

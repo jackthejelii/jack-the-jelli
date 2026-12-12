@@ -1,4 +1,5 @@
 import AppLink from "@/components/layout/AppLink";
+import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
 import { formatTaka } from "@/features/products/lib/format";
 import {
@@ -28,7 +29,7 @@ export default async function HomeDrop() {
 
   return (
     <ul className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
-      {products.map((product, i) => {
+      {products.map((product) => {
         const thumb =
           product.variants.find((v) => v.thumbnail)?.thumbnail ?? null;
         const soldOut = product.variants.every((v) => v.stock <= 0);
@@ -37,21 +38,19 @@ export default async function HomeDrop() {
             <AppLink
               href={`/collection/${product.slug}`}
               className={styles.card}
+              data-popout-host=""
             >
               <div className={styles.cardImage}>
                 {thumb && (
-                  <ProductImage
-                    src={thumb}
-                    alt={product.name}
-                    sizes="(max-width: 1024px) 50vw, 25vw"
-                    className="object-contain"
-                  />
+                  <PopoutImage>
+                    <ProductImage
+                      src={thumb}
+                      alt={product.name}
+                      sizes="(max-width: 1024px) 50vw, 25vw"
+                      className="object-contain"
+                    />
+                  </PopoutImage>
                 )}
-                <span
-                  className={`${styles.label} absolute top-2.5 left-2.5 text-black/60`}
-                >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
                 {soldOut && (
                   <span
                     className={`${styles.label} absolute top-2.5 right-2.5 bg-black px-1.5 py-0.5 text-white`}

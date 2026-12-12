@@ -26,7 +26,6 @@ export default async function PrivacyPolicyPage() {
 
   return (
     <LegalDocument
-      eyebrow="(03) — Your data"
       title="Privacy Policy"
       intro="What we collect when you shop with us, why we hold it, and how to ask for it back."
     >

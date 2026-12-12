@@ -26,7 +26,6 @@ export default function NotFound() {
       variant="chrome"
       standalone
       display="404"
-      eyebrow="Page not found"
       title="This page doesn't exist"
       description="The address may be incomplete, or the page may have been retired."
       actions={

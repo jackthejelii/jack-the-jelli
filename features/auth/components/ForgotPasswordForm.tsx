@@ -62,7 +62,7 @@ export default function ForgotPasswordForm() {
   if (sent) {
     return (
       <div className="flex w-full max-w-md flex-col gap-10">
-        <AuthHeader index="03" eyebrow="Recovery" title="Check your email">
+        <AuthHeader title="Check your email">
           <p className={authBodyClassName} aria-live="polite">
             If an account exists for that address, we&apos;ve sent a link to
             reset your password.
@@ -82,7 +82,7 @@ export default function ForgotPasswordForm() {
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >
-      <AuthHeader index="03" eyebrow="Recovery" title="Forgot password">
+      <AuthHeader title="Forgot password">
         <p className={authBodyClassName}>
           Enter your email and we&apos;ll send you a link to reset your
           password.

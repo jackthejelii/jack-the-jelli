@@ -12,21 +12,12 @@ import styles from "@/features/products/products.module.css";
 export default function CollectionHero({
   categoryName,
   total,
-  search,
 }: {
   /** Display name of the applied category filter, if any. */
   categoryName?: string;
   /** Pieces matching the current filters. */
   total: number;
-  /** The applied search text, if any. */
-  search?: string;
 }) {
-  const eyebrow = search
-    ? `(01) — Searching “${search}”`
-    : categoryName
-      ? "(01) — Category"
-      : "(01) — Every piece";
-
   return (
     <section className="px-2 pt-28 md:px-3">
       <div className="chrome-frame flex min-h-[230px] flex-col justify-end p-4 md:min-h-[300px] md:p-6">
@@ -39,8 +30,7 @@ export default function CollectionHero({
               block beside it eats a fixed width, and "COLLECTIONS" is one
               long word that would otherwise break mid-word. */}
           <div className="@container min-w-0 flex-1">
-            <p className="chrome-label text-white/75">{eyebrow}</p>
-            <h1 className="chrome-display mt-3 text-[clamp(1.85rem,9.5cqi,6.5rem)]">
+            <h1 className="chrome-display text-[clamp(1.85rem,9.5cqi,6.5rem)]">
               {categoryName ?? "The Collections"}
             </h1>
           </div>

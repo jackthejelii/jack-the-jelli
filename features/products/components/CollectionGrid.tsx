@@ -125,9 +125,6 @@ export default function CollectionGrid({
           className="chrome-panel mt-8 flex flex-col items-center gap-6 px-6 py-20 text-center md:mt-10 md:py-28"
           data-results=""
         >
-          <p className="chrome-label text-white/55">
-            {isEmptyCatalogue ? "(00) — Nothing yet" : "(00) — No match"}
-          </p>
           <p className="chrome-display text-[clamp(2.2rem,6vw,4.5rem)]">
             {isEmptyCatalogue ? (
               "Check back soon"

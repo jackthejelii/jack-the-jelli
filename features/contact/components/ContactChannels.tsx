@@ -57,10 +57,9 @@ export default async function ContactChannels() {
       className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-16"
     >
       <div>
-        <p className="chrome-label text-muted-foreground">(04) — Direct</p>
         <h2
           id="channels-heading"
-          className="chrome-display mt-3 text-[clamp(2.2rem,3.8vw,4.5rem)]"
+          className="chrome-display text-[clamp(2.2rem,3.8vw,4.5rem)]"
         >
           Rather talk to us
         </h2>

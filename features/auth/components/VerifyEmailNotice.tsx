@@ -92,7 +92,7 @@ export default function VerifyEmailNotice({
   if (verified) {
     return (
       <div className="flex w-full max-w-md flex-col gap-10">
-        <AuthHeader index="05" eyebrow="Verified" title="Email verified">
+        <AuthHeader title="Email verified">
           <p className={authBodyClassName}>
             {claimed
               ? "Your account is ready, and your order is waiting inside it."
@@ -113,11 +113,7 @@ export default function VerifyEmailNotice({
 
   return (
     <div className="flex w-full max-w-md flex-col gap-10">
-      <AuthHeader
-        index="05"
-        eyebrow="Verification"
-        title={failure ? failure.heading : "Check your email"}
-      >
+      <AuthHeader title={failure ? failure.heading : "Check your email"}>
         <p className={authBodyClassName}>
           {failure
             ? failure.body

@@ -34,7 +34,6 @@ export default async function ReturnsPolicyPage() {
 
   return (
     <LegalDocument
-      eyebrow="(02) — Returns"
       title="Returns &amp; Refunds"
       intro="Check the piece at your door, before you pay. That is the moment anything can be put right."
     >

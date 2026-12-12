@@ -67,8 +67,7 @@ export default function CheckoutSummary({
 
   return (
     <aside className="chrome-panel font-plain p-5 md:p-7 lg:sticky lg:top-32">
-      <p className="chrome-label text-white/50">(04) — Review</p>
-      <h2 className="chrome-display mt-3 text-[clamp(1.9rem,3.2vw,2.5rem)]">
+      <h2 className="chrome-display text-[clamp(1.9rem,3.2vw,2.5rem)]">
         Order summary
       </h2>
 

@@ -41,7 +41,7 @@ export default async function MyOrderDetailPage({
         My orders
       </Link>
 
-      <OrderHeader order={order} as="h1" eyebrow="(01) — Your order" />
+      <OrderHeader order={order} as="h1" />
 
       <div className="mt-10 grid items-start gap-3 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div>

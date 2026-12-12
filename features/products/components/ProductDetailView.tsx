@@ -145,9 +145,7 @@ export default function ProductDetailView({
             // page is for, and the details answer it.
             style={{ animationDelay: "var(--motion-stagger)" }}
           >
-            <p className="chrome-label text-white/55">
-              (01) — {product.category}
-            </p>
+            <p className="chrome-label text-white/55">{product.category}</p>
             <h1 className="chrome-display mt-3 text-[clamp(2.8rem,5.6vw,5.75rem)] break-words">
               {product.name}
             </h1>

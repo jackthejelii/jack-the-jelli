@@ -4,6 +4,7 @@ import { useState } from "react";
 import AppLink from "@/components/layout/AppLink";
 import AddToCartButton from "@/features/products/components/AddToCartButton";
 import ColorSwatches from "@/features/products/components/ColorSwatches";
+import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
 import { formatTaka } from "@/features/products/lib/format";
 import { defaultVariant } from "@/features/products/lib/variants";
@@ -69,6 +70,7 @@ export default function ProductCard({
     return (
       <AppLink
         href={href}
+        data-popout-host=""
         className={cn(
           "chrome-card group focus-visible:outline-ring block overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-4",
           styles.card,
@@ -78,7 +80,7 @@ export default function ProductCard({
           data-product-frame=""
           className={cn(styles.well, "aspect-square rounded-t-[9px]")}
         >
-          <span className={styles.zoom}>
+          <PopoutImage>
             <ProductImage
               src={selected?.thumbnail || "/image-placeholder.jpg"}
               alt={product.name}
@@ -87,7 +89,7 @@ export default function ProductCard({
               sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 70vw"
               className="object-contain"
             />
-          </span>
+          </PopoutImage>
           {soldOut && <SoldOutTag />}
         </div>
 
@@ -102,6 +104,8 @@ export default function ProductCard({
     <div
       className={cn("chrome-card group flex h-full flex-col", styles.card)}
       data-product-root=""
+      // Hovering anywhere on the card lifts the photo — see PopoutImage.
+      data-popout-host=""
     >
       <AppLink
         href={href}
@@ -110,7 +114,7 @@ export default function ProductCard({
         className="block overflow-hidden rounded-t-[9px]"
       >
         <div data-product-frame="" className={cn(styles.well, "aspect-square")}>
-          <span className={styles.zoom}>
+          <PopoutImage>
             <ProductImage
               // Keyed by the colourway so React swaps the element rather than
               // reusing it — without this the browser keeps painting the old
@@ -129,7 +133,7 @@ export default function ProductCard({
               sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
               className="object-contain"
             />
-          </span>
+          </PopoutImage>
           {soldOut && <SoldOutTag />}
         </div>
       </AppLink>

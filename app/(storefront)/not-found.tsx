@@ -20,7 +20,6 @@ export default function StorefrontNotFound() {
     <MessageScreen
       variant="chrome"
       display="404"
-      eyebrow="Page not found"
       title="We can't find that page"
       description="The address may be incomplete, or what you're looking for may have moved."
       actions={

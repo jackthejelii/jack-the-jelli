@@ -92,7 +92,6 @@ async function MaintenanceNotice({
       <div className="theme-chrome contents" />
       <MessageScreen
         standalone
-        eyebrow="Back soon"
         title="We're closed for a moment"
         description={message}
         actions={

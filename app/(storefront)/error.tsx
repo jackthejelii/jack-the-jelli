@@ -32,7 +32,6 @@ export default function StorefrontError({
       variant="chrome"
       live="alert"
       display="Something broke"
-      eyebrow="Error"
       title="Something went wrong"
       description={
         <>

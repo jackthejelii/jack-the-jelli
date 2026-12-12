@@ -36,7 +36,6 @@ export default function RootError({
       variant="chrome"
       live="alert"
       display="Something broke"
-      eyebrow="Error"
       title="Something went wrong"
       description={
         <>

@@ -167,7 +167,7 @@ export default function LoginForm({
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >
-      <AuthHeader index="01" eyebrow="Members" title="Log in">
+      <AuthHeader title="Log in">
         {passwordReset && !formError && (
           <p className={authBodyClassName} aria-live="polite">
             Password updated. Log in with your new password.

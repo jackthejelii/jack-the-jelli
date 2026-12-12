@@ -34,13 +34,6 @@ export default function AuthLayout({
           <div className="chrome-grain" />
 
           <div className="relative z-10 hidden h-full flex-col p-6 lg:flex xl:p-8">
-            <div className="flex justify-end">
-              <div className="chrome-label chrome-rule w-44 text-white/75">
-                <p className="text-foreground">Account</p>
-                <p>Your orders and details, in one place.</p>
-              </div>
-            </div>
-
             {/* The logo, centred in the band so it is the first thing seen. */}
             <div className="flex flex-1 items-center justify-center py-8">
               <Link
@@ -57,9 +50,6 @@ export default function AuthLayout({
                 They’re <span className="chrome-irid-text">jelly</span>
                 <br />
                 of the gear
-              </p>
-              <p className="chrome-label chrome-rule mt-8 w-fit min-w-40 text-white/80">
-                Handmade in Bangladesh / Cash on delivery
               </p>
             </div>
           </div>

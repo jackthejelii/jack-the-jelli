@@ -44,8 +44,6 @@ export const messageScreenOutlineClass =
   "chrome-label focus-visible:outline-foreground inline-flex h-14 min-w-44 cursor-pointer items-center justify-center gap-2 border border-white/60 bg-black/20 px-8 text-white backdrop-blur-sm transition-colors duration-(--motion-quick) hover:border-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4";
 
 interface MessageScreenProps {
-  /** Small uppercase label above the title — "404", "Error". */
-  eyebrow?: string;
   title: string;
   description?: React.ReactNode;
   /** One or more controls using one of the exported action classes. */
@@ -77,7 +75,6 @@ export default function MessageScreen(props: MessageScreenProps) {
   if (props.variant === "chrome") return <ChromeMessageScreen {...props} />;
 
   const {
-    eyebrow,
     title,
     description,
     actions,
@@ -102,22 +99,9 @@ export default function MessageScreen(props: MessageScreenProps) {
         className,
       )}
     >
-      {eyebrow ? (
-        <p
-          className={
-            isAdmin
-              ? "text-on-surface-variant text-[12px] font-semibold tracking-widest uppercase"
-              : "chrome-label text-muted-foreground"
-          }
-        >
-          {eyebrow}
-        </p>
-      ) : null}
-
       <h1
         className={cn(
           "text-foreground",
-          eyebrow && "mt-4",
           isAdmin
             ? "font-heading text-3xl tracking-widest"
             : "chrome-display text-[clamp(2.4rem,6vw,4.5rem)]",
@@ -157,7 +141,6 @@ export default function MessageScreen(props: MessageScreenProps) {
 }
 
 function ChromeMessageScreen({
-  eyebrow,
   title,
   description,
   actions,
@@ -208,10 +191,6 @@ function ChromeMessageScreen({
         ) : null}
 
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-16 text-center md:py-24">
-          {eyebrow ? (
-            <p className="chrome-label text-white/80">/ {eyebrow}</p>
-          ) : null}
-
           {display ? (
             <p
               aria-hidden="true"
