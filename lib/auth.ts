@@ -1,6 +1,7 @@
 import { ObjectId, type Db, type MongoClient } from "mongodb";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { getCookieCache } from "better-auth/cookies";
 import { currentClient } from "@/lib/db";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
 import { getUsersCollection } from "@/lib/users";
@@ -31,6 +32,8 @@ function forwardTo<T extends object>(current: () => T): T {
 const client = forwardTo(() => currentClient() as MongoClient);
 const db = forwardTo(() => (currentClient() as MongoClient).db() as Db);
 
+const SESSION_COOKIE_CACHE_SECONDS = 5 * 60;
+
 export const auth = betterAuth({
   // Passing { client } (not just the Db) lets the adapter run transactions
   // on the same connection instead of opening a second one — the Atlas free
@@ -38,6 +41,20 @@ export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
+  session: {
+    // A signed copy of the session rides along in a cookie for five minutes,
+    // so a signed-in page view can answer "who is this?" without a database
+    // round trip — and, via hasFreshCookieCache below, without opening a
+    // MongoDB connection at all, which on Workers is the expensive part.
+    //
+    // The trade-off: for up to five minutes a session revoked *elsewhere*
+    // (sign-out on another device, the revoke on password reset, a session
+    // deleted by hand) still reads as signed in here. Signing out on this
+    // device clears the cookie, so that is immediate. Roles are unaffected:
+    // requireAdmin() and isAdmin() re-read `role` from the database on every
+    // call and never trust the session's copy (§3.3).
+    cookieCache: { enabled: true, maxAge: SESSION_COOKIE_CACHE_SECONDS },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
@@ -101,3 +118,27 @@ export const auth = betterAuth({
     },
   },
 });
+
+/**
+ * Whether this request carries a session cookie cache Better Auth will accept
+ * as is — validly signed, inside its five minutes, for an unexpired session.
+ * That is exactly the case in which its get-session answers from the cookie
+ * without touching the adapter (better-auth/dist/api/routes/session.mjs), so
+ * the caller may skip opening a database connection for it.
+ *
+ * Only a hint: callers still fall back to connecting if the lookup fails, so a
+ * cache that expires between this check and the real read costs a retry, not
+ * an error. The cookie name follows Better Auth's own rule — `__Secure-` when
+ * the base URL is https.
+ */
+export async function hasFreshCookieCache(headers: Headers): Promise<boolean> {
+  try {
+    const cached = await getCookieCache(headers, {
+      secret: process.env.BETTER_AUTH_SECRET,
+      isSecure: (process.env.BETTER_AUTH_URL ?? "").startsWith("https://"),
+    });
+    return cached != null;
+  } catch {
+    return false;
+  }
+}

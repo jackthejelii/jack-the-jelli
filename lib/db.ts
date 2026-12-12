@@ -31,16 +31,50 @@ function mongodbUri(): string {
 // Per-request scope (Workers)
 // ---------------------------------------------------------------------------
 
-type DbScope = {
+export type DbScope = {
   connection?: Connection;
   pending?: Promise<Connection>;
 };
 
 const scopeStorage = new AsyncLocalStorage<DbScope>();
 
-/** Runs `fn` with a fresh, empty database scope. */
-export function runInDbScope<T>(fn: () => T): T {
-  return scopeStorage.run({}, fn);
+/** A fresh, empty database scope for one request. */
+export function createDbScope(): DbScope {
+  return {};
+}
+
+/** Runs `fn` inside `scope`; every connectDB() under it shares one connection. */
+export function runInDbScope<T>(scope: DbScope, fn: () => T): T {
+  return scopeStorage.run(scope, fn);
+}
+
+/**
+ * Closes the scope's connection, if it ever opened one. Called by
+ * worker/index.ts once the request is completely finished — body streamed,
+ * background work settled — never earlier, since a streamed render keeps
+ * querying after the response headers have gone out.
+ *
+ * `destroy()` rather than `close()`: both shut the client down (sockets and
+ * the monitoring timer), but only destroy also removes the connection from
+ * `mongoose.connections`, which would otherwise grow by one per request for
+ * the life of the isolate.
+ *
+ * The scope is emptied first, so a straggling connectDB() after this opens a
+ * new connection of its own rather than being handed a dead one.
+ */
+export async function closeDbScope(scope: DbScope): Promise<void> {
+  const pending = scope.pending;
+  scope.connection = undefined;
+  scope.pending = undefined;
+  if (!pending) return;
+  try {
+    const connection = await pending;
+    await connection.destroy();
+  } catch (error) {
+    // A connection that failed to open has nothing to close; one that fails
+    // to close cleanly dies with the request anyway.
+    console.error("Closing the request's MongoDB connection failed", error);
+  }
 }
 
 const SCOPED_OPTIONS = {
@@ -55,6 +89,14 @@ const SCOPED_OPTIONS = {
   // opens; they would only add to the count above.
   serverMonitoringMode: "poll" as const,
   serverSelectionTimeoutMS: 5000,
+  // Every connection here lives for one request, so Mongoose's defaults —
+  // createCollection plus a createIndex per declared index (~15) on each
+  // model's first use — were re-sent on every request that touched the
+  // database, all of it CPU on a 10 ms Free-plan budget. Indexes are built
+  // once instead, by `npm run db:sync-indexes` (scripts/sync-indexes.mjs),
+  // which must be run against production whenever a schema index changes.
+  autoIndex: false,
+  autoCreate: false,
 };
 
 const schemas = new Map<string, Schema>();

@@ -32,6 +32,7 @@ import {
   getDivisionForDistrict,
 } from "@/features/checkout/lib/delivery";
 import { appendReceipt } from "@/features/checkout/lib/receipt";
+import { revalidateSoldOutBadges } from "@/features/products/lib/sold-out-cache";
 import {
   generateOrderNumber,
   ORDER_NUMBER_ATTEMPTS,
@@ -171,6 +172,8 @@ export async function placeOrder(
     deliveryFee: number;
     totalAmount: number;
   } | null = null;
+  /** Set when a decrement leaves a colourway at zero. */
+  let soldOutChanged = false;
 
   try {
     await connectDB();
@@ -404,7 +407,10 @@ export async function placeOrder(
       let lost: UnavailableLine | null = null;
 
       for (const line of orderItems) {
-        const result = await Product.updateOne(
+        // findOneAndUpdate rather than updateOne only so the write hands back
+        // what it left behind: same filter, same $inc, still one atomic
+        // operation. The projection trims the answer to this one colourway.
+        const updated = await Product.findOneAndUpdate(
           {
             _id: line.product,
             status: "Published",
@@ -413,10 +419,18 @@ export async function placeOrder(
             },
           },
           { $inc: { "variants.$.stock": -line.qty } },
-        );
+          {
+            returnDocument: "after",
+            projection: { variants: { $elemMatch: { _id: line.variantId } } },
+          },
+        ).lean<{ variants?: { stock: number }[] } | null>();
 
-        if (result.modifiedCount === 1) {
+        if (updated) {
           decremented.push(line);
+          // This order took the last one: the cached grids now owe this
+          // colourway a "Sold out" badge. Stays set if the order is rolled
+          // back below, since the grids may have been refilled at zero.
+          if ((updated.variants?.[0]?.stock ?? 0) <= 0) soldOutChanged = true;
           continue;
         }
 
@@ -487,6 +501,10 @@ export async function placeOrder(
           },
         );
 
+        // The rollback brought those units back; if one of them had been the
+        // last, a grid refilled in the meantime may be showing it sold out.
+        if (soldOutChanged) revalidateSoldOutBadges();
+
         return {
           ok: false,
           values,
@@ -552,6 +570,9 @@ export async function placeOrder(
   for (const line of summary?.items ?? []) {
     revalidatePath(`/collection/${line.slug}`);
   }
+  // Only when a colourway sold out: every other order leaves the cached grids
+  // showing exactly what they showed before (see revalidateSoldOutBadges).
+  if (soldOutChanged) revalidateSoldOutBadges();
 
   // redirect() throws by design — it must stay outside the try/catch (§6.6).
   redirect(`/checkout/success?order=${encodeURIComponent(placedOrderNumber)}`);

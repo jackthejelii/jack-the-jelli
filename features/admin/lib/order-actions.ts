@@ -10,6 +10,7 @@ import { Order, Product, type IOrderItem } from "@/models";
 import type { AdminFormState } from "@/features/admin/lib/form-state";
 
 import { ORDERS_TAG } from "@/features/orders/lib/cache-tags";
+import { revalidateSoldOutBadges } from "@/features/products/lib/sold-out-cache";
 import { ORDER_NUMBER_PATTERN } from "@/features/orders/lib/order-number";
 import {
   ADMIN_SETTABLE_STATUSES,
@@ -92,9 +93,32 @@ function readNote(formData: FormData): string | undefined {
  * has since deleted matches nothing and is quietly skipped — bulkWrite reports
  * the miss rather than throwing, and there is no sensible place to put stock
  * for a colour that no longer exists.
+ *
+ * Resolves to whether any of those colourways was sold out beforehand.
  */
-function restoreStock(items: IOrderItem[], session: ClientSession) {
-  return Product.bulkWrite(
+async function restoreStock(
+  items: IOrderItem[],
+  session: ClientSession,
+): Promise<boolean> {
+  // Read inside the same transaction, before the write: which of these
+  // colourways are sold out right now, and so are about to come back. Used
+  // only to decide whether the storefront's cached "Sold out" badges need
+  // invalidating (revalidateSoldOutBadges); it plays no part in the restore.
+  const before = await Product.find(
+    { _id: { $in: items.map((item) => item.product) } },
+    { "variants._id": 1, "variants.stock": 1 },
+  )
+    .session(session)
+    .lean<{ variants?: { _id: unknown; stock: number }[] }[]>();
+  const soldOut = new Set(
+    before.flatMap((product) =>
+      (product.variants ?? [])
+        .filter((variant) => variant.stock <= 0)
+        .map((variant) => String(variant._id)),
+    ),
+  );
+
+  await Product.bulkWrite(
     items.map((item) => ({
       updateOne: {
         filter: { _id: item.product, "variants._id": item.variantId },
@@ -103,6 +127,8 @@ function restoreStock(items: IOrderItem[], session: ClientSession) {
     })),
     { session },
   );
+
+  return items.some((item) => soldOut.has(String(item.variantId)));
 }
 
 /**
@@ -235,6 +261,9 @@ export async function cancelOrder(
   const { orderNumber } = parsed.data;
   const note = readNote(formData);
 
+  /** Whether the restore brought a sold-out colourway back. */
+  let restockedSoldOut = false;
+
   try {
     const mongooseInstance = await connectDB();
     const dbSession = await mongooseInstance.startSession();
@@ -290,9 +319,11 @@ export async function cancelOrder(
         if (!previous) return;
 
         // Only reached by the single caller that won the filter above.
-        if (previous.items.length > 0) {
-          await restoreStock(previous.items, dbSession);
-        }
+        // Assigned, not OR-ed: withTransaction may re-run this callback, and
+        // only the attempt that commits counts.
+        restockedSoldOut =
+          previous.items.length > 0 &&
+          (await restoreStock(previous.items, dbSession));
       });
     } finally {
       await dbSession.endSession();
@@ -325,6 +356,7 @@ export async function cancelOrder(
 
   revalidateOrder(orderNumber);
   revalidatePath("/collection");
+  if (restockedSoldOut) revalidateSoldOutBadges();
   return { ok: true, message: "Order cancelled and stock returned." };
 }
 
@@ -361,6 +393,9 @@ export async function returnOrder(
   const { orderNumber } = parsed.data;
   const note = readNote(formData);
   const restock = formData.get("restock") === "on";
+
+  /** Whether the restore brought a sold-out colourway back. */
+  let restockedSoldOut = false;
 
   try {
     const mongooseInstance = await connectDB();
@@ -403,9 +438,10 @@ export async function returnOrder(
         if (!previous) return;
 
         // Only reached by the single caller that won the filter above.
-        if (restock && previous.items.length > 0) {
-          await restoreStock(previous.items, dbSession);
-        }
+        restockedSoldOut =
+          restock &&
+          previous.items.length > 0 &&
+          (await restoreStock(previous.items, dbSession));
       });
     } finally {
       await dbSession.endSession();
@@ -433,6 +469,7 @@ export async function returnOrder(
 
   revalidateOrder(orderNumber);
   if (restock) revalidatePath("/collection");
+  if (restockedSoldOut) revalidateSoldOutBadges();
   return {
     ok: true,
     message: restock
@@ -509,6 +546,9 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
 
   let released = 0;
 
+  /** Whether the restore brought a sold-out colourway back. */
+  let restockedSoldOut = false;
+
   try {
     const mongooseInstance = await connectDB();
 
@@ -577,7 +617,11 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
           claimed = true;
 
           if (draft.stockCommittedAt && draft.items.length > 0) {
-            await restoreStock(draft.items, dbSession);
+            // OR-ed across drafts. A retried attempt can only over-report,
+            // which costs one needless invalidation, never a stale badge.
+            if (await restoreStock(draft.items, dbSession)) {
+              restockedSoldOut = true;
+            }
           }
         });
 
@@ -596,6 +640,7 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
   revalidatePath("/admin/orders");
   revalidatePath("/collection");
   revalidateTag(ORDERS_TAG, "max");
+  if (restockedSoldOut) revalidateSoldOutBadges();
   return {
     ok: true,
     message:

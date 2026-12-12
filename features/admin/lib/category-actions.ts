@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth-guard";
 import { connectDB } from "@/lib/db";
 import { getDuplicateKeyFields } from "@/lib/mongo-errors";
@@ -14,14 +14,25 @@ import {
   readCategoryFormData,
   updateCategorySchema,
 } from "@/features/admin/lib/category-schema";
+import {
+  CATALOGUE_TAG,
+  CATEGORIES_TAG,
+} from "@/features/products/lib/constants";
 
 // A category change alters the <Select> options rendered by both product forms,
 // so every route showing them gets revalidated on each mutation. The edit route
 // is dynamic, hence the explicit "page" type.
+//
+// On the storefront it changes the collection page's category dropdown
+// (CATEGORIES_TAG) and which products a `?category=` slug resolves to in the
+// cached browse grid (CATALOGUE_TAG). Both are rare admin writes, so the two
+// KV markers they cost are nothing.
 function revalidateCategoryConsumers() {
   revalidatePath("/admin/products/new");
   revalidatePath("/admin/products/[id]", "page");
   revalidatePath("/admin/products");
+  revalidateTag(CATEGORIES_TAG, "max");
+  revalidateTag(CATALOGUE_TAG, "max");
 }
 
 /**

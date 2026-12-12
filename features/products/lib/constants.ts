@@ -170,3 +170,10 @@ export const SITEMAP_LIMIT = 5000;
  * be the wrong thing to reach for the day the sitemap grows a second reader.
  */
 export const CATALOGUE_TAG = "published-catalogue";
+
+/**
+ * Cache tag for the collection page's category dropdown. Invalidated by every
+ * admin category write (features/admin/lib/category-actions.ts) — the only
+ * thing that can change the list.
+ */
+export const CATEGORIES_TAG = "product-categories";

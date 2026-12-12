@@ -1,7 +1,8 @@
 import { ObjectId } from "mongodb";
+import { getSessionCookie } from "better-auth/cookies";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { auth, hasFreshCookieCache } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { getUsersCollection } from "@/lib/users";
 
@@ -14,9 +15,27 @@ import { getUsersCollection } from "@/lib/users";
  */
 
 export async function getSession() {
+  const requestHeaders = await headers();
+  // No session cookie, no session — Better Auth's own get-session returns
+  // null at exactly this point without touching the adapter. Answering it
+  // here skips opening a MongoDB connection, which on Workers is a fresh
+  // DNS + TLS + auth handshake per request and most of a guest's CPU budget.
+  if (!getSessionCookie(requestHeaders)) return null;
+
+  // A fresh session cookie cache is answered from the cookie alone, so try
+  // that first without a connection. Any failure (the cache lapsing between
+  // the check and the read) falls through to the ordinary path below.
+  if (await hasFreshCookieCache(requestHeaders)) {
+    try {
+      return await auth.api.getSession({ headers: requestHeaders });
+    } catch {
+      // fall through
+    }
+  }
+
   // Better Auth needs this request's connection open first (lib/auth.ts).
   await connectDB();
-  return auth.api.getSession({ headers: await headers() });
+  return auth.api.getSession({ headers: requestHeaders });
 }
 
 /**
