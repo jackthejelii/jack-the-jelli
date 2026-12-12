@@ -2,7 +2,23 @@
 // Deliberately free of Mongoose imports so both sides can import one definition
 // instead of keeping duplicated copies in sync by hand.
 
-export const PRODUCTS_PER_PAGE = 9;
+/**
+ * Large enough that the whole catalogue normally arrives in one go, so a
+ * shopper scrolls instead of pressing "Discover more" (which still appears if
+ * the catalogue outgrows this). Cheap because only the first row of photos
+ * loads eagerly — ProductCard lazy-loads the rest as they near the viewport.
+ * Once the catalogue is well past this, switch to auto-loading on scroll for
+ * the first few pages, with the page number kept in the URL.
+ */
+export const PRODUCTS_PER_PAGE = 48;
+
+/**
+ * Placeholder cards shown while the grid loads or a page is fetched — two rows
+ * of the four-column desktop grid. Capped rather than tied to
+ * PRODUCTS_PER_PAGE: a screen or two of skeletons reads as "loading", and
+ * forty-eight of them is only extra DOM.
+ */
+export const PRODUCT_SKELETON_COUNT = 8;
 
 export const SORT_OPTIONS = ["newest", "price-asc", "price-desc"] as const;
 

@@ -1,5 +1,5 @@
 import ProductCardSkeleton from "@/features/products/components/ProductCardSkeleton";
-import { PRODUCTS_PER_PAGE } from "@/features/products/lib/constants";
+import { PRODUCT_SKELETON_COUNT } from "@/features/products/lib/constants";
 
 export default function CollectionLoading() {
   return (
@@ -26,8 +26,8 @@ export default function CollectionLoading() {
           ))}
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-2 md:mt-10 md:gap-3 lg:grid-cols-3">
-          {Array.from({ length: PRODUCTS_PER_PAGE }).map((_, i) => (
+        <div className="mt-8 grid grid-cols-2 gap-2 md:mt-10 md:gap-3 lg:grid-cols-4">
+          {Array.from({ length: PRODUCT_SKELETON_COUNT }).map((_, i) => (
             <ProductCardSkeleton key={i} />
           ))}
         </div>

@@ -12,8 +12,8 @@ import type { ProductDTO } from "@/features/admin/lib/types";
 
 // Rows per page is `ordersPerPage` in the shop's settings now, read per call.
 // Note this is the ADMIN table's page size — the storefront collection grid
-// has its own PRODUCTS_PER_PAGE of 9 in features/products/lib/constants.ts,
-// which is a layout decision about a three-column grid and deliberately not
+// has its own PRODUCTS_PER_PAGE in features/products/lib/constants.ts,
+// which is a storefront browsing decision and deliberately not
 // the same knob.
 
 /** A lean product with its category ref resolved by populate. */

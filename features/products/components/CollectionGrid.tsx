@@ -8,7 +8,7 @@ import ProductCard from "@/features/products/components/ProductCard";
 import ProductCardSkeleton from "@/features/products/components/ProductCardSkeleton";
 import type { CategoryFilterOption } from "@/features/products/lib/categories";
 import {
-  PRODUCTS_PER_PAGE,
+  PRODUCT_SKELETON_COUNT,
   type SortOption,
 } from "@/features/products/lib/constants";
 import { loadMoreProducts } from "@/features/products/lib/product-actions";
@@ -98,7 +98,7 @@ export default function CollectionGrid({
 
       {products.length > 0 ? (
         <div
-          className="mt-8 grid grid-cols-2 gap-2 md:mt-10 md:gap-3 lg:grid-cols-3"
+          className="mt-8 grid grid-cols-2 gap-2 md:mt-10 md:gap-3 lg:grid-cols-4"
           data-results=""
         >
           {/* Deliberately a mount animation rather than the scroll-driven
@@ -115,7 +115,7 @@ export default function CollectionGrid({
                 animationDelay: `calc(${Math.min(i, 5)} * var(--motion-stagger))`,
               }}
             >
-              <ProductCard product={product} priority={i < 3} />
+              <ProductCard product={product} priority={i < 4} />
             </div>
           ))}
         </div>
@@ -169,10 +169,10 @@ export default function CollectionGrid({
 
       {isPending && (
         <div
-          className="mt-2 grid grid-cols-2 gap-2 md:mt-3 md:gap-3 lg:grid-cols-3"
+          className="mt-2 grid grid-cols-2 gap-2 md:mt-3 md:gap-3 lg:grid-cols-4"
           aria-hidden="true"
         >
-          {Array.from({ length: PRODUCTS_PER_PAGE }).map((_, i) => (
+          {Array.from({ length: PRODUCT_SKELETON_COUNT }).map((_, i) => (
             <ProductCardSkeleton key={i} />
           ))}
         </div>

@@ -130,7 +130,7 @@ export default function ProductCard({
               // priority is deprecated in Next 16 — see ProductGallery.tsx.
               loading={priority ? "eager" : "lazy"}
               fetchPriority={priority ? "high" : "auto"}
-              sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
               className="object-contain"
             />
           </PopoutImage>
@@ -193,7 +193,14 @@ function SoldOutTag() {
  */
 function Caption({ product, href }: { product: Product; href?: string }) {
   const name = (
-    <h3 className="chrome-display mt-1.5 truncate pb-px text-[17px] leading-none sm:text-[20px] md:text-[22px]">
+    <h3
+      className={cn(
+        "chrome-display mt-1.5 truncate pb-px text-[17px] leading-none sm:text-[20px] md:text-[22px]",
+        // Four-up collection grid: sized so the longest names in the
+        // catalogue fit at 1024px instead of ending in an ellipsis.
+        href && "lg:text-[16px] xl:text-[20px] 2xl:text-[22px]",
+      )}
+    >
       <span>{product.name}</span>
     </h3>
   );
@@ -201,8 +208,13 @@ function Caption({ product, href }: { product: Product; href?: string }) {
   return (
     <div
       data-product-caption=""
-      // Stacked on a phone's two-up grid so the name gets the full width.
-      className="flex flex-col gap-1.5 p-3 sm:flex-row sm:items-end sm:justify-between sm:gap-3 md:p-4"
+      // Stacked on a phone's two-up grid so the name gets the full width, and
+      // again on the collection's four-up desktop grid (the default card, the
+      // one given an href), where a name beside the price truncated at ~150px.
+      className={cn(
+        "flex flex-col gap-1.5 p-3 sm:flex-row sm:items-end sm:justify-between sm:gap-3 md:p-4",
+        href && "lg:flex-col lg:items-stretch lg:justify-start lg:gap-1.5",
+      )}
     >
       <div className="w-full min-w-0">
         <p className="chrome-label text-white/55">
