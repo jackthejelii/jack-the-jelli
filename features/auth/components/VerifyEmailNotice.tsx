@@ -144,6 +144,7 @@ export default function VerifyEmailNotice({
               <Input
                 id="resend-email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="rafiq@example.com"

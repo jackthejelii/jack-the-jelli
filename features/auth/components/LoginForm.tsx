@@ -40,8 +40,9 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   email_not_found:
     "Google didn't share an email address for that account. Log in with your email and password instead.",
   signup_disabled: "New accounts can't be created with Google right now.",
-  invalid_code: "Google sign-in expired before it completed. Try again.",
-  no_code: "Google sign-in expired before it completed. Try again.",
+  invalid_code:
+    "Logging in with Google expired before it completed. Try again.",
+  no_code: "Logging in with Google expired before it completed. Try again.",
   unable_to_get_user_info:
     "We couldn't read your Google profile. Try again in a moment.",
   unable_to_create_user:
@@ -59,7 +60,8 @@ const OAUTH_CANCELLED = new Set(["access_denied", "user_cancelled_login"]);
 function oauthErrorMessage(code: string | undefined) {
   if (!code || OAUTH_CANCELLED.has(code)) return null;
   return (
-    OAUTH_ERROR_MESSAGES[code] ?? "Google sign-in failed. Please try again."
+    OAUTH_ERROR_MESSAGES[code] ??
+    "Logging in with Google failed. Please try again."
   );
 }
 
@@ -121,7 +123,7 @@ export default function LoginForm({
       if (error.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(parsed.data.email);
         setFormError(
-          "Verify your email before signing in. Check your inbox for the link we sent when you registered.",
+          "Verify your email before logging in. Check your inbox for the link we sent when you registered.",
         );
         return;
       }
@@ -244,7 +246,7 @@ export default function LoginForm({
 
       <div className="flex flex-col gap-5">
         <button type="submit" disabled={isPending} className={authCtaClassName}>
-          {isPending ? "Logging In…" : "Log In"}
+          {isPending ? "Logging in…" : "Log in"}
           <CtaArrow />
         </button>
 

@@ -414,3 +414,21 @@
   background-size: 200% 100%;
   animation: iridShift 1.6s linear infinite;
 }
+
+/* ------------------------------------------------------ Reduced motion --- */
+/* Full motion by default; under the OS "Reduce motion" setting the continuous
+   and large movement stops (see the motion note in app/globals.css). Colour,
+   chrome and type stay exactly as they are, only the movement goes: the
+   headline and copy simply appear, the grain and iridescence hold still, and
+   the RGB-split glitch stops firing. Loading skeletons keep their shimmer. */
+@media (prefers-reduced-motion: reduce) {
+  .grain,
+  .chromeFallback,
+  .mask > span,
+  .fadeIn,
+  .iridText,
+  .glitch::before,
+  .glitch::after {
+    animation: none;
+  }
+}

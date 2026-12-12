@@ -17,11 +17,11 @@ import { useEffect } from "react";
  */
 export default function SmoothScroll() {
   useEffect(() => {
-    // Runs at every OS setting. This used to skip Lenis entirely under
-    // prefers-reduced-motion; that branch was removed along with the rest of
-    // the project's reduced-motion handling (see the note in app/globals.css).
-    // Lenis' own `respectReducedMotion` is deliberately left off for the same
-    // reason rather than being switched on as a middle ground.
+    // Off under reduced motion: smoothed, coasting scroll is exactly the kind
+    // of movement that setting asks to stop, and native scroll is the honest
+    // fallback (see the motion note in app/globals.css).
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const lenis = new Lenis({
       // Inner scrollers — the cart sheet's item list, the collection search
       // dropdown, the admin sidebar, every Radix select/dropdown — are found by

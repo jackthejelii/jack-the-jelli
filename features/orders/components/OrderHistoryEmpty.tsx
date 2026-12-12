@@ -23,7 +23,7 @@ export default function OrderHistoryEmpty() {
       </h2>
 
       <p className="mt-6 max-w-md text-[15px] leading-relaxed text-white/65">
-        Anything ordered as a guest appears here on its own, once you sign in
+        Anything ordered as a guest appears here on its own, once you log in
         with the same email address.
       </p>
 

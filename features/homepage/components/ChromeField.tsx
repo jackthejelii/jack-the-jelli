@@ -168,9 +168,31 @@ export default function ChromeField({
       }
       gl.uniform2f(uR, w, h);
     };
-    const ro = new ResizeObserver(resize);
+    // Reduced motion: one still frame of the field, redrawn only on resize.
+    // Still reads as liquid chrome, just not liquid (see app/globals.css).
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const drawStill = () => {
+      gl.uniform1f(uT, 4);
+      gl.uniform2f(uM, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (still) drawStill();
+    });
     ro.observe(canvas);
     resize();
+    if (still) {
+      drawStill();
+      return () => {
+        ro.disconnect();
+        gl.deleteProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        gl.deleteBuffer(buffer);
+      };
+    }
 
     // Pointer parallax, eased so the field drifts rather than snaps.
     const target = { x: 0, y: 0 };

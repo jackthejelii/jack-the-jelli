@@ -107,8 +107,8 @@ export default function UserMenu({
           />
           {/* data-text feeds the RGB-split ghosts; sr-only below 40rem keeps
               "Login" as the accessible name once only the icon shows. */}
-          <span data-text="Login" className={`${styles.text} max-sm:sr-only`}>
-            Login
+          <span data-text="Log in" className={`${styles.text} max-sm:sr-only`}>
+            Log in
           </span>
         </AppLink>
       );
@@ -125,7 +125,7 @@ export default function UserMenu({
           {/* The word costs ~55px, which is enough to run this cluster into the
               centred logo at 320px. sr-only drops it out of flow below 40rem
               while keeping "Login" as the link's accessible name. */}
-          <span className="max-sm:sr-only">Login</span>
+          <span className="max-sm:sr-only">Log in</span>
         </AppLink>
       </Button>
     );
@@ -197,7 +197,7 @@ export default function UserMenu({
             void handleSignOut();
           }}
         >
-          {isSigningOut ? "Signing out…" : "Sign out"}
+          {isSigningOut ? "Logging out…" : "Log out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

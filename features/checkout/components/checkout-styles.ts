@@ -1,6 +1,6 @@
 // Chrome-theme styling for the checkout form (and its loading screen).
 //
-// Supersedes the underline treatment in features/checkout/lib/checkout-form.ts
+// Supersedes the old underline treatment (the deleted checkout-form.ts)
 // for the storefront's dark look: square, boxed fields on near-black with a
 // visible hairline border and the cyan focus ring. Everything stays in the
 // plain face (Inter) — the client wants forms and money readable, not styled.
