@@ -199,7 +199,7 @@ export default function Homepage() {
               href: "/collection",
               img: regularImage,
               title: "Regular",
-              alt: "A black Regular bifold wallet with an embossed logo, floating over a curved white surface",
+              alt: "A grey Regular bifold wallet with an embossed logo, held at the hip against dark jeans",
             },
           ].map((p, i) => (
             <AppLink
@@ -220,7 +220,6 @@ export default function Homepage() {
                 sizes="(max-width: 768px) 100vw, 50vw"
                 className="object-cover"
               />
-              <span className={styles.panelSheen} />
               <span className={styles.panelShade} />
               <span className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 md:p-6">
                 {/* Sized to the panel's width, so "Regular" never runs off
