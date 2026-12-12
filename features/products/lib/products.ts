@@ -356,16 +356,65 @@ const EMPTY_RESULT: PublicProductListResult = {
   totalPages: 1,
 };
 
+/**
+ * One page of the public collection.
+ *
+ * Browsing — no search text — is cached; free-text search is not. Browsing is
+ * the bulk of the traffic (/collection itself, "Discover More", the homepage
+ * drop) and has a small, bounded set of keys: category × sort × page. Search
+ * text is unbounded, and every distinct cache entry is a Workers KV write
+ * against a free-tier budget of 1,000 a day, so caching it would spend that
+ * budget on one-off queries nobody repeats.
+ */
 export async function getPublicProducts({
   q,
   categorySlug,
   sort = DEFAULT_SORT,
   page = 1,
 }: PublicProductQuery): Promise<PublicProductListResult> {
-  await connectDB();
+  const search = q?.trim() || undefined;
+  const slug = categorySlug?.trim() || undefined;
+  if (search) return queryPublicProducts(search, slug, sort, page);
+  return getBrowsePage(slug, sort, page);
+}
 
-  const search = q?.trim();
-  const slug = categorySlug?.trim();
+/**
+ * The cached browse grid.
+ *
+ * Tagged with CATALOGUE_TAG, which every admin product write, settings save
+ * and category write already invalidates — so edits, publishing, archiving and
+ * restocks done in the admin show up straight away.
+ *
+ * Orders are handled differently, because stock moves on every one of them and
+ * each invalidation costs a KV write plus a refill per cached key. The grid
+ * only shows stock as "Sold out", so `placeOrder` invalidates the tag only
+ * when an order takes a colourway to zero, and cancel / return / the draft
+ * sweep only when they bring one back from zero (see
+ * `revalidateSoldOutBadges`). An exact count that drifts in between is
+ * harmless: the card uses it only to cap the cart stepper, and `placeOrder`'s
+ * guarded decrement re-checks the live figure anyway.
+ *
+ * `days` is therefore just a backstop for writes made outside the app.
+ */
+async function getBrowsePage(
+  slug: string | undefined,
+  sort: SortOption,
+  page: number,
+): Promise<PublicProductListResult> {
+  "use cache";
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("days");
+
+  return queryPublicProducts(undefined, slug, sort, page);
+}
+
+async function queryPublicProducts(
+  search: string | undefined,
+  slug: string | undefined,
+  sort: SortOption,
+  page: number,
+): Promise<PublicProductListResult> {
+  await connectDB();
 
   // Phase 1. These two read different collections and neither needs the
   // other's answer, so they go out together. Sequentially they were two full
