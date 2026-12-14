@@ -7,6 +7,7 @@ import {
   CATALOGUE_TAG,
   FEATURED_PRODUCTS_TAG,
 } from "@/features/products/lib/constants";
+import { expireProductPages } from "@/features/products/lib/product-page-cache";
 import { requireAdmin } from "@/lib/auth-guard";
 import { CLOUDINARY_UPLOAD_FOLDER, deleteImage } from "@/lib/cloudinary";
 import { connectDB } from "@/lib/db";
@@ -382,6 +383,9 @@ export async function updateProduct(
   // Keeps /sitemap.xml honest: publishing, archiving or renaming a piece
   // changes what the crawler should be told about. See CATALOGUE_TAG.
   revalidateTag(CATALOGUE_TAG, "max");
+  // The piece's own page, at once and under its old slug too if this renamed
+  // it: the admin is usually the next person to open it.
+  expireProductPages([id]);
   redirect("/admin/products");
 }
 
@@ -488,6 +492,8 @@ export async function archiveProduct(
   // Keeps /sitemap.xml honest: publishing, archiving or renaming a piece
   // changes what the crawler should be told about. See CATALOGUE_TAG.
   revalidateTag(CATALOGUE_TAG, "max");
+  // Its own page has to stop selling it now, not after a stale view.
+  expireProductPages([parsed.data.id]);
   return { ok: true, message: "Product archived." };
 }
 
@@ -531,5 +537,7 @@ export async function restoreProduct(
   // Keeps /sitemap.xml honest: publishing, archiving or renaming a piece
   // changes what the crawler should be told about. See CATALOGUE_TAG.
   revalidateTag(CATALOGUE_TAG, "max");
+  // No expireProductPages: Archived -> Draft, so its page 404'd before this
+  // and still does. Publishing it later goes through updateProduct.
   return { ok: true, message: "Product restored to Draft." };
 }
