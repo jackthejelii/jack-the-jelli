@@ -33,6 +33,7 @@ import {
 } from "@/features/checkout/lib/delivery";
 import { appendReceipt } from "@/features/checkout/lib/receipt";
 import { revalidateSoldOutBadges } from "@/features/products/lib/sold-out-cache";
+import { expireProductPages } from "@/features/products/lib/product-page-cache";
 import {
   generateOrderNumber,
   ORDER_NUMBER_ATTEMPTS,
@@ -504,6 +505,10 @@ export async function placeOrder(
         // The rollback brought those units back; if one of them had been the
         // last, a grid refilled in the meantime may be showing it sold out.
         if (soldOutChanged) revalidateSoldOutBadges();
+        // Same window for the product pages: one rendered between the
+        // decrement and the rollback would keep the lower count for days.
+        // Only the lines that actually moved — `lost` never did.
+        expireProductPages(decremented.map((line) => line.product));
 
         return {
           ok: false,
@@ -567,9 +572,9 @@ export async function placeOrder(
   revalidatePath("/admin/orders");
   revalidateTag(ORDERS_TAG, "max");
   revalidatePath("/collection");
-  for (const line of summary?.items ?? []) {
-    revalidatePath(`/collection/${line.slug}`);
-  }
+  // Every piece in the order now shows a lower count. By product id rather
+  // than by path: one tag covers the page under any slug it has had.
+  expireProductPages((summary?.items ?? []).map((line) => line.product));
   // Only when a colourway sold out: every other order leaves the cached grids
   // showing exactly what they showed before (see revalidateSoldOutBadges).
   if (soldOutChanged) revalidateSoldOutBadges();

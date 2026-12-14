@@ -11,6 +11,7 @@ import type { AdminFormState } from "@/features/admin/lib/form-state";
 
 import { ORDERS_TAG } from "@/features/orders/lib/cache-tags";
 import { revalidateSoldOutBadges } from "@/features/products/lib/sold-out-cache";
+import { expireProductPages } from "@/features/products/lib/product-page-cache";
 import { ORDER_NUMBER_PATTERN } from "@/features/orders/lib/order-number";
 import {
   ADMIN_SETTABLE_STATUSES,
@@ -263,6 +264,8 @@ export async function cancelOrder(
 
   /** Whether the restore brought a sold-out colourway back. */
   let restockedSoldOut = false;
+  /** Products whose stock the committed restore raised. */
+  let restockedProducts: IOrderItem["product"][] = [];
 
   try {
     const mongooseInstance = await connectDB();
@@ -324,6 +327,7 @@ export async function cancelOrder(
         restockedSoldOut =
           previous.items.length > 0 &&
           (await restoreStock(previous.items, dbSession));
+        restockedProducts = previous.items.map((item) => item.product);
       });
     } finally {
       await dbSession.endSession();
@@ -357,6 +361,7 @@ export async function cancelOrder(
   revalidateOrder(orderNumber);
   revalidatePath("/collection");
   if (restockedSoldOut) revalidateSoldOutBadges();
+  expireProductPages(restockedProducts);
   return { ok: true, message: "Order cancelled and stock returned." };
 }
 
@@ -396,6 +401,8 @@ export async function returnOrder(
 
   /** Whether the restore brought a sold-out colourway back. */
   let restockedSoldOut = false;
+  /** Products whose stock the committed restore raised; empty without restock. */
+  let restockedProducts: IOrderItem["product"][] = [];
 
   try {
     const mongooseInstance = await connectDB();
@@ -442,6 +449,9 @@ export async function returnOrder(
           restock &&
           previous.items.length > 0 &&
           (await restoreStock(previous.items, dbSession));
+        restockedProducts = restock
+          ? previous.items.map((item) => item.product)
+          : [];
       });
     } finally {
       await dbSession.endSession();
@@ -470,6 +480,7 @@ export async function returnOrder(
   revalidateOrder(orderNumber);
   if (restock) revalidatePath("/collection");
   if (restockedSoldOut) revalidateSoldOutBadges();
+  expireProductPages(restockedProducts);
   return {
     ok: true,
     message: restock
@@ -548,6 +559,8 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
 
   /** Whether the restore brought a sold-out colourway back. */
   let restockedSoldOut = false;
+  /** Products whose stock a committed release raised, across every draft. */
+  const restockedProducts: IOrderItem["product"][] = [];
 
   try {
     const mongooseInstance = await connectDB();
@@ -576,11 +589,13 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
     try {
       for (const draft of drafts) {
         let claimed = false;
+        let restocked = false;
 
         await dbSession.withTransaction(async () => {
           // Reset per attempt: withTransaction can re-run this callback, and a
           // claim from a rolled-back attempt didn't happen.
           claimed = false;
+          restocked = false;
           const at = new Date();
           // Same single-restore guarantee as cancelOrder: the filter, not a
           // check — and the same transaction, so the restore below either
@@ -622,12 +637,16 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
             if (await restoreStock(draft.items, dbSession)) {
               restockedSoldOut = true;
             }
+            restocked = true;
           }
         });
 
         // Counted out here, never inside the callback: a retried transaction
         // runs that body more than once, and only the commit is real.
         if (claimed) released += 1;
+        if (claimed && restocked) {
+          restockedProducts.push(...draft.items.map((item) => item.product));
+        }
       }
     } finally {
       await dbSession.endSession();
@@ -641,6 +660,7 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
   revalidatePath("/collection");
   revalidateTag(ORDERS_TAG, "max");
   if (restockedSoldOut) revalidateSoldOutBadges();
+  expireProductPages(restockedProducts);
   return {
     ok: true,
     message:

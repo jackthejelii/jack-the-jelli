@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailView from "@/features/products/components/ProductDetailView";
@@ -7,6 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { shippingCopy } from "@/features/products/lib/product-copy";
 import RelatedProductsSection from "@/features/products/components/RelatedProductsSection";
 import RelatedProductsSkeleton from "@/features/products/components/RelatedProductsSkeleton";
+import { CATALOGUE_TAG, productTag } from "@/features/products/lib/constants";
 import {
   getPrebuildableProductSlugs,
   getPublicProductBySlug,
@@ -107,26 +108,29 @@ export default async function ProductPage({ params }: ProductPageProps) {
   "use cache";
   /**
    * Product pages are read far more often than they change, so they're cached
-   * and refreshed in the background rather than rebuilt on every request.
+   * for days and expired on demand rather than on a timer.
    *
-   * This replaces `export const revalidate = 300`, which cacheComponents
-   * rejects. The numbers are spelled out rather than reusing the built-in
-   * `minutes` profile because that profile revalidates every 60s — six times
-   * the database traffic for no editorial benefit. Five minutes is short
-   * enough that the stock line ("Only 3 remaining") can't drift far.
+   * Two tags, matching getPublicProductBySlug:
+   * - `productTag(id)` is expired immediately (`updateTag`) by every write
+   *   that changes this piece: an order or a failed order's rollback, a
+   *   cancel / return / draft release restoring stock, and every admin edit.
+   *   That is what keeps the stock line ("Only 3 remaining") exact.
+   * - CATALOGUE_TAG carries the catalogue-wide changes: a category rename,
+   *   and the sold-out transitions that also change the related pieces below.
    *
-   * `expire` caps how long a page nobody has asked for may still be served;
-   * a year matches what this route already reported.
-   *
-   * When stock starts moving in real time, call `revalidatePath` from the
-   * admin product actions rather than shortening this.
+   * This replaced a five-minute lifetime that existed only because nothing
+   * invalidated the page. Don't shorten this to fix a stale page; find the
+   * write that should have expired its tag (features/products/lib/product-page-cache.ts).
    */
-  cacheLife({ stale: 300, revalidate: 300, expire: 60 * 60 * 24 * 365 });
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("days");
 
   const { slug } = await params;
   const product = await getPublicProductBySlug(slug);
 
   if (!product) notFound();
+
+  cacheTag(productTag(product.id));
 
   // Also a cached read, so it joins this page's cache entry rather than
   // opening a database round trip per request — and because it carries the

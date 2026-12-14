@@ -172,6 +172,22 @@ export const SITEMAP_LIMIT = 5000;
 export const CATALOGUE_TAG = "published-catalogue";
 
 /**
+ * Cache tag for one product's storefront page (`/collection/[slug]`) and the
+ * `getPublicProductBySlug` read behind it. Expired by every write that changes
+ * what that page shows: an order taking stock, a cancel / return / draft
+ * release putting it back, and any admin edit to the product.
+ *
+ * Keyed by the product's `_id`, not its slug. The slug is re-derived from the
+ * name on every rename (models/Product.ts), so a slug tag would leave the
+ * old URL's cached page unreachable by the edit that renamed it. The id never
+ * changes, every write path already holds it (order lines snapshot it as
+ * `product`), and the entry under the old slug carries it too.
+ */
+export function productTag(productId: string): string {
+  return `product:${productId}`;
+}
+
+/**
  * Cache tag for the collection page's category dropdown. Invalidated by every
  * admin category write (features/admin/lib/category-actions.ts) — the only
  * thing that can change the list.

@@ -16,6 +16,7 @@ import {
   SEARCH_MIN_CHARS,
   SITEMAP_LIMIT,
   SUGGESTION_LIMIT,
+  productTag,
   searchTokens,
   type SortOption,
 } from "@/features/products/lib/constants";
@@ -645,12 +646,24 @@ export interface RelatedProductQuery {
  * Pieces nearest in price to the one being viewed, regardless of category.
  * Two bounded queries (one on each side of the price) beat scanning the whole
  * catalogue and sorting the distance in memory.
+ *
+ * Cached on its own, under the same tag and lifetime as the browse pages. The
+ * product page's `use cache` entry already covers this when it hits, but on a
+ * miss (every deploy starts cold, since keys carry the build id) this was the
+ * only uncached query left on the page. That forced a fresh Atlas connection
+ * per cold product view, roughly 0.5 s of wall time and 40-130 ms of CPU on the
+ * Free plan's 10 ms budget. Admin writes and sold-out changes revalidate
+ * CATALOGUE_TAG, so the Sold out badges here stay as current as the grid.
  */
 export async function getRelatedProducts({
   productId,
   price,
   limit = 8,
 }: RelatedProductQuery): Promise<PublicProduct[]> {
+  "use cache";
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("days");
+
   if (!Types.ObjectId.isValid(productId)) return [];
 
   await connectDB();
@@ -683,8 +696,8 @@ export async function getRelatedProducts({
 }
 
 /**
- * Looks up a single product for the storefront detail page. Filters on
- * Published so a Draft or Archived slug 404s instead of leaking.
+ * Looks up a single product for the storefront detail page. Returns null for
+ * anything not Published, so a Draft or Archived slug 404s instead of leaking.
  *
  * Cached rather than wrapped in React's `cache`. The old wrapper existed
  * because both `generateMetadata` and the page body call this, and Next
@@ -697,29 +710,43 @@ export async function getRelatedProducts({
  * any uncached data is not allowed under Cache Components — `generateMetadata`
  * is a separate entry point, so the page's own `use cache` does not cover it.
  *
- * The lifetime matches the page body's deliberately: metadata and content
+ * Tags and lifetime match the page body's deliberately: metadata and content
  * going stale at different rates would let a shared link show one title while
- * the page rendered another.
+ * the page rendered another. Kept for days because nothing here can change
+ * without a write that expires it: `productTag` on any order, restock or admin
+ * edit of this piece, CATALOGUE_TAG for category renames and sold-out changes.
+ *
+ * A miss (unknown or unpublished slug) is cached too, under CATALOGUE_TAG
+ * only, so a bot probing random slugs pays one lookup per slug rather than one
+ * per request. Publishing a piece revalidates that tag, which is what lets a
+ * slug that 404'd earlier start resolving.
  */
 export async function getPublicProductBySlug(
   slug: string,
 ): Promise<ProductDetail | null> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 300, expire: 60 * 60 * 24 * 365 });
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("days");
 
   const normalised = slug.trim().toLowerCase();
   if (!normalised) return null;
 
   await connectDB();
 
-  const product = await Product.findOne({
-    slug: normalised,
-    status: "Published",
-  })
+  // Not filtered on status in the query, so a Draft or Archived piece still
+  // tags this entry with its id: publishing it from the admin then expires
+  // the cached 404 at once, instead of serving it until the catalogue-wide
+  // revalidation catches up. The slug is unique, so it is the same one-row
+  // index lookup either way.
+  const product = await Product.findOne({ slug: normalised })
     .populate<{ category: PopulatedCategory }>("category", "name")
     .lean<LeanProduct | null>();
 
-  return product ? toProductDetail(product) : null;
+  if (!product) return null;
+
+  // Tagged once the id is known: it is the key every write path holds.
+  cacheTag(productTag(String(product._id)));
+  return product.status === "Published" ? toProductDetail(product) : null;
 }
 
 export interface SitemapProduct {
