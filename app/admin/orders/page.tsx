@@ -5,15 +5,25 @@ import ReleaseDraftsButton from "@/features/admin/components/ReleaseDraftsButton
 import { getOrders } from "@/features/admin/lib/orders";
 import { ADMIN_SETTABLE_STATUSES } from "@/features/orders/lib/order-status";
 import type { AdminSettableStatus } from "@/features/admin/lib/types";
+import { firstParam } from "@/lib/search-params";
 
 interface AdminOrdersProps {
-  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    status?: string | string[];
+    page?: string | string[];
+  }>;
 }
 
 export default async function AdminOrdersPage({
   searchParams,
 }: AdminOrdersProps) {
-  const params = await searchParams;
+  const raw = await searchParams;
+  const params = {
+    q: firstParam(raw.q),
+    status: firstParam(raw.status),
+    page: firstParam(raw.page),
+  };
 
   // Anything unrecognised is dropped rather than passed to Mongo.
   const status = ADMIN_SETTABLE_STATUSES.find(

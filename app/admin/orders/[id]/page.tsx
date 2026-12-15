@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import OrderAttributionPanel from "@/features/admin/components/OrderAttributionPanel";
 import OrderCustomerPanel from "@/features/admin/components/OrderCustomerPanel";
 import OrderHistoryPanel from "@/features/admin/components/OrderHistoryPanel";
 import OrderItemsPanel from "@/features/admin/components/OrderItemsPanel";
@@ -98,6 +99,8 @@ export default async function AdminOrderDetailPage({
               unitCount={unitCount}
             />
           </OrderPanel>
+
+          <OrderAttributionPanel attribution={order.attribution} />
 
           <OrderHistoryPanel history={order.statusHistory} />
         </div>

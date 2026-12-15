@@ -19,15 +19,16 @@ import { getProducts } from "@/features/admin/lib/products";
 import type { StockStatus } from "@/features/products/lib/stock";
 import { totalStock } from "@/features/products/lib/variants";
 import { getSettings } from "@/lib/settings";
+import { firstParam } from "@/lib/search-params";
 
 const STOCK_FILTERS: StockStatus[] = ["in-stock", "low-stock", "out-of-stock"];
 
 interface AdminInventoryProps {
   searchParams: Promise<{
-    q?: string;
-    stock?: string;
-    status?: string;
-    page?: string;
+    q?: string | string[];
+    stock?: string | string[];
+    status?: string | string[];
+    page?: string | string[];
   }>;
 }
 
@@ -37,7 +38,13 @@ interface AdminInventoryProps {
 export default async function AdminInventory({
   searchParams,
 }: AdminInventoryProps) {
-  const params = await searchParams;
+  const raw = await searchParams;
+  const params = {
+    q: firstParam(raw.q),
+    stock: firstParam(raw.stock),
+    status: firstParam(raw.status),
+    page: firstParam(raw.page),
+  };
 
   // Anything unrecognised is dropped rather than passed to Mongo.
   const stock = STOCK_FILTERS.find((value) => value === params.stock);

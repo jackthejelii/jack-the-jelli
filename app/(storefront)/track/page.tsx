@@ -3,6 +3,7 @@ import TrackHero, {
   TrackStandfirst,
 } from "@/features/orders/components/TrackHero";
 import TrackOrderForm from "@/features/orders/components/TrackOrderForm";
+import { firstParam } from "@/lib/search-params";
 
 export const metadata: Metadata = {
   title: "Track Your Order",
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 export default async function TrackOrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ order?: string }>;
+  searchParams: Promise<{ order?: string | string[] }>;
 }) {
   const { order } = await searchParams;
 
@@ -30,7 +31,7 @@ export default async function TrackOrderPage({
       <TrackHero />
       <div className="px-1 md:px-3">
         <TrackStandfirst />
-        <TrackOrderForm defaultOrderNumber={order} />
+        <TrackOrderForm defaultOrderNumber={firstParam(order)} />
       </div>
     </div>
   );

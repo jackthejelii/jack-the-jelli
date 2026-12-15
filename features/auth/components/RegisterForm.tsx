@@ -6,9 +6,11 @@ import { useState } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { toConnectionError } from "@/features/auth/lib/connection-error";
 import GoogleButton from "@/features/auth/components/GoogleButton";
 import { claimReceiptOrder } from "@/features/checkout/lib/claim-actions";
 import { registerSchema } from "@/features/auth/lib/auth-schema";
+import { rememberPendingVerificationEmail } from "@/features/auth/lib/pending-verification";
 import {
   AuthDivider,
   AuthFooterRow,
@@ -81,16 +83,18 @@ export default function RegisterForm({
     setErrors({});
     setIsPending(true);
 
-    const { error } = await authClient.signUp.email({
-      name: parsed.data.name,
-      email: parsed.data.email,
-      password: parsed.data.password,
-      phone: parsed.data.phone,
-      // Where the emailed link lands. The claim flag has to ride along here
-      // too — verification often happens later, in a tab that never saw the
-      // push below.
-      callbackURL: claimOrder ? "/verify-email?claimed=1" : "/verify-email",
-    });
+    const { error } = await authClient.signUp
+      .email({
+        name: parsed.data.name,
+        email: parsed.data.email,
+        password: parsed.data.password,
+        phone: parsed.data.phone,
+        // Where the emailed link lands. The claim flag has to ride along here
+        // too — verification often happens later, in a tab that never saw the
+        // push below.
+        callbackURL: claimOrder ? "/verify-email?claimed=1" : "/verify-email",
+      })
+      .catch(toConnectionError);
 
     setIsPending(false);
 
@@ -128,13 +132,17 @@ export default function RegisterForm({
     // requireEmailVerification means sign-up does not create a session —
     // the account exists but can't sign in until the emailed link is
     // clicked, so send them to check their inbox instead of the homepage.
-    const query = new URLSearchParams({ email: parsed.data.email });
-    if (claimed) query.set("claimed", "1");
-    router.push(`/verify-email?${query}`);
+    // The address rides in sessionStorage, never the URL: analytics records
+    // query strings, and an email there is personal data sent to Google.
+    rememberPendingVerificationEmail(parsed.data.email);
+    router.push(claimed ? "/verify-email?claimed=1" : "/verify-email");
   }
 
   return (
     <form
+      // Before hydration a click submits natively, and the default GET would
+      // put every field, passwords included, into the URL (and analytics).
+      method="post"
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >

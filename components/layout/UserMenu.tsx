@@ -183,7 +183,11 @@ export default function UserMenu({
         </DropdownMenuItem>
         {user.role === "admin" && (
           <DropdownMenuItem asChild>
-            <AppLink href="/admin">Admin Panel</AppLink>
+            {/* A plain <a>, not AppLink: entering /admin must be a full
+                document load so the Meta Pixel and gtag.js loaded on the
+                storefront don't stay alive across the admin session, where
+                ?q= search URLs hold customer phones and emails. */}
+            <a href="/admin">Admin Panel</a>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />

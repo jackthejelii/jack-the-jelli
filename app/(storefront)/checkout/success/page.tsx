@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getSession } from "@/lib/auth-guard";
+import { firstParam } from "@/lib/search-params";
 import { hasReceiptFor } from "@/features/checkout/lib/receipt";
 import ClearCartOnMount from "@/features/checkout/components/ClearCartOnMount";
+import TrackPurchase from "@/features/tracking/components/TrackPurchase";
 import styles from "@/features/checkout/components/checkout.module.css";
 import ChromeField from "@/features/homepage/components/ChromeField";
 import OrderReceipt from "@/features/orders/components/OrderReceipt";
@@ -44,10 +46,10 @@ const WHAT_HAPPENS_NEXT = [
 export default async function CheckoutSuccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ order?: string }>;
+  searchParams: Promise<{ order?: string | string[] }>;
 }) {
   const { order: requestedOrder } = await searchParams;
-  const orderNumber = requestedOrder?.trim() ?? "";
+  const orderNumber = firstParam(requestedOrder)?.trim() ?? "";
 
   const session = await getSession();
   const order = orderNumber
@@ -88,6 +90,22 @@ export default async function CheckoutSuccessPage({
       {/* The cart is only emptied here — a rejected order has to leave it
           intact so the customer can fix a line and retry. */}
       <ClearCartOnMount orderNumber={order.orderNumber} />
+      {/* Browser Purchase for the Pixel and GA4 — once per order, only soon
+          after placement. Product IDs, prices and colours only: nothing about
+          the customer is passed down. */}
+      <TrackPurchase
+        orderNumber={order.orderNumber}
+        placedAt={order.placedAt ?? order.createdAt}
+        subtotal={order.subtotal}
+        deliveryFee={order.deliveryFee}
+        items={order.items.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          color: item.color,
+          price: item.price,
+          qty: item.qty,
+        }))}
+      />
 
       {/* ======================================================= CHROME BAND */}
       <div className="px-2 md:px-3">

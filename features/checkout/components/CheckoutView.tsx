@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import AppLink from "@/components/layout/AppLink";
 import { ArrowUpRight, Truck } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -24,6 +24,8 @@ import {
 import { emptyCheckoutState } from "@/features/checkout/lib/checkout-state";
 import { placeOrder } from "@/features/checkout/lib/order-actions";
 import type { DeliveryRates } from "@/features/checkout/lib/delivery";
+import { readAttribution } from "@/features/tracking/lib/attribution";
+import { trackInitiateCheckout } from "@/features/tracking/lib/track";
 
 /** A form group's heading: a 3px rule, then the display face. */
 function StepHeading({ title }: { title: string }) {
@@ -76,6 +78,17 @@ export default function CheckoutView({
   const idempotencyKey = useCartStore((state) => state.idempotencyKey);
   const [district, setDistrict] = useState(state.values?.district ?? "");
 
+  // Campaign tags saved from the visitor's arrival link, sent with the order
+  // for the admin "Source" panel. Read after mount because they live in
+  // localStorage — reading during render would differ between server and
+  // client. Empty means a direct visit; the schema treats it as nothing.
+  const [attribution, setAttribution] = useState("");
+  useEffect(() => {
+    const saved = readAttribution();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read from localStorage after mount, by design
+    if (saved) setAttribution(JSON.stringify(saved));
+  }, []);
+
   // The hidden input carries the key, but the store starts with none and only
   // mints one in the browser (see newIdempotencyKey). Should that not have
   // happened by the time Place Order is pressed, mint it here rather than let
@@ -127,6 +140,26 @@ export default function CheckoutView({
 
   const blockers = soldOut.length > 0 ? soldOut : reported;
 
+  // InitiateCheckout once per visit to this screen, as soon as the persisted
+  // cart is readable and holds something that can be ordered.
+  const checkoutTracked = useRef(false);
+  const hasSellable = hydrated && sellable.length > 0;
+  useEffect(() => {
+    if (!hasSellable || checkoutTracked.current) return;
+    checkoutTracked.current = true;
+    trackInitiateCheckout(
+      sellable.map((line) => ({
+        productId: line.productId,
+        name: line.name,
+        color: line.color,
+        price: line.price,
+        qty: line.qty,
+      })),
+    );
+    // Fires on the first moment there is a cart, not on every cart change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasSellable]);
+
   if (hydrated && lines.length === 0) {
     return (
       <div className="mx-auto flex max-w-360 flex-col items-center px-5 pt-40 pb-40 text-center md:px-16">
@@ -175,6 +208,7 @@ export default function CheckoutView({
       {/* Rotated by the store on every cart mutation, held steady across
           network retries — this is what makes a double-click one order. */}
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <input type="hidden" name="attribution" value={attribution} />
 
       <header className="mb-12 md:mb-16">
         <h1 className="chrome-display text-[clamp(3rem,9vw,8rem)]">

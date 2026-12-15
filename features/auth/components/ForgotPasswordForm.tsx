@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { toConnectionError } from "@/features/auth/lib/connection-error";
 import { loginSchema } from "@/features/auth/lib/auth-schema";
 import {
   AuthFooterRow,
@@ -41,10 +42,12 @@ export default function ForgotPasswordForm() {
     // error here is never about account existence — it's a transport failure,
     // a 429, or a misconfigured server. Reporting "check your email" for those
     // strands the user waiting on a message that was never sent.
-    const { error: requestError } = await authClient.requestPasswordReset({
-      email: parsed.data.email,
-      redirectTo: "/reset-password",
-    });
+    const { error: requestError } = await authClient
+      .requestPasswordReset({
+        email: parsed.data.email,
+        redirectTo: "/reset-password",
+      })
+      .catch(toConnectionError);
     setIsPending(false);
 
     if (requestError) {
@@ -79,6 +82,9 @@ export default function ForgotPasswordForm() {
 
   return (
     <form
+      // Before hydration a click submits natively, and the default GET would
+      // put every field, passwords included, into the URL (and analytics).
+      method="post"
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >

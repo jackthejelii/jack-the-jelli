@@ -3,6 +3,12 @@ import ResetPasswordForm from "@/features/auth/components/ResetPasswordForm";
 
 export const metadata: Metadata = {
   title: "Reset Password",
+  // The URL can carry a one-time token (or did, before Better Auth's
+  // redirect), so the next page's document.referrer must not — GA4 and the
+  // Meta Pixel both read it. "strict-origin", not "no-referrer": the latter
+  // also blanks the Origin header on same-origin POSTs, which the Server
+  // Action and Better Auth origin checks rely on.
+  referrer: "strict-origin",
 };
 
 interface ResetPasswordPageProps {

@@ -64,6 +64,32 @@ export interface IOrderStatusEntry {
   note?: string;
 }
 
+/**
+ * Where the customer came from, as their arrival link said: the utm_* tags,
+ * whether it was a Meta or Google ad click, the landing path and the referring
+ * host. Captured in the browser (features/tracking/lib/attribution.ts, last
+ * non-direct touch within 30 days) and saved with the order for the admin's
+ * "Source" panel. Absent on direct orders and on every order placed before
+ * this field existed.
+ */
+export interface IOrderAttribution {
+  source?: string;
+  medium?: string;
+  campaign?: string;
+  content?: string;
+  term?: string;
+  /** Meta click ID. Kept for the Conversions API; never displayed. */
+  fbclid?: string;
+  /** Google click ID. Never displayed. */
+  gclid?: string;
+  /** Path only, no query string. */
+  landingPage?: string;
+  /** Host only. */
+  referrer?: string;
+  /** When the browser recorded the tags. */
+  capturedAt?: Date;
+}
+
 export interface IOrder {
   orderNumber: string;
   /**
@@ -124,6 +150,7 @@ export interface IOrder {
    */
   paymentUpdatedAt?: Date;
   statusHistory: IOrderStatusEntry[];
+  attribution?: IOrderAttribution;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -163,6 +190,27 @@ const statusEntrySchema = new Schema<IOrderStatusEntry>(
     status: { type: String, enum: ORDER_STATUSES, required: true },
     at: { type: Date, required: true },
     note: { type: String, trim: true },
+  },
+  { _id: false },
+);
+
+// Every field is optional and length-capped: this is marketing data from the
+// browser, already trimmed and capped by the checkout schema, and capped again
+// here so no other writer can grow an order document with it.
+const attributionText = { type: String, trim: true, maxlength: 200 };
+
+const attributionSchema = new Schema<IOrderAttribution>(
+  {
+    source: attributionText,
+    medium: attributionText,
+    campaign: attributionText,
+    content: attributionText,
+    term: attributionText,
+    fbclid: attributionText,
+    gclid: attributionText,
+    landingPage: attributionText,
+    referrer: attributionText,
+    capturedAt: { type: Date },
   },
   { _id: false },
 );
@@ -209,6 +257,9 @@ const orderSchema = new Schema<IOrder>(
     returnedAt: { type: Date },
     paymentUpdatedAt: { type: Date },
     statusHistory: { type: [statusEntrySchema], default: [] },
+    // Additive and unindexed. `default: undefined` keeps direct orders free
+    // of an empty `attribution: {}`.
+    attribution: { type: attributionSchema, default: undefined },
   },
   { timestamps: true },
 );

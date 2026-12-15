@@ -3,6 +3,7 @@ import { MAX_CART_LINES, MAX_LINE_QTY } from "@/features/cart/lib/limits";
 import { lineKey } from "@/features/cart/lib/types";
 import { isKnownDistrict } from "@/features/checkout/lib/delivery";
 import { normalizeBdPhone } from "@/features/orders/lib/phone";
+import { ATTRIBUTION_MAX_LENGTH } from "@/features/tracking/lib/constants";
 
 // One schema, imported by both the Server Action (authoritative) and the
 // client (instant feedback), mirroring features/admin/lib/product-schema.ts so
@@ -71,6 +72,57 @@ const itemsField = z.preprocess(
     ),
 );
 
+// Campaign tags the browser saved from the visitor's arrival link
+// (features/tracking/lib/attribution.ts), sent as a JSON hidden input.
+// Marketing data, not order data: every field falls back to undefined on its
+// own and the whole field falls back to undefined, so nothing in here can ever
+// refuse an order. Deliberately not in CHECKOUT_VALUE_FIELDS.
+const attributionText = z
+  .string()
+  .trim()
+  .max(ATTRIBUTION_MAX_LENGTH)
+  .optional()
+  .transform((value) => (value && value.length > 0 ? value : undefined))
+  .catch(undefined);
+
+const attributionField = z
+  .preprocess(
+    (value) => {
+      if (typeof value !== "string") return value;
+      const raw = value.trim();
+      if (raw.length === 0) return undefined;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return undefined;
+      }
+    },
+    z
+      .object({
+        source: attributionText,
+        medium: attributionText,
+        campaign: attributionText,
+        content: attributionText,
+        term: attributionText,
+        fbclid: attributionText,
+        gclid: attributionText,
+        landingPage: attributionText,
+        referrer: attributionText,
+        // Stored as a Date on the order, so anything Mongoose couldn't cast
+        // is dropped here rather than failing the insert.
+        capturedAt: z.iso.datetime().optional().catch(undefined),
+      })
+      .optional(),
+  )
+  .transform((value) => {
+    if (!value) return undefined;
+    const kept = Object.fromEntries(
+      Object.entries(value).filter(([, field]) => field !== undefined),
+    ) as typeof value;
+    return Object.keys(kept).length > 0 ? kept : undefined;
+  })
+  .catch(undefined);
+
 export const checkoutSchema = z.object({
   fullName: z
     .string()
@@ -136,6 +188,7 @@ export const checkoutSchema = z.object({
     .trim()
     .min(8, "Could not identify this order")
     .max(100, "Could not identify this order"),
+  attribution: attributionField,
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -157,5 +210,6 @@ export function readCheckoutFormData(formData: FormData) {
     notes: get("notes"),
     items: get("items") ?? "[]",
     idempotencyKey: get("idempotencyKey") ?? "",
+    attribution: get("attribution"),
   };
 }

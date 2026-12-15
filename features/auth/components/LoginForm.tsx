@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { toConnectionError } from "@/features/auth/lib/connection-error";
 import GoogleButton from "@/features/auth/components/GoogleButton";
 import { loginSchema } from "@/features/auth/lib/auth-schema";
 import {
@@ -65,6 +66,12 @@ function oauthErrorMessage(code: string | undefined) {
   );
 }
 
+const ADMIN_PATH = /^\/admin(?:[/?#]|$)/;
+
+function isAdminPath(path: string) {
+  return ADMIN_PATH.test(path);
+}
+
 interface LoginFormProps {
   oauthError?: string;
   redirectTo: string;
@@ -112,14 +119,15 @@ export default function LoginForm({
     setErrors({});
     setIsPending(true);
 
-    const { error } = await authClient.signIn.email({
-      email: parsed.data.email,
-      password: parsed.data.password,
-    });
-
-    setIsPending(false);
+    const { error } = await authClient.signIn
+      .email({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      })
+      .catch(toConnectionError);
 
     if (error) {
+      setIsPending(false);
       if (error.code === "EMAIL_NOT_VERIFIED") {
         setUnverifiedEmail(parsed.data.email);
         setFormError(
@@ -142,6 +150,18 @@ export default function LoginForm({
       return;
     }
 
+    // /admin gets a full document load. A soft navigation would carry the
+    // Meta Pixel and gtag.js loaded on this (tracked) page into the whole
+    // admin session, where ?q= search URLs hold customer phones and emails.
+    // redirectTo is already narrowed to a same-origin path by
+    // safeRedirectPath, so assign() can't become an open redirect.
+    // The button stays disabled until the new document replaces this one,
+    // so a second click can't start another sign-in mid-load.
+    if (isAdminPath(redirectTo)) {
+      window.location.assign(redirectTo);
+      return;
+    }
+    setIsPending(false);
     router.push(redirectTo);
     router.refresh();
   }
@@ -149,10 +169,12 @@ export default function LoginForm({
   async function handleResend() {
     if (!unverifiedEmail) return;
     setResendState("pending");
-    const { error } = await authClient.sendVerificationEmail({
-      email: unverifiedEmail,
-      callbackURL: "/verify-email",
-    });
+    const { error } = await authClient
+      .sendVerificationEmail({
+        email: unverifiedEmail,
+        callbackURL: "/verify-email",
+      })
+      .catch(toConnectionError);
     if (error) {
       setResendState("idle");
       setFormError(
@@ -166,6 +188,9 @@ export default function LoginForm({
 
   return (
     <form
+      // Before hydration a click submits natively, and the default GET would
+      // put every field, passwords included, into the URL (and analytics).
+      method="post"
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >

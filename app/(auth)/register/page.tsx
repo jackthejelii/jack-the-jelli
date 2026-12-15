@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 interface RegisterPageProps {
   /** `claim` is set by the confirmation screen's "Create an account" CTA. */
-  searchParams: Promise<{ claim?: string }>;
+  searchParams: Promise<{ claim?: string | string[] }>;
 }
 
 export default async function RegisterPage({
@@ -43,8 +43,9 @@ export default async function RegisterPage({
  * the same reason: it's the address that was actually typed at checkout, and it
  * can't be swapped for someone else's by editing the link.
  */
-async function resolveClaim(claim: string | undefined) {
-  const orderNumber = claim?.trim();
+async function resolveClaim(claim: string | string[] | undefined) {
+  // A repeated ?claim= arrives as an array; only the first is considered.
+  const orderNumber = (Array.isArray(claim) ? claim[0] : claim)?.trim();
   if (!orderNumber) return null;
   if (!(await hasReceiptFor(orderNumber))) return null;
 
