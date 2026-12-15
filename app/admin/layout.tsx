@@ -1,7 +1,17 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import AdminSidebar from "@/features/admin/components/AdminSidebar";
 import PageFade from "@/components/layout/PageFade";
 import { requireAdmin } from "@/lib/auth-guard";
+
+// Admin URLs carry customer phones and emails in ?q=, so a full navigation out
+// of /admin to a tracked page must not hand them over as document.referrer
+// (the Meta Pixel reads it as-is). "strict-origin", not "no-referrer": the
+// latter also blanks the Origin header on same-origin POSTs, which the Server
+// Action and Better Auth origin checks rely on.
+export const metadata: Metadata = {
+  referrer: "strict-origin",
+};
 
 /**
  * The role gate, unchanged in substance and moved into its own component only

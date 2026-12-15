@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { toConnectionError } from "@/features/auth/lib/connection-error";
 import {
   AuthFooterRow,
   AuthHeader,
@@ -17,6 +18,10 @@ import {
   authLabelLinkClassName,
   authLinkClassName,
 } from "@/features/auth/components/auth-ui";
+import {
+  clearPendingVerificationEmail,
+  readPendingVerificationEmail,
+} from "@/features/auth/lib/pending-verification";
 
 /**
  * Better Auth redirects here with `?error=<BASE_ERROR_CODES key>` when the
@@ -38,12 +43,18 @@ const VERIFY_ERRORS: Record<string, { heading: string; body: string }> = {
   },
 };
 
+// sessionStorage never changes under us, so there is nothing to subscribe to.
+// The server snapshot is null: the address only ever exists in this tab.
+const subscribeNever = () => () => {};
+const noStoredEmail = () => null;
+
 const GENERIC_ERROR = {
   heading: "Verification Failed",
   body: "We couldn't verify that link. Enter your email and we'll send a new one.",
 };
 
 interface VerifyEmailNoticeProps {
+  /** The signed-in user's address, when there is a session. */
   email?: string;
   error?: string;
   verified: boolean;
@@ -52,13 +63,28 @@ interface VerifyEmailNoticeProps {
 }
 
 export default function VerifyEmailNotice({
-  email: initialEmail,
+  email: sessionEmail,
   error,
   verified,
   claimed = false,
 }: VerifyEmailNoticeProps) {
-  const [email, setEmail] = useState(initialEmail ?? "");
+  // RegisterForm leaves the new address in sessionStorage rather than the URL.
+  // Opened any other way (a new tab, a bookmark) there is none, and the form
+  // below asks for it instead.
+  const storedEmail = useSyncExternalStore(
+    subscribeNever,
+    readPendingVerificationEmail,
+    noStoredEmail,
+  );
+  const initialEmail = sessionEmail ?? storedEmail ?? undefined;
+  // null until typed in, so the field shows the known address by default.
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const email = typedEmail ?? initialEmail ?? "";
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (verified) clearPendingVerificationEmail();
+  }, [verified]);
   const [isPending, setIsPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -71,10 +97,12 @@ export default function VerifyEmailNotice({
     setIsPending(true);
     setFormError(null);
 
-    const { error: resendError } = await authClient.sendVerificationEmail({
-      email: email.trim(),
-      callbackURL: "/verify-email",
-    });
+    const { error: resendError } = await authClient
+      .sendVerificationEmail({
+        email: email.trim(),
+        callbackURL: "/verify-email",
+      })
+      .catch(toConnectionError);
 
     setIsPending(false);
 
@@ -135,7 +163,11 @@ export default function VerifyEmailNotice({
           Verification email sent. Check your inbox.
         </p>
       ) : (
-        <form onSubmit={handleResend} className="flex flex-col gap-5">
+        <form
+          method="post"
+          onSubmit={handleResend}
+          className="flex flex-col gap-5"
+        >
           {(failure || !initialEmail) && (
             <Field>
               <FieldLabel htmlFor="resend-email" className={authLabelClassName}>
@@ -146,7 +178,7 @@ export default function VerifyEmailNotice({
                 type="email"
                 autoComplete="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => setTypedEmail(event.target.value)}
                 placeholder="rafiq@example.com"
                 className={authInputClassName}
               />

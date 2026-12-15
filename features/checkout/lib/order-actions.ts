@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 import { getSession } from "@/lib/auth-guard";
@@ -32,6 +33,10 @@ import {
   getDivisionForDistrict,
 } from "@/features/checkout/lib/delivery";
 import { appendReceipt } from "@/features/checkout/lib/receipt";
+import {
+  buildPurchaseContext,
+  sendMetaPurchase,
+} from "@/features/tracking/lib/meta-capi";
 import { revalidateSoldOutBadges } from "@/features/products/lib/sold-out-cache";
 import { expireProductPages } from "@/features/products/lib/product-page-cache";
 import {
@@ -151,6 +156,7 @@ export async function placeOrder(
     notes,
     items,
     idempotencyKey,
+    attribution,
   } = parsed.data;
 
   // Derived, never taken from the form — the Division select exists only to
@@ -175,6 +181,12 @@ export async function placeOrder(
   } | null = null;
   /** Set when a decrement leaves a colourway at zero. */
   let soldOutChanged = false;
+  /**
+   * True only when this request flipped its own Draft to Pending — never on a
+   * replay, never on a rollback. Gates the server-side Meta Purchase.
+   */
+  let justPlaced = false;
+  let committedAt: Date | null = null;
 
   try {
     await connectDB();
@@ -368,6 +380,7 @@ export async function placeOrder(
             subtotal,
             deliveryFee,
             totalAmount,
+            attribution,
             status: "Draft",
             paymentStatus: "pending",
             statusHistory: [{ status: "Draft", at: claimedAt }],
@@ -520,8 +533,8 @@ export async function placeOrder(
       }
 
       // Only now is the order real.
-      const committedAt = new Date();
-      await Order.updateOne(
+      committedAt = new Date();
+      const committed = await Order.updateOne(
         { _id: draftId, status: "Draft" },
         {
           $set: {
@@ -532,6 +545,7 @@ export async function placeOrder(
           $push: { statusHistory: { status: "Pending", at: committedAt } },
         },
       );
+      justPlaced = committed.modifiedCount === 1;
 
       placedOrderNumber = orderNumber;
       receiptEmail = contactEmail;
@@ -545,6 +559,37 @@ export async function placeOrder(
   // The receipt cookie is what lets /checkout/success show this order in full
   // without a phone number in the URL.
   await appendReceipt({ orderNumber: placedOrderNumber, phoneKey: phone });
+
+  // Server-side Meta Purchase (marketing/tracking-plan.md §5). The context is
+  // read now, while cookies()/headers() are in scope; the POST itself runs in
+  // after(), so it never delays the redirect. Nothing here may throw into the
+  // order: sendMetaPurchase never rejects, and the rest is caught.
+  if (justPlaced && summary && committedAt) {
+    try {
+      const capi = await buildPurchaseContext();
+      if (capi) {
+        const pending = sendMetaPurchase(capi, {
+          orderNumber: placedOrderNumber,
+          committedAt,
+          phoneKey: phone,
+          email: receiptEmail,
+          summary,
+          attribution,
+        });
+        try {
+          after(pending);
+        } catch {
+          // No request scope to hand it to: let it run unattended.
+          void pending;
+        }
+      }
+    } catch (error) {
+      console.error(
+        "[capi] skipped",
+        error instanceof Error ? error.name : "unknown",
+      );
+    }
+  }
 
   if (receiptEmail && summary) {
     // Awaited but never allowed to throw: the order is already placed and

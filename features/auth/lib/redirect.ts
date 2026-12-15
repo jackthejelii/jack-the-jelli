@@ -19,8 +19,14 @@ const AUTH_PATHS =
  * `/\evil.example` variant browsers normalise to it) lands on a different
  * origin and is rejected, and tab/newline smuggling can't survive the round
  * trip because the parser strips those before they reach `pathname`.
+ *
+ * A repeated parameter (`?redirect=/a&redirect=/b`) arrives from Next as an
+ * array; the first value is used and narrowed like any other.
  */
-export function safeRedirectPath(value: string | undefined | null): string {
+export function safeRedirectPath(
+  param: string | string[] | undefined | null,
+): string {
+  const value = Array.isArray(param) ? param[0] : param;
   if (!value || !value.startsWith("/")) return FALLBACK;
 
   let url: URL;
@@ -32,5 +38,19 @@ export function safeRedirectPath(value: string | undefined | null): string {
   if (url.origin !== RESOLUTION_BASE) return FALLBACK;
 
   const path = `${url.pathname}${url.search}`;
+  // Dot segments can collapse into a protocol-relative result even though the
+  // input passed the origin check: "/.//evil.example" and "/a/..//evil.example"
+  // both resolve to the pathname "//evil.example", which a browser (or
+  // redirect()) then reads as another host. Check the output, not the input:
+  // no leading "//" or "/\", and it must still resolve to the same origin.
+  if (/^[/\\][/\\]/.test(path) || !isSameOrigin(path)) return FALLBACK;
   return AUTH_PATHS.test(url.pathname) ? FALLBACK : path;
+}
+
+function isSameOrigin(path: string): boolean {
+  try {
+    return new URL(path, RESOLUTION_BASE).origin === RESOLUTION_BASE;
+  } catch {
+    return false;
+  }
 }

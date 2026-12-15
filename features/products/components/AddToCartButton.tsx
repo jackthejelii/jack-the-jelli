@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { lineLabel, useCartStore } from "@/features/cart/lib/cartStore";
 import { findProductImage, flyToCart } from "@/features/cart/lib/fly-to-cart";
+import { trackAddToCart } from "@/features/tracking/lib/track";
 
 /**
  * What the button needs to put a line in the cart. Only the ids and `qty` are
@@ -74,6 +75,12 @@ export default function AddToCartButton({
       price: product.price,
       thumbnail: colorway.thumbnail,
       maxQty: colorway.stock,
+    });
+    trackAddToCart({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      color: colorway.color,
     });
     // The toast is the whole confirmation. Opening the sheet here used to be,
     // but it interrupts the common case — adding several pieces from the grid

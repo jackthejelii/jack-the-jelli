@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { toConnectionError } from "@/features/auth/lib/connection-error";
 
 interface GoogleButtonProps {
   /** Already narrowed by safeRedirectPath — Better Auth rejects off-origin. */
@@ -14,14 +16,26 @@ export default function GoogleButton({ callbackURL = "/" }: GoogleButtonProps) {
 
   async function handleClick() {
     setIsPending(true);
-    // On success this redirects the browser to Google — it never resolves
-    // normally on the happy path. On failure Better Auth redirects back to
-    // errorCallbackURL with ?error=<code> instead of rejecting this call.
-    await authClient.signIn.social({
-      provider: "google",
-      callbackURL,
-      errorCallbackURL: "/login",
-    });
+    // On success the browser is already on its way to Google, so the button
+    // stays disabled. Failures on Google's side come back later through
+    // errorCallbackURL with ?error=<code>; only a failure to start the
+    // redirect (offline, rate limited) is reported here.
+    const { error } = await authClient.signIn
+      .social({
+        provider: "google",
+        callbackURL,
+        errorCallbackURL: "/login",
+      })
+      .catch(toConnectionError);
+
+    if (error) {
+      setIsPending(false);
+      toast.error(
+        error.status === 429
+          ? "Too many attempts. Wait a moment and try again."
+          : (error.message ?? "Couldn't start Google login. Try again."),
+      );
+    }
   }
 
   return (

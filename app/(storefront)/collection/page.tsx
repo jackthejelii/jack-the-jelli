@@ -6,15 +6,16 @@ import { toSortOption } from "@/features/products/lib/constants";
 import { getPublicProducts } from "@/features/products/lib/products";
 import JsonLd from "@/features/seo/components/JsonLd";
 import { breadcrumbSchema } from "@/features/seo/lib/structured-data";
+import { firstParam } from "@/lib/search-params";
 
 // No `dynamic` export: reading `searchParams` already opts this route into
 // dynamic rendering, so `force-dynamic` only restated the default.
 
 interface CollectionPageProps {
   searchParams: Promise<{
-    q?: string;
-    category?: string;
-    sort?: string;
+    q?: string | string[];
+    category?: string | string[];
+    sort?: string | string[];
   }>;
 }
 
@@ -42,7 +43,7 @@ export async function generateMetadata({
   searchParams,
 }: CollectionPageProps): Promise<Metadata> {
   const { q } = await searchParams;
-  const search = q?.trim();
+  const search = firstParam(q)?.trim();
 
   return {
     // Titled by what is on screen. A searched grid is a different page to the
@@ -59,9 +60,9 @@ export default async function CollectionPage({
 }: CollectionPageProps) {
   const params = await searchParams;
 
-  const sort = toSortOption(params.sort);
-  const q = params.q?.trim() || undefined;
-  const category = params.category?.trim() || undefined;
+  const sort = toSortOption(firstParam(params.sort));
+  const q = firstParam(params.q)?.trim() || undefined;
+  const category = firstParam(params.category)?.trim() || undefined;
 
   const [{ products, total, totalPages }, categories] = await Promise.all([
     getPublicProducts({ q, categorySlug: category, sort }),

@@ -5,6 +5,7 @@ import { normalizeBdPhone } from "@/features/orders/lib/phone";
 import { ORDER_NUMBER_PATTERN } from "@/features/orders/lib/order-number";
 import { ADMIN_VISIBLE_STATUSES } from "@/features/orders/lib/order-status";
 import type {
+  OrderAttributionDTO,
   OrderDTO,
   OrderSummaryDTO,
 } from "@/features/orders/lib/order-types";
@@ -24,6 +25,25 @@ const VISIBLE = { status: { $in: ADMIN_VISIBLE_STATUSES } };
 
 function iso(date: Date | undefined): string | undefined {
   return date?.toISOString();
+}
+
+export function toAttributionDTO(
+  attribution: IOrder["attribution"],
+): OrderAttributionDTO | undefined {
+  if (!attribution) return undefined;
+  return {
+    source: attribution.source,
+    medium: attribution.medium,
+    campaign: attribution.campaign,
+    content: attribution.content,
+    term: attribution.term,
+    // Presence only — the IDs themselves never leave the server.
+    metaClick: Boolean(attribution.fbclid),
+    googleClick: Boolean(attribution.gclid),
+    landingPage: attribution.landingPage,
+    referrer: attribution.referrer,
+    capturedAt: iso(attribution.capturedAt),
+  };
 }
 
 export function toOrderDTO(order: LeanOrder): OrderDTO {

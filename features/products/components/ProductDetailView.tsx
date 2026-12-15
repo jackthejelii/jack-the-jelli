@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AppLink from "@/components/layout/AppLink";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import MobileBuyBar from "@/features/products/components/MobileBuyBar";
 import ProductGallery from "@/features/products/components/ProductGallery";
 import ProductSpecList from "@/features/products/components/ProductSpecList";
 import { formatPrice } from "@/features/products/lib/format";
+import { trackViewContent } from "@/features/tracking/lib/track";
 import type {
   ProductDetail,
   ProductDetailVariant,
@@ -74,6 +75,20 @@ export default function ProductDetailView({
   const [selectedId, setSelectedId] = useState(
     () => defaultVariant(product.variants)?.id ?? "",
   );
+  // One ViewContent per product page. Keyed on the product, not the swatch:
+  // changing colour is not viewing another product. The ref absorbs
+  // StrictMode's dev double-invoke.
+  const viewTracked = useRef<string | null>(null);
+  useEffect(() => {
+    if (viewTracked.current === product.id) return;
+    viewTracked.current = product.id;
+    trackViewContent({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+    });
+  }, [product.id, product.name, product.price]);
+
   const selected =
     product.variants.find((colorway) => colorway.id === selectedId) ??
     product.variants[0];

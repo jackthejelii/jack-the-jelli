@@ -11,12 +11,13 @@ import {
   type AdminSettableStatus,
 } from "@/features/orders/lib/order-status";
 import {
+  toAttributionDTO,
   toOrderDTO,
   toOrderSummaryDTO,
   type LeanOrder,
 } from "@/features/orders/lib/orders";
 import type {
-  OrderDTO,
+  AdminOrderDTO,
   OrderSummaryDTO,
 } from "@/features/orders/lib/order-types";
 
@@ -144,7 +145,7 @@ export async function getOrders({
  */
 export async function getOrderByNumber(
   orderNumber: string,
-): Promise<OrderDTO | null> {
+): Promise<AdminOrderDTO | null> {
   // Next has already decoded the route param; decoding again would throw a
   // URIError on a crafted path and turn a 404 into a 500.
   const normalised = orderNumber.trim().toUpperCase();
@@ -157,5 +158,11 @@ export async function getOrderByNumber(
     status: { $in: ADMIN_VISIBLE_STATUSES },
   }).lean<LeanOrder | null>();
 
-  return order ? toOrderDTO(order) : null;
+  if (!order) return null;
+  // Attribution is mapped here only, never in toOrderDTO: the customer-facing
+  // reads share that mapper and have no use for campaign tags.
+  return {
+    ...toOrderDTO(order),
+    attribution: toAttributionDTO(order.attribution),
+  };
 }

@@ -14,10 +14,14 @@ export function proxy(request: NextRequest) {
   // Without this the sign-in always lands on the homepage, so a deep link to
   // /admin/products/<id> silently loses its destination. Read back through
   // safeRedirectPath on the login page — never trusted as-is.
-  loginUrl.searchParams.set(
-    "redirect",
-    `${request.nextUrl.pathname}${request.nextUrl.search}`,
-  );
+  //
+  // Admin paths keep the pathname only: /admin/orders?q= and
+  // /admin/customers?q= carry a customer's phone or email, and /login is a
+  // tracked page whose full URL the Meta Pixel reads. Same rule as
+  // lib/auth-guard.ts, which only ever passes pathnames.
+  const { pathname, search } = request.nextUrl;
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  loginUrl.searchParams.set("redirect", isAdmin ? pathname : pathname + search);
   return NextResponse.redirect(loginUrl);
 }
 

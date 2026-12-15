@@ -47,6 +47,25 @@ export interface OrderStatusEntryDTO {
   note?: string;
 }
 
+/**
+ * Where the order came from. The raw Meta/Google click IDs stay on the server
+ * (they exist for the Conversions API) — the DTO only says whether there was
+ * one, which is all the admin "Source" panel shows.
+ */
+export interface OrderAttributionDTO {
+  source?: string;
+  medium?: string;
+  campaign?: string;
+  content?: string;
+  term?: string;
+  metaClick: boolean;
+  googleClick: boolean;
+  landingPage?: string;
+  referrer?: string;
+  /** ISO string. */
+  capturedAt?: string;
+}
+
 export interface OrderDTO {
   id: string;
   orderNumber: string;
@@ -75,6 +94,16 @@ export interface OrderDTO {
   statusHistory: OrderStatusEntryDTO[];
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * The admin order page's view. Campaign tags are back-office information, so
+ * they ride only on this type — customer-facing reads (/checkout/success,
+ * /track, /register, /my-orders) return a plain OrderDTO without them.
+ */
+export interface AdminOrderDTO extends OrderDTO {
+  /** Absent on direct orders and on orders placed before it was recorded. */
+  attribution?: OrderAttributionDTO;
 }
 
 /** Everything the admin list and /my-orders row need, and nothing more. */

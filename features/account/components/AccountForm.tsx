@@ -113,6 +113,9 @@ export default function AccountForm({
 
   return (
     <form
+      // Before hydration a click submits natively, and the default GET would
+      // put every field, passwords included, into the URL (and analytics).
+      method="post"
       onSubmit={handleSubmit}
       className="mx-auto grid w-full max-w-5xl gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-16"
     >

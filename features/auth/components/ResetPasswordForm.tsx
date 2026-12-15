@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { toConnectionError } from "@/features/auth/lib/connection-error";
 import {
   AuthHeader,
   CtaArrow,
@@ -69,10 +70,12 @@ export default function ResetPasswordForm({
     }
 
     setIsPending(true);
-    const { error: resetError } = await authClient.resetPassword({
-      newPassword,
-      token,
-    });
+    const { error: resetError } = await authClient
+      .resetPassword({
+        newPassword,
+        token,
+      })
+      .catch(toConnectionError);
     setIsPending(false);
 
     if (resetError) {
@@ -96,6 +99,9 @@ export default function ResetPasswordForm({
 
   return (
     <form
+      // Before hydration a click submits natively, and the default GET would
+      // put every field, passwords included, into the URL (and analytics).
+      method="post"
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-10"
     >

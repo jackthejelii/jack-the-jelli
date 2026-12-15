@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import "./globals.css";
 import RouteProgress from "@/components/layout/RouteProgress";
 import SmoothScroll from "@/components/layout/SmoothScroll";
 import { Toaster } from "@/components/ui/sonner";
+import AttributionCapture from "@/features/tracking/components/AttributionCapture";
+import TrackingRoot from "@/features/tracking/components/TrackingRoot";
 import { bodyFont, inter, titleFont } from "@/lib/fonts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -75,12 +78,24 @@ export default function RootLayout({
         {/* Mounted at the root, above every route group, so one bar serves the
             storefront, the auth pages and /admin alike. */}
         <RouteProgress />
+        {/* Meta Pixel + GA4: loads them once and sends one page view per
+            route. useSearchParams needs this Suspense boundary under
+            cacheComponents; it renders nothing, so the fallback is empty. */}
+        <Suspense fallback={null}>
+          <TrackingRoot />
+        </Suspense>
         {/* Lenis smooth scroll. Renders nothing and binds to the window, so it
             covers every route group. It runs at every OS motion setting — the
             reduced-motion opt-out was removed with the rest of the project's
             reduced-motion handling (see the note in app/globals.css). */}
         <SmoothScroll />
         <Toaster />
+        {/* Saves the arrival link's campaign tags for the order form. Reads
+            only window.location on mount; the Suspense boundary keeps it out
+            of the prerendered shell under cacheComponents. */}
+        <Suspense fallback={null}>
+          <AttributionCapture />
+        </Suspense>
       </body>
     </html>
   );

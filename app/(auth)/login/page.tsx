@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 interface LoginPageProps {
   searchParams: Promise<{
     error?: string;
-    redirect?: string;
+    redirect?: string | string[];
     reset?: string;
   }>;
 }

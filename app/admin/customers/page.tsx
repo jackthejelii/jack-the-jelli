@@ -17,6 +17,7 @@ import { USER_ROLES, type UserRole } from "@/features/admin/lib/roles";
 import { formatBdPhone, normalizeBdPhone } from "@/features/orders/lib/phone";
 import { formatPrice } from "@/features/products/lib/format";
 import { requireAdmin } from "@/lib/auth-guard";
+import { firstParam } from "@/lib/search-params";
 
 const TABLE_HEADERS = [
   "Customer",
@@ -29,7 +30,11 @@ const TABLE_HEADERS = [
 ] as const;
 
 interface AdminCustomersProps {
-  searchParams: Promise<{ q?: string; role?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    role?: string | string[];
+    page?: string | string[];
+  }>;
 }
 
 function formatDate(iso: string) {
@@ -55,7 +60,12 @@ export default async function AdminCustomersPage({
   // The layout already guards this route; called again here for the signed-in
   // admin's own id, which decides whose role select is locked.
   const admin = await requireAdmin("/admin/customers");
-  const params = await searchParams;
+  const raw = await searchParams;
+  const params = {
+    q: firstParam(raw.q),
+    role: firstParam(raw.role),
+    page: firstParam(raw.page),
+  };
 
   // Anything unrecognised is dropped rather than passed to Mongo.
   const role = USER_ROLES.find(

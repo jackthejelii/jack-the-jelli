@@ -67,7 +67,7 @@ export default defineConfig({
 
       // Runtime configuration. All declared as secrets so no value lives in
       // this file: locally they are read from .env.local, in production they
-      // are set once per name with `npx cf workers secret put <NAME>`.
+      // are set once per name in the dashboard (marketing/env-vars.md).
       // (NEXT_PUBLIC_* are also inlined into the browser bundle at build time
       // from the build environment.)
       MONGODB_URI: bindings.secret(),
@@ -86,6 +86,12 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       DEV_INBOX: bindings.secret(),
+      // Meta Conversions API token (server-side Purchase, see
+      // features/tracking/lib/meta-capi.ts). Generated in Meta Events Manager
+      // and set in the dashboard. A declared secret must exist before a deploy:
+      // to ship without the token, remove this line and CAPI sends nothing.
+      // META_TEST_EVENT_CODE is deliberately not declared: local testing only.
+      META_CAPI_ACCESS_TOKEN: bindings.secret(),
     },
   })),
 });
