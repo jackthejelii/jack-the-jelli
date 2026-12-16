@@ -164,5 +164,6 @@ export async function getOrderByNumber(
   return {
     ...toOrderDTO(order),
     attribution: toAttributionDTO(order.attribution),
+    stockReturned: Boolean(order.stockRestoredAt),
   };
 }

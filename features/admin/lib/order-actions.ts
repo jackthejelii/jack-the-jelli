@@ -2,6 +2,7 @@
 
 import { type ClientSession } from "mongoose";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth-guard";
 import { connectDB } from "@/lib/db";
@@ -487,6 +488,91 @@ export async function returnOrder(
       ? "Order returned and stock restored."
       : "Order returned. Stock left unchanged.",
   };
+}
+
+/**
+ * Erase an order for good, whatever its status.
+ *
+ * Unlike cancelling, nothing survives: the document is the order's only record,
+ * so it leaves the list, the reports, /track and /my-orders together. Meant for
+ * test and fake orders; a real one that fell through should be cancelled.
+ *
+ * Whether the units rejoin stock is the operator's call, as in returnOrder. The
+ * deleted document itself says whether they were already given back, so a dialog
+ * left open while someone else cancelled the order can't restore them twice.
+ * Delete and restore share a transaction: with the order gone there would be
+ * nothing left to retry a failed restore from.
+ */
+export async function deleteOrder(
+  _prevState: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  await requireAdmin();
+
+  const parsed = orderNumberSchema.safeParse({
+    orderNumber: formData.get("orderNumber"),
+  });
+  if (!parsed.success) {
+    return { ok: false, message: "That order no longer exists." };
+  }
+
+  const { orderNumber } = parsed.data;
+  const restock = formData.get("restock") === "on";
+
+  let deleted = false;
+  /** Whether the restore brought a sold-out colourway back. */
+  let restockedSoldOut = false;
+  /** Products whose stock the committed restore raised; empty without one. */
+  let restockedProducts: IOrderItem["product"][] = [];
+
+  try {
+    const mongooseInstance = await connectDB();
+    const dbSession = await mongooseInstance.startSession();
+
+    try {
+      await dbSession.withTransaction(async () => {
+        // Reset per attempt: withTransaction may re-run this callback.
+        deleted = false;
+        restockedSoldOut = false;
+        restockedProducts = [];
+
+        // Draft is excluded: it is a checkout in flight, and deleting it would
+        // strand that checkout's commit and rollback. releaseStaleDrafts owns it.
+        const order = await Order.findOneAndDelete(
+          { orderNumber, status: { $ne: "Draft" } },
+          { session: dbSession },
+        ).lean<{ items: IOrderItem[]; stockRestoredAt?: Date | null } | null>();
+
+        if (!order) return;
+        deleted = true;
+
+        if (restock && !order.stockRestoredAt && order.items.length > 0) {
+          restockedSoldOut = await restoreStock(order.items, dbSession);
+          restockedProducts = order.items.map((item) => item.product);
+        }
+      });
+    } finally {
+      await dbSession.endSession();
+    }
+  } catch (error) {
+    console.error("deleteOrder failed", error);
+    return { ok: false, message: "Something went wrong deleting this order." };
+  }
+
+  if (!deleted) {
+    return { ok: false, message: "That order no longer exists." };
+  }
+
+  revalidateOrder(orderNumber);
+  // Order counts and lifetime value are read from the orders themselves.
+  revalidatePath("/admin/customers");
+  if (restockedProducts.length > 0) revalidatePath("/collection");
+  if (restockedSoldOut) revalidateSoldOutBadges();
+  expireProductPages(restockedProducts);
+
+  // The page this was submitted from no longer exists. redirect() throws by
+  // design, so it stays outside the try/catch.
+  redirect("/admin/orders");
 }
 
 /**

@@ -318,6 +318,9 @@ leaks daily order volume. Uniqueness comes from the unique index plus 5 retries.
   back are a **Return**, and Return is the transition that asks whether the stock
   is still sellable.
 - Cancel and return restore stock exactly once, guarded by `stockRestoredAt`.
+- An admin can permanently delete an order in any status from its detail page
+  (`deleteOrder`). The document is gone from reports and tracking too. Returning
+  its units to stock is a checkbox, ignored if they were already given back.
 - Payment status (`pending / collected / refunded / failed`) is set by hand and
   no longer follows the delivery timeline; `paymentUpdatedAt` records when.
 

@@ -188,8 +188,7 @@ async function hardDeleteCustomer(userId: string, email: string) {
 /**
  * Permanently delete a customer account.
  *
- * There is no soft delete and no restore path — this is the one destructive
- * action in the admin panel. What makes it safe is that an order snapshots its
+ * There is no soft delete and no restore path. What makes it safe is that an order snapshots its
  * customer's name, phone and full address as literal values at checkout
  * (models/Order.ts), so it stays a complete record for returns and courier
  * disputes long after the account behind it is gone.

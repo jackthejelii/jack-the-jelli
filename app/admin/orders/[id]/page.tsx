@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import DeleteOrderDialog from "@/features/admin/components/DeleteOrderDialog";
 import OrderAttributionPanel from "@/features/admin/components/OrderAttributionPanel";
 import OrderCustomerPanel from "@/features/admin/components/OrderCustomerPanel";
 import OrderHistoryPanel from "@/features/admin/components/OrderHistoryPanel";
@@ -103,6 +104,19 @@ export default async function AdminOrderDetailPage({
           <OrderAttributionPanel attribution={order.attribution} />
 
           <OrderHistoryPanel history={order.statusHistory} />
+
+          <OrderPanel title="Delete Order">
+            <p className="text-muted-foreground text-sm">
+              For test or fake orders. To keep a record, cancel the order
+              instead.
+            </p>
+            <DeleteOrderDialog
+              orderNumber={order.orderNumber}
+              status={order.status}
+              unitCount={unitCount}
+              stockReturned={order.stockReturned}
+            />
+          </OrderPanel>
         </div>
 
         <div className="lg:col-span-8">
