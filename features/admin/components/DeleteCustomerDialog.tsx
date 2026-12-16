@@ -20,7 +20,7 @@ import { deleteCustomer } from "@/features/admin/lib/customer-actions";
 /**
  * The delete control for one row of the customer register.
  *
- * The one destructive action in the admin panel, so the dialog spells out both
+ * Permanent, so the dialog spells out both
  * halves of what happens: the account goes for good, and the orders don't. An
  * admin who deletes someone needs to know their order history is still there
  * before they click, not after.

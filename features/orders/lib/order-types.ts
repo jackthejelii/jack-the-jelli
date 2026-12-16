@@ -104,6 +104,8 @@ export interface OrderDTO {
 export interface AdminOrderDTO extends OrderDTO {
   /** Absent on direct orders and on orders placed before it was recorded. */
   attribution?: OrderAttributionDTO;
+  /** The units were already given back, by a cancel or a restocking return. */
+  stockReturned: boolean;
 }
 
 /** Everything the admin list and /my-orders row need, and nothing more. */
