@@ -64,7 +64,10 @@ export function initTracking(): void {
   if (!isTrackingHost()) return;
   if (META_PIXEL_ID) loadMetaPixel(META_PIXEL_ID);
   if (GA_MEASUREMENT_ID) {
-    loadGa4(GA_MEASUREMENT_ID, isDebug());
+    loadGa4(GA_MEASUREMENT_ID, isDebug(), {
+      page_location: trimmedLocation(),
+      page_referrer: currentReferrer(),
+    });
     // emit() runs this before every event. On a fresh document a child's
     // effect (view_item, purchase) fires before TrackingRoot's first
     // trackPageView, so without this the first GA4 event would carry gtag's
