@@ -39,8 +39,18 @@ function injectScript(src: string): void {
  * gtag.js with automatic page views off: page_view is sent by hand from the
  * one route listener in TrackingRoot, so client-side navigations are counted
  * once each with the right title. `debug_mode` routes events to DebugView.
+ *
+ * `send_page_view: false` must be `set` before `config`, not only passed to
+ * it: gtag.js sends its own page_view as it starts up and ignores the flag on
+ * `config` (observed 2026-12-16). `initialFields` (trimmed page_location and
+ * page_referrer) go in the same call, so that nothing gtag sends on its own
+ * can carry the raw URL.
  */
-export function loadGa4(measurementId: string, debug: boolean): void {
+export function loadGa4(
+  measurementId: string,
+  debug: boolean,
+  initialFields: { page_location: string; page_referrer: string },
+): void {
   if (ga4Loaded) return;
   ga4Loaded = true;
 
@@ -57,6 +67,7 @@ export function loadGa4(measurementId: string, debug: boolean): void {
   injectScript(
     `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`,
   );
+  window.gtag("set", { ...initialFields, send_page_view: false });
   window.gtag("js", new Date());
   window.gtag("config", measurementId, {
     send_page_view: false,
