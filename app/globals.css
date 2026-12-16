@@ -210,10 +210,16 @@
 
    Turned on by rendering an empty `<div className="theme-chrome contents" />`
    marker in a route group's layout — the (home), (storefront) and (auth)
-   layouts do. It is matched as
-   `body:has(.theme-chrome)` as well as on the element itself so the tokens
+   layouts do. It is matched
+   through `body:has(…)` as well as on the element itself so the tokens
    reach Radix portals (cart sheet, dropdowns, dialogs, toasts), which mount
-   on <body> outside the layout. /admin has no marker, so it stays light. */
+   on <body> outside the layout. /admin has no marker, so it stays light.
+
+   Hidden markers don't count. After a client-side navigation the previous
+   page stays mounted, hidden by an inline `display: none` (React Activity,
+   from cacheComponents), and :has() still matches inside it. Without the
+   :not(), leaving the storefront for /admin painted the dashboard black until
+   a refresh. */
 :root {
   --chrome-irid: linear-gradient(
     100deg,
@@ -227,7 +233,9 @@
   );
 }
 
-body:has(.theme-chrome),
+body:has(
+  .theme-chrome:not([style*="display: none"], [style*="display: none"] *)
+),
 .theme-chrome {
   color-scheme: dark;
 
@@ -268,7 +276,10 @@ body:has(.theme-chrome),
    In the base layer so a filter utility on a particular logo (the homepage
    hero adds a drop shadow) still wins. */
 @layer base {
-  body:has(.theme-chrome) [data-logo] {
+  body:has(
+      .theme-chrome:not([style*="display: none"], [style*="display: none"] *)
+    )
+    [data-logo] {
     filter: invert(1);
   }
 }
