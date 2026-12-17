@@ -430,7 +430,7 @@ export default function CheckoutView({
         <input type="hidden" name="expectedTotal" value={shownTotal} />
 
         <header className="mb-12 md:mb-16">
-          <h1 className="chrome-display text-[clamp(3rem,9vw,8rem)]">
+          <h1 className="chrome-display text-[clamp(min(11vw,3rem),9vw,8rem)]">
             Check<span className="chrome-irid-text">out</span>
           </h1>
           <p className="font-plain text-on-surface-variant mt-5 max-w-md text-[15px] leading-relaxed">
