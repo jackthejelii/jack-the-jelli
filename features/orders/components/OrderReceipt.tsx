@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { discountLabel } from "@/features/checkout/lib/discount";
 import { formatPrice } from "@/features/products/lib/format";
 import { formatBdPhone } from "@/features/orders/lib/phone";
 import type { OrderDTO } from "@/features/orders/lib/order-types";
@@ -61,6 +62,17 @@ export default function OrderReceipt({ order }: { order: OrderDTO }) {
             {formatPrice(order.subtotal)}
           </dd>
         </div>
+        {order.discount && (
+          <div className="flex items-baseline justify-between gap-4">
+            {/* Codes are case-sensitive: never uppercase this label. */}
+            <dt className="min-w-0 text-[14px] [overflow-wrap:anywhere] text-white/65">
+              {discountLabel(order.discount)}
+            </dt>
+            <dd className="text-foreground shrink-0 text-[14px] tabular-nums">
+              −{formatPrice(order.discount.amount)}
+            </dd>
+          </div>
+        )}
         <div className="flex items-baseline justify-between">
           <dt className="text-[14px] text-white/65">Delivery</dt>
           <dd className="text-foreground text-[14px] tabular-nums">

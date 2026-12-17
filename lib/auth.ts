@@ -1,10 +1,18 @@
 import { ObjectId, type Db, type MongoClient } from "mongodb";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { getCookieCache } from "better-auth/cookies";
+import { emailOTP } from "better-auth/plugins/email-otp";
 import { currentClient } from "@/lib/db";
-import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/email";
+import { sendPasswordResetEmail, sendVerificationCodeEmail } from "@/lib/email";
+import { createRateLimiter } from "@/lib/rate-limit";
 import { getUsersCollection } from "@/lib/users";
+import {
+  VERIFICATION_CODE_ATTEMPTS,
+  VERIFICATION_CODE_LENGTH,
+  VERIFICATION_CODE_MINUTES,
+} from "@/features/auth/lib/verification-code";
 import { claimGuestOrders } from "@/features/orders/lib/orders";
 
 /**
@@ -33,6 +41,60 @@ const client = forwardTo(() => currentClient() as MongoClient);
 const db = forwardTo(() => (currentClient() as MongoClient).db() as Db);
 
 const SESSION_COOKIE_CACHE_SECONDS = 5 * 60;
+
+/**
+ * Everything the email-otp plugin mounts except /email-otp/verify-email. The
+ * code proves an address once, after sign-up; it must never become a way to
+ * log in, reset a password or change an email.
+ *
+ * - send-verification-otp would mail a code to an already verified account,
+ *   and verify-email turns any valid code into a session: passwordless login
+ *   by another name. Codes are requested through Better Auth's own
+ *   /send-verification-email, which skips verified addresses.
+ * - check-verification-otp answers USER_NOT_FOUND for unknown addresses.
+ */
+const DISABLED_OTP_PATHS = [
+  "/email-otp/send-verification-otp",
+  "/email-otp/check-verification-otp",
+  "/sign-in/email-otp",
+  "/email-otp/request-password-reset",
+  "/forget-password/email-otp",
+  "/email-otp/reset-password",
+  "/email-otp/request-email-change",
+  "/email-otp/change-email",
+];
+
+/**
+ * Codes per address, whoever is asking. The per-IP limits below are loose
+ * because customers share carrier IPs; this is what stops an inbox being
+ * flooded, and what keeps guessing hopeless (a handful of codes, a few tries
+ * each, against a million combinations).
+ */
+const codeRequestLimited = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 6,
+});
+
+const CODE_REQUEST_PATHS = new Set([
+  "/sign-up/email",
+  "/send-verification-email",
+]);
+
+/**
+ * How a verification in progress stores the password sent with its code.
+ * Filled by the before hook, which can read the body, and used by
+ * beforeEmailVerification, which runs once the code has proved right but
+ * before the address counts as verified. Keyed by the request both are given.
+ */
+const passwordSetters = new WeakMap<
+  Request,
+  (userId: string) => Promise<void>
+>();
+
+function bodyEmail(body: unknown): string | null {
+  const email = (body as { email?: unknown } | undefined)?.email;
+  return typeof email === "string" ? email.trim().toLowerCase() : null;
+}
 
 export const auth = betterAuth({
   // Passing { client } (not just the Db) lets the adapter run transactions
@@ -69,9 +131,160 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
-      await sendVerificationEmail(user.email, url);
+    // Anyone can sign up with anyone's address, so the password stored before
+    // this point proves nothing about the inbox's owner. The one that survives
+    // is the one typed by whoever entered the code. Throwing leaves the
+    // address unverified.
+    beforeEmailVerification: async (user, request) => {
+      const setPassword = request && passwordSetters.get(request);
+      if (!setPassword || user.emailVerified) {
+        throw new APIError("BAD_REQUEST", { message: "Invalid OTP" });
+      }
+      await setPassword(user.id);
     },
+    // No sendVerificationEmail here: the emailOTP plugin supplies it, and one
+    // set here would win over the plugin's and bring the link back.
+  },
+  plugins: [
+    emailOTP({
+      overrideDefaultEmailVerification: true,
+      otpLength: VERIFICATION_CODE_LENGTH,
+      expiresIn: VERIFICATION_CODE_MINUTES * 60,
+      allowedAttempts: VERIFICATION_CODE_ATTEMPTS,
+      storeOTP: "hashed",
+      disableSignUp: true,
+      // Second lock behind DISABLED_OTP_PATHS: runs before a code is stored,
+      // so a code for anything but verification can't exist at all.
+      generateOTP: ({ type }) => {
+        if (type !== "email-verification") {
+          throw new APIError("BAD_REQUEST", { message: "Invalid code type" });
+        }
+        return undefined; // falls back to the plugin's own generator
+      },
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "email-verification") return;
+        await sendVerificationCodeEmail(email, otp);
+      },
+    }),
+  ],
+  disabledPaths: DISABLED_OTP_PATHS,
+  advanced: {
+    ipAddress: {
+      // Cloudflare sets cf-connecting-ip itself and a visitor can't forge it.
+      // x-forwarded-for alone is not enough: a forged one arrives with two
+      // addresses, Better Auth then gives up, and everyone in that position
+      // shares a single rate-limit bucket. It stays as the fallback for
+      // running outside Cloudflare.
+      ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"],
+    },
+  },
+  rateLimit: {
+    customRules: {
+      // The default for both is 3 a minute per IP. Bangladeshi carriers put
+      // many phones behind one address, so a few customers signing up at once
+      // would lock each other out. The real brakes are per code
+      // (allowedAttempts) and per address (codeRequestLimited).
+      "/email-otp/verify-email": { window: 60, max: 20 },
+      "/send-verification-email": { window: 60, max: 10 },
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // Links mailed before codes replaced them. They carry no password, so
+      // they can't verify anything now; the page asks for a code instead.
+      if (ctx.path === "/verify-email") {
+        throw ctx.redirect("/verify-email?error=link_replaced");
+      }
+
+      if (ctx.path === "/email-otp/verify-email") {
+        // Checked before the code is looked at, so a refusal here says nothing
+        // about the address and doesn't use up a try.
+        const password = (ctx.body as { password?: unknown } | undefined)
+          ?.password;
+        const { minPasswordLength, maxPasswordLength } =
+          ctx.context.password.config;
+        if (
+          !ctx.request ||
+          typeof password !== "string" ||
+          password.length < minPasswordLength ||
+          password.length > maxPasswordLength
+        ) {
+          throw new APIError("BAD_REQUEST", {
+            code: "INVALID_PASSWORD",
+            message: `Enter a password of ${minPasswordLength} to ${maxPasswordLength} characters.`,
+          });
+        }
+        passwordSetters.set(ctx.request, async (userId) => {
+          const hash = await ctx.context.password.hash(password);
+          await ctx.context.internalAdapter.updatePassword(userId, hash);
+        });
+        return;
+      }
+
+      if (!CODE_REQUEST_PATHS.has(ctx.path)) return;
+      const email = bodyEmail(ctx.body);
+      // Counted whether or not the address has an account, so it reveals
+      // nothing about which do.
+      if (email && codeRequestLimited(email)) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Too many requests. Please try again later.",
+        });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      // Only an address with a live code can answer "expired" or "too many
+      // attempts", and sign-up sends no code to a registered address. Sign up,
+      // guess four times, and the difference would say which it was. Every
+      // refusal therefore looks like a plain wrong code; the form works out
+      // the more helpful message from its own clock and count. A Response,
+      // because a thrown error would keep the original status.
+      if (
+        ctx.path === "/email-otp/verify-email" &&
+        ctx.context.returned instanceof APIError
+      ) {
+        return Response.json(
+          { code: "INVALID_OTP", message: "Invalid OTP" },
+          { status: 400 },
+        );
+      }
+
+      if (ctx.path === "/sign-up/email") {
+        const returned = ctx.context.returned as
+          { user?: { id?: string } } | undefined;
+        const email = bodyEmail(ctx.body);
+        if (!returned?.user?.id || !email) return;
+
+        const existing =
+          await ctx.context.internalAdapter.findUserByEmail(email);
+        // A brand-new account comes back with its real id; for an existing
+        // address the id is made up.
+        if (
+          existing &&
+          existing.user.id !== returned.user.id &&
+          !existing.user.emailVerified
+        ) {
+          // Signing up again before entering the first code (a closed popup, a
+          // lost email). Better Auth answers as if it worked but keeps the old
+          // password and sends nothing. Send a code, and store the password
+          // just typed so that logging in with it leads to the code step. Not
+          // a security measure: see beforeEmailVerification for that.
+          const hash = await ctx.context.password.hash(ctx.body.password);
+          await ctx.context.internalAdapter.updatePassword(
+            existing.user.id,
+            hash,
+          );
+          await ctx.context.options.emailVerification?.sendVerificationEmail?.(
+            { user: existing.user, url: "", token: "" },
+            ctx.request,
+          );
+        }
+
+        // Better Auth's stand-in user for a registered address is not shaped
+        // like a real new one (the id format and the empty fields differ), so
+        // the body alone would tell them apart. Nothing here needs it.
+        return { token: null, user: null };
+      }
+    }),
   },
   account: {
     accountLinking: { enabled: false }, // manual linking only — see docs/archive/AUTH_IMPLEMENTATION_PLAN.md §3.2

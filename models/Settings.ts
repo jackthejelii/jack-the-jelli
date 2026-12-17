@@ -1,5 +1,9 @@
 import { Schema } from "mongoose";
 import { defineModel } from "@/lib/db";
+import {
+  MAX_DISCOUNT_PERCENT,
+  MIN_DISCOUNT_PERCENT,
+} from "@/features/checkout/lib/discount";
 
 /**
  * The shop's own settings — the handful of facts the owner has to be able to
@@ -34,6 +38,12 @@ export interface ISettings {
   /** The courier window quoted at checkout, in the FAQ and on /shipping. */
   deliveryDaysMin?: number;
   deliveryDaysMax?: number;
+
+  // ── Member discount ───────────────────────────────────────────────────
+  /** Whether signed-in customers get a discount at checkout. */
+  memberDiscountEnabled?: boolean;
+  /** Whole percent off the product subtotal. */
+  memberDiscountPercent?: number;
 
   // ── Store ─────────────────────────────────────────────────────────────
   /** Published on the legal pages and used as Reply-To. */
@@ -87,6 +97,13 @@ const settingsSchema = new Schema<ISettings>(
     freeDeliveryThreshold: { type: Number, min: 0 },
     deliveryDaysMin: { type: Number, min: 0 },
     deliveryDaysMax: { type: Number, min: 0 },
+
+    memberDiscountEnabled: { type: Boolean },
+    memberDiscountPercent: {
+      type: Number,
+      min: MIN_DISCOUNT_PERCENT,
+      max: MAX_DISCOUNT_PERCENT,
+    },
 
     contactEmail: { type: String, trim: true, lowercase: true, maxlength: 200 },
     contactPhone: { type: String, trim: true, maxlength: 32 },

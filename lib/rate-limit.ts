@@ -58,13 +58,16 @@ export function createRateLimiter({
 }
 
 /**
- * The bucket a request is counted against. Behind no proxy (local dev) every
+ * The bucket a request is counted against. Cloudflare sets cf-connecting-ip
+ * itself, so a visitor can't forge it to get a fresh bucket; the others are for
+ * running anywhere else. Behind no proxy (local dev) every
  * caller collapses into "unknown" and shares one bucket — acceptable for a
  * best-effort brake.
  */
 export async function clientKey(): Promise<string> {
   const headerList = await headers();
   return (
+    headerList.get("cf-connecting-ip") ??
     headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     headerList.get("x-real-ip") ??
     "unknown"

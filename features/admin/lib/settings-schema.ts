@@ -1,9 +1,13 @@
 import { z } from "zod";
 
+import {
+  MAX_DISCOUNT_PERCENT,
+  MIN_DISCOUNT_PERCENT,
+} from "@/features/checkout/lib/discount";
 import { normalizeBdPhone } from "@/features/orders/lib/phone";
 
 /**
- * Validation for the four settings forms.
+ * Validation for the five settings forms.
  *
  * Client-safe on purpose — the form components import the field-name lists
  * from here so `collectValues` echoes back exactly the inputs that exist, and
@@ -83,6 +87,22 @@ export const deliverySettingsSchema = z
     path: ["deliveryDaysMax"],
     message: "The slowest day cannot be earlier than the fastest",
   });
+
+// ── Discounts ───────────────────────────────────────────────────────────
+
+export const DISCOUNT_FIELDS = [
+  "memberDiscountEnabled",
+  "memberDiscountPercent",
+] as const;
+
+export const discountSettingsSchema = z.object({
+  memberDiscountEnabled: switchBoolean,
+  memberDiscountPercent: wholeNumber(
+    "Percent",
+    MIN_DISCOUNT_PERCENT,
+    MAX_DISCOUNT_PERCENT,
+  ),
+});
 
 // ── Store ───────────────────────────────────────────────────────────────
 
@@ -166,6 +186,7 @@ export const availabilitySettingsSchema = z.object({
 });
 
 export type DeliverySettingsInput = z.infer<typeof deliverySettingsSchema>;
+export type DiscountSettingsInput = z.infer<typeof discountSettingsSchema>;
 export type StoreSettingsInput = z.infer<typeof storeSettingsSchema>;
 export type OperationsSettingsInput = z.infer<typeof operationsSettingsSchema>;
 export type AvailabilitySettingsInput = z.infer<
@@ -175,6 +196,7 @@ export type AvailabilitySettingsInput = z.infer<
 /** Every field name the settings page submits, for the `values` echo. */
 export const SETTINGS_VALUE_FIELDS = [
   ...DELIVERY_FIELDS,
+  ...DISCOUNT_FIELDS,
   ...STORE_FIELDS,
   ...OPERATIONS_FIELDS,
   ...AVAILABILITY_FIELDS,

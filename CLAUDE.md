@@ -46,7 +46,7 @@ Feature work happens on branches and reaches `main` through a PR. **Git and GitH
 - `lib/utils.ts` — `cn()` (clsx + tailwind-merge), the standard shadcn helper.
 - Path alias `@/*` maps to repo root (`tsconfig.json`), matching the `aliases` block in `components.json`.
 
-**The data layer is real — there is no mock data left anywhere.** `models/` holds four Mongoose models (`Product`, `Category`, `Order`, `Cart`, re-exported through `models/index.ts` so `ref:` strings always resolve). Query helpers live in `features/*/lib/*.ts` (e.g. `features/products/lib/products.ts` for the storefront, `features/admin/lib/{products,orders,customers}.ts` for the back-office) and mutations are Server Actions alongside them. `features/admin/lib/types.ts` now types real DTOs, not scaffolding.
+**The data layer is real — there is no mock data left anywhere.** `models/` holds seven Mongoose models (`Product`, `Category`, `Order`, `Cart`, `Coupon`, `Contact`, `Settings`, re-exported through `models/index.ts` so `ref:` strings always resolve). Query helpers live in `features/*/lib/*.ts` (e.g. `features/products/lib/products.ts` for the storefront, `features/admin/lib/{products,orders,customers}.ts` for the back-office) and mutations are Server Actions alongside them. `features/admin/lib/types.ts` now types real DTOs, not scaffolding.
 
 Two model-level traps worth knowing before you edit `models/`:
 
@@ -57,11 +57,12 @@ Two model-level traps worth knowing before you edit `models/`:
 
 **Auth runs on Better Auth**, configured once in `lib/auth.ts` and mounted at `app/api/auth/[...all]/route.ts`. Better Auth owns the `user`, `session`, `account`, and `verification` collections directly — there is no Mongoose `User` model, and `lib/users.ts` types the raw `user` collection for the one place that reads it.
 
-- Email/password requires a verified email before sign-in (`requireEmailVerification`), plus Google OAuth with `accountLinking` **disabled** — a Google sign-in against an existing password account is refused rather than linked.
+- Email/password requires a verified email before sign-in (`requireEmailVerification`). The address is verified with an emailed 6-digit code (the `emailOTP` plugin), not a link, once, after sign-up; the code is never a way to log in or reset a password. The password must be sent with the code and is the one the account keeps, so whoever else signed up with that address holds nothing — see `beforeEmailVerification` in `lib/auth.ts`.
+- Google OAuth with `accountLinking` **disabled** — a Google sign-in against an existing password account is refused rather than linked.
 - `role` is an `additionalFields` entry with `input: false`, so it can never be self-assigned through sign-up or `update-user`; grant admin through `updateUserRole` on `/admin/customers`, or by editing the document directly.
 - Public Server Actions (`placeOrder`, `lookupOrder`) carry in-process rate limiters from `lib/rate-limit.ts` — per instance, no Redis, and never the only defence on a route.
 - **Enforcement lives in `lib/auth-guard.ts`, not in `proxy.ts`.** The proxy does a cookie-presence redirect only (it can't reach the database), so every admin Server Action and route handler calls `requireAdmin()` as its first statement. Adding a privileged action means adding that call.
-- `lib/email.ts` sends via Resend, and outside production it only makes a real API call for `DEV_INBOX` — every other address gets its link written to the server log as `[email:dev] …` instead.
+- `lib/email.ts` sends via Resend, and outside production it only makes a real API call for `DEV_INBOX` — every other address gets its link or code written to the server log as `[email:dev] …` instead.
 
 **Design system:** "Quiet Luxury Editorial" — zero border-radius everywhere (`--radius-*` forced to `0` in `app/globals.css`), EB Garamond for display/headings and Inter for body text, loaded via `next/font/google` in `app/layout.tsx` as `--font-garamond` / `--font-inter`. Don't reach for those variables directly in components — `app/globals.css` maps them onto the Tailwind font utilities, so headings use **`font-serif`** (storefront) or **`font-heading`** (admin, auth, and shadcn dialog/sheet titles), both of which resolve to EB Garamond, and body text simply inherits Inter from `<body>`. Only weights 400 (both faces) and 600 (Inter, for the tracked uppercase `label-caps` style) are loaded; `font-medium` has no 500 to resolve to and is a no-op. The shipped pages are now the reference for the visual language — match what's in `app/` and `features/`, since the original design specs are gone. Tailwind v4 is configured entirely in CSS (`@theme inline` block in `app/globals.css`) — there is no `tailwind.config.ts`.
 

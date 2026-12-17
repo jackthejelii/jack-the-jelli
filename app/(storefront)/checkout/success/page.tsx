@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getSession } from "@/lib/auth-guard";
 import { firstParam } from "@/lib/search-params";
+import { getMemberDiscountPercent, getSettings } from "@/lib/settings";
 import { hasReceiptFor } from "@/features/checkout/lib/receipt";
 import ClearCartOnMount from "@/features/checkout/components/ClearCartOnMount";
 import TrackPurchase from "@/features/tracking/components/TrackPurchase";
@@ -85,18 +86,30 @@ export default async function CheckoutSuccessPage({
     );
   }
 
+  // Only the guest panel mentions it. getSettings() is a cached read, so this
+  // adds no request-time work to a page that is already dynamic.
+  const memberPercent = session
+    ? 0
+    : getMemberDiscountPercent(await getSettings());
+
   return (
     <div className="pt-28 pb-32 md:pt-32">
       {/* The cart is only emptied here — a rejected order has to leave it
           intact so the customer can fix a line and retry. */}
       <ClearCartOnMount orderNumber={order.orderNumber} />
       {/* Browser Purchase for the Pixel and GA4 — once per order, only soon
-          after placement. Product IDs, prices and colours only: nothing about
-          the customer is passed down. */}
+          after placement. Product IDs, prices, colours and the discount only:
+          nothing about the customer is passed down. */}
       <TrackPurchase
         orderNumber={order.orderNumber}
         placedAt={order.placedAt ?? order.createdAt}
         subtotal={order.subtotal}
+        discount={
+          order.discount && {
+            amount: order.discount.amount,
+            code: order.discount.code,
+          }
+        }
         deliveryFee={order.deliveryFee}
         items={order.items.map((item) => ({
           productId: item.productId,
@@ -217,6 +230,8 @@ export default async function CheckoutSuccessPage({
                 Create an account and this order comes with it, plus every
                 future one, under My Orders. Any email will do; the order is
                 carried across from this browser.
+                {memberPercent > 0 &&
+                  ` Log in before your next order and you get ${memberPercent}% off your pieces.`}
               </p>
             </div>
             <Link

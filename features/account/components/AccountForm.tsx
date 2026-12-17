@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, Loader2 } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -37,9 +38,6 @@ export default function AccountForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
-  const [resendState, setResendState] = useState<"idle" | "pending" | "sent">(
-    "idle",
-  );
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,28 +87,6 @@ export default function AccountForm({
     }
   }
 
-  async function handleResendVerification() {
-    // Both flows share formError, so a stale message from a failed save would
-    // otherwise sit above a resend that succeeded.
-    setFormError(null);
-    setResendState("pending");
-    try {
-      const { error } = await authClient.sendVerificationEmail({
-        email,
-        callbackURL: "/verify-email",
-      });
-      if (error) {
-        setResendState("idle");
-        setFormError(error.message ?? "Couldn't resend the email. Try again.");
-        return;
-      }
-      setResendState("sent");
-    } catch {
-      setResendState("idle");
-      setFormError("Couldn't reach the server. Check your connection.");
-    }
-  }
-
   return (
     <form
       // Before hydration a click submits natively, and the default GET would
@@ -146,22 +122,13 @@ export default function AccountForm({
                 >
                   Not verified
                 </span>
-                {resendState === "sent" ? (
-                  <span className="text-[13px] text-white/65">
-                    Verification email sent. Check your inbox.
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleResendVerification}
-                    disabled={resendState === "pending"}
-                    className="text-foreground text-[13px] underline underline-offset-4 disabled:opacity-50"
-                  >
-                    {resendState === "pending"
-                      ? "Sending…"
-                      : "Resend verification email"}
-                  </button>
-                )}
+                {/* /verify-email sends the code and has the field for it. */}
+                <Link
+                  href="/verify-email"
+                  className="text-foreground text-[13px] underline underline-offset-4"
+                >
+                  Verify your email
+                </Link>
               </>
             )}
           </div>

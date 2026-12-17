@@ -1,7 +1,7 @@
 /**
  * Checkout reads the session and then the `user` collection for the stored
  * phone, so there is a real gap before CheckoutView renders. Mirrors its
- * display header, the 7/5 split, the ruled numbered groups with their boxed
+ * display header, the 7/5 split, the member offer, the ruled numbered groups with their boxed
  * fields, and the summary panel.
  */
 const SUMMARY_LINES = 3;
@@ -20,6 +20,11 @@ export default function CheckoutLoading() {
 
       <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
+          <div className="chrome-panel mb-12 p-5">
+            <div className="chrome-skeleton h-5 w-48" />
+            <div className="chrome-skeleton mt-3 h-4 w-full" />
+            <div className="chrome-skeleton mt-4 h-12 w-full sm:w-56" />
+          </div>
           {[5, 4].map((fields, group) => (
             <div key={group} className={group > 0 ? "mt-16" : ""}>
               <div className="chrome-rule">
@@ -61,6 +66,9 @@ export default function CheckoutLoading() {
                 </div>
               ))}
             </div>
+
+            <div className="chrome-skeleton mt-6 h-3 w-28" />
+            <div className="border-border mt-2 h-12 w-full border" />
 
             <div className="mt-6 flex flex-col gap-3">
               <div className="chrome-skeleton h-4 w-full" />

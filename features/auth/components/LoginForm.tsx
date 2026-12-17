@@ -2,29 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { authClient } from "@/lib/auth-client";
-import { toConnectionError } from "@/features/auth/lib/connection-error";
+import { useEffect, useState } from "react";
+import EmailCodeForm from "@/features/auth/components/EmailCodeForm";
+import EmailLoginForm from "@/features/auth/components/EmailLoginForm";
 import GoogleButton from "@/features/auth/components/GoogleButton";
-import { loginSchema } from "@/features/auth/lib/auth-schema";
+import { finishSignIn } from "@/features/auth/lib/finish-sign-in";
+import { withRedirect } from "@/features/auth/lib/redirect";
 import {
   AuthDivider,
   AuthFooterRow,
   AuthHeader,
-  CtaArrow,
-  authAlertClassName,
   authBodyClassName,
-  authCtaClassName,
-  authInputClassName,
-  authLabelClassName,
   authLabelLinkClassName,
-  authLinkClassName,
   authMutedLabelClassName,
 } from "@/features/auth/components/auth-ui";
-
-type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 /**
  * Codes Better Auth's OAuth callback appends to errorCallbackURL, plus the
@@ -66,12 +57,6 @@ function oauthErrorMessage(code: string | undefined) {
   );
 }
 
-const ADMIN_PATH = /^\/admin(?:[/?#]|$)/;
-
-function isAdminPath(path: string) {
-  return ADMIN_PATH.test(path);
-}
-
 interface LoginFormProps {
   oauthError?: string;
   redirectTo: string;
@@ -84,196 +69,55 @@ export default function LoginForm({
   passwordReset,
 }: LoginFormProps) {
   const router = useRouter();
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(() =>
-    oauthErrorMessage(oauthError),
-  );
-  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
-  const [resendState, setResendState] = useState<"idle" | "pending" | "sent">(
-    "idle",
-  );
-  const [isPending, setIsPending] = useState(false);
+  const [pendingCode, setPendingCode] = useState<{
+    email: string;
+    password: string;
+    sendError: string | null;
+  } | null>(null);
+  const oauthMessage = oauthErrorMessage(oauthError);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError(null);
-    setUnverifiedEmail(null);
-    setResendState("idle");
+  // Next keeps a page you navigated away from mounted but hidden, and runs its
+  // effect cleanups. Without this, logging out later and coming back here
+  // would show the old code step.
+  useEffect(() => () => setPendingCode(null), []);
 
-    const formData = new FormData(event.currentTarget);
-    const parsed = loginSchema.safeParse({
-      email: formData.get("email"),
-      password: formData.get("password"),
-    });
-
-    if (!parsed.success) {
-      const fieldErrors: FieldErrors = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0] as keyof FieldErrors;
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      setErrors(fieldErrors);
-      return;
-    }
-
-    setErrors({});
-    setIsPending(true);
-
-    const { error } = await authClient.signIn
-      .email({
-        email: parsed.data.email,
-        password: parsed.data.password,
-      })
-      .catch(toConnectionError);
-
-    if (error) {
-      setIsPending(false);
-      if (error.code === "EMAIL_NOT_VERIFIED") {
-        setUnverifiedEmail(parsed.data.email);
-        setFormError(
-          "Verify your email before logging in. Check your inbox for the link we sent when you registered.",
-        );
-        return;
-      }
-      if (error.code === "INVALID_EMAIL_OR_PASSWORD") {
-        // Better Auth returns the same code whether the address is unknown or
-        // the password is wrong, so the message must stay ambiguous too —
-        // splitting it would turn this form into an account-existence oracle.
-        setFormError("That email and password don't match an account.");
-        return;
-      }
-      if (error.status === 429) {
-        setFormError("Too many attempts. Wait a moment and try again.");
-        return;
-      }
-      setFormError(error.message ?? "Log in failed. Please try again.");
-      return;
-    }
-
-    // /admin gets a full document load. A soft navigation would carry the
-    // Meta Pixel and gtag.js loaded on this (tracked) page into the whole
-    // admin session, where ?q= search URLs hold customer phones and emails.
-    // redirectTo is already narrowed to a same-origin path by
-    // safeRedirectPath, so assign() can't become an open redirect.
-    // The button stays disabled until the new document replaces this one,
-    // so a second click can't start another sign-in mid-load.
-    if (isAdminPath(redirectTo)) {
-      window.location.assign(redirectTo);
-      return;
-    }
-    setIsPending(false);
-    router.push(redirectTo);
-    router.refresh();
-  }
-
-  async function handleResend() {
-    if (!unverifiedEmail) return;
-    setResendState("pending");
-    const { error } = await authClient
-      .sendVerificationEmail({
-        email: unverifiedEmail,
-        callbackURL: "/verify-email",
-      })
-      .catch(toConnectionError);
-    if (error) {
-      setResendState("idle");
-      setFormError(
-        error.message ??
-          "Couldn't resend the email. Check your connection and try again.",
-      );
-      return;
-    }
-    setResendState("sent");
+  if (pendingCode) {
+    return (
+      <div className="flex w-full max-w-md flex-col gap-8">
+        <AuthHeader title="Check your email">
+          <p className={authBodyClassName}>
+            Verify your email once to finish logging in.
+          </p>
+        </AuthHeader>
+        <EmailCodeForm
+          email={pendingCode.email}
+          password={pendingCode.password}
+          initialError={pendingCode.sendError}
+          onVerified={() => finishSignIn(router, redirectTo)}
+          onChangeEmail={() => setPendingCode(null)}
+        />
+      </div>
+    );
   }
 
   return (
-    <form
-      // Before hydration a click submits natively, and the default GET would
-      // put every field, passwords included, into the URL (and analytics).
-      method="post"
-      onSubmit={handleSubmit}
-      className="flex w-full max-w-md flex-col gap-10"
-    >
+    <div className="flex w-full max-w-md flex-col gap-10">
       <AuthHeader title="Log in">
-        {passwordReset && !formError && (
+        {passwordReset && !oauthMessage && (
           <p className={authBodyClassName} aria-live="polite">
             Password updated. Log in with your new password.
           </p>
         )}
-        {formError && (
-          <p role="alert" className={authAlertClassName} aria-live="polite">
-            {formError}
-          </p>
-        )}
-        {unverifiedEmail && (
-          <div>
-            {resendState === "sent" ? (
-              <p className={authBodyClassName}>
-                Verification email sent. Check your inbox.
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resendState === "pending"}
-                className={`${authLinkClassName} font-plain text-sm`}
-              >
-                {resendState === "pending"
-                  ? "Sending…"
-                  : "Resend verification email"}
-              </button>
-            )}
-          </div>
-        )}
       </AuthHeader>
 
-      <div className="flex flex-col gap-6">
-        <Field data-invalid={Boolean(errors.email) || undefined}>
-          <FieldLabel htmlFor="email" className={authLabelClassName}>
-            Email
-          </FieldLabel>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            aria-invalid={Boolean(errors.email)}
-            placeholder="rafiq@example.com"
-            className={authInputClassName}
-          />
-          <FieldError className="font-plain">{errors.email}</FieldError>
-        </Field>
-
-        <Field data-invalid={Boolean(errors.password) || undefined}>
-          <div className="flex items-center justify-between">
-            <FieldLabel htmlFor="password" className={authLabelClassName}>
-              Password
-            </FieldLabel>
-            <Link
-              href="/forgot-password"
-              className={`${authLinkClassName} font-plain text-xs text-white/60 hover:text-white`}
-            >
-              Forgot password?
-            </Link>
-          </div>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={Boolean(errors.password)}
-            placeholder="Your password"
-            className={authInputClassName}
-          />
-          <FieldError className="font-plain">{errors.password}</FieldError>
-        </Field>
-      </div>
-
       <div className="flex flex-col gap-5">
-        <button type="submit" disabled={isPending} className={authCtaClassName}>
-          {isPending ? "Logging in…" : "Log in"}
-          <CtaArrow />
-        </button>
+        <EmailLoginForm
+          initialError={oauthMessage}
+          onLoggedIn={() => finishSignIn(router, redirectTo)}
+          onUnverified={(email, password, sendError) =>
+            setPendingCode({ email, password, sendError })
+          }
+        />
 
         <AuthDivider />
 
@@ -284,10 +128,13 @@ export default function LoginForm({
         <span className={authMutedLabelClassName}>
           Don&apos;t have an account?
         </span>
-        <Link href="/register" className={authLabelLinkClassName}>
+        <Link
+          href={withRedirect("/register", redirectTo)}
+          className={authLabelLinkClassName}
+        >
           Create one
         </Link>
       </AuthFooterRow>
-    </form>
+    </div>
   );
 }

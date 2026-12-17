@@ -6,6 +6,10 @@ import {
   DEFAULT_DELIVERY_RATES,
   type DeliveryRates,
 } from "@/features/checkout/lib/delivery";
+import {
+  MAX_DISCOUNT_PERCENT,
+  MIN_DISCOUNT_PERCENT,
+} from "@/features/checkout/lib/discount";
 import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
 import { DEFAULT_LOW_STOCK_THRESHOLD } from "@/features/products/lib/stock";
 
@@ -27,6 +31,10 @@ export interface SiteSettings {
   freeDeliveryThreshold: number;
   deliveryDaysMin: number;
   deliveryDaysMax: number;
+
+  memberDiscountEnabled: boolean;
+  /** Read through getMemberDiscountPercent(), which honours the switch. */
+  memberDiscountPercent: number;
 
   contactEmail: string;
   contactPhone: string;
@@ -53,6 +61,9 @@ export interface SiteSettings {
  * codebase that had no settings at all. That is the whole safety property: the
  * database can only ever *override* a working default, never remove one.
  *
+ * The member discount is the exception: it is newer than the settings
+ * themselves, and the owner asked for it to start on, at 5%.
+ *
  * The three operations values are declared here rather than imported because
  * their current homes (`features/admin/lib/orders.ts`,
  * `features/products/lib/stock.ts`) sit downstream of this module — importing
@@ -65,6 +76,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   freeDeliveryThreshold: DEFAULT_DELIVERY_RATES.freeDeliveryThreshold,
   deliveryDaysMin: LEGAL_INFO.deliveryDaysMin,
   deliveryDaysMax: LEGAL_INFO.deliveryDaysMax,
+
+  memberDiscountEnabled: true,
+  memberDiscountPercent: 5,
 
   contactEmail: LEGAL_INFO.contactEmail,
   contactPhone: LEGAL_INFO.contactPhone,
@@ -102,6 +116,14 @@ function merge(doc: ISettings | null): SiteSettings {
     typeof value === "string" && value.trim() ? value.trim() : fallback;
   const bool = (value: unknown, fallback: boolean) =>
     typeof value === "boolean" ? value : fallback;
+  // Range-checked too: a hand-edited 500 here would give the shop away.
+  const percent = (value: unknown, fallback: number) =>
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_DISCOUNT_PERCENT &&
+    value <= MAX_DISCOUNT_PERCENT
+      ? value
+      : fallback;
 
   const d = DEFAULT_SETTINGS;
 
@@ -114,6 +136,15 @@ function merge(doc: ISettings | null): SiteSettings {
     ),
     deliveryDaysMin: num(doc.deliveryDaysMin, d.deliveryDaysMin),
     deliveryDaysMax: num(doc.deliveryDaysMax, d.deliveryDaysMax),
+
+    memberDiscountEnabled: bool(
+      doc.memberDiscountEnabled,
+      d.memberDiscountEnabled,
+    ),
+    memberDiscountPercent: percent(
+      doc.memberDiscountPercent,
+      d.memberDiscountPercent,
+    ),
 
     contactEmail: str(doc.contactEmail, d.contactEmail),
     contactPhone: str(doc.contactPhone, d.contactPhone),
@@ -202,6 +233,14 @@ export function isStorefrontClosed(settings: SiteSettings): boolean {
   if (process.env.NODE_ENV === "development") return false;
   if (process.env.STOREFRONT_PREVIEW === "1") return false;
   return settings.maintenanceMode;
+}
+
+/**
+ * The percent a signed-in customer gets, or 0 while the discount is off. Says
+ * what is on offer, not who qualifies: the caller checks for a session.
+ */
+export function getMemberDiscountPercent(settings: SiteSettings): number {
+  return settings.memberDiscountEnabled ? settings.memberDiscountPercent : 0;
 }
 
 /**

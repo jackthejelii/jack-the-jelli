@@ -54,3 +54,10 @@ function isSameOrigin(path: string): boolean {
     return false;
   }
 }
+
+/** Carries a destination from one auth page to the next. */
+export function withRedirect(authPath: string, redirectTo: string): string {
+  return redirectTo === FALLBACK
+    ? authPath
+    : `${authPath}?redirect=${encodeURIComponent(redirectTo)}`;
+}

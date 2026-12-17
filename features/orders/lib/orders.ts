@@ -76,6 +76,15 @@ export function toOrderDTO(order: LeanOrder): OrderDTO {
       thumbnail: item.thumbnail,
     })),
     subtotal: order.subtotal,
+    // Field by field: couponId is an ObjectId, and back-office data besides.
+    discount: order.discount
+      ? {
+          kind: order.discount.kind,
+          percent: order.discount.percent,
+          amount: order.discount.amount,
+          code: order.discount.code,
+        }
+      : undefined,
     deliveryFee: order.deliveryFee,
     totalAmount: order.totalAmount,
     status: order.status,

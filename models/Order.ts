@@ -10,6 +10,10 @@ import {
   DELIVERY_ZONES,
   type DeliveryZone,
 } from "@/features/checkout/lib/delivery";
+import {
+  DISCOUNT_KINDS,
+  type DiscountKind,
+} from "@/features/checkout/lib/discount";
 
 /**
  * A line as it was at the moment of purchase.
@@ -90,6 +94,24 @@ export interface IOrderAttribution {
   capturedAt?: Date;
 }
 
+/**
+ * The discount as it was applied. A snapshot like the line items, so editing
+ * or deleting a coupon never changes what a past order says it cost.
+ */
+export interface IOrderDiscount {
+  kind: DiscountKind;
+  percent: number;
+  /** Whole taka off `subtotal`. */
+  amount: number;
+  /** Coupons only, in the admin's exact capitals. */
+  code?: string;
+  /**
+   * Coupons only. What coupon uses are counted by (countCouponUses), so it is
+   * never set when the member discount won over a coupon.
+   */
+  couponId?: mongoose.Types.ObjectId;
+}
+
 export interface IOrder {
   orderNumber: string;
   /**
@@ -123,8 +145,12 @@ export interface IOrder {
   items: IOrderItem[];
   shippingAddress: IShippingAddress;
   deliveryZone: DeliveryZone;
+  /** Products only, before any discount. */
   subtotal: number;
+  /** Absent when none applied, and on orders older than this field. */
+  discount?: IOrderDiscount;
   deliveryFee: number;
+  /** subtotal - (discount?.amount ?? 0) + deliveryFee. */
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -215,6 +241,17 @@ const attributionSchema = new Schema<IOrderAttribution>(
   { _id: false },
 );
 
+const discountSchema = new Schema<IOrderDiscount>(
+  {
+    kind: { type: String, enum: DISCOUNT_KINDS, required: true },
+    percent: { type: Number, required: true, min: 0, max: 100 },
+    amount: { type: Number, required: true, min: 0 },
+    code: { type: String },
+    couponId: { type: Schema.Types.ObjectId },
+  },
+  { _id: false },
+);
+
 const orderSchema = new Schema<IOrder>(
   {
     orderNumber: {
@@ -233,6 +270,8 @@ const orderSchema = new Schema<IOrder>(
     shippingAddress: { type: shippingAddressSchema, required: true },
     deliveryZone: { type: String, enum: DELIVERY_ZONES, required: true },
     subtotal: { type: Number, required: true, min: 0 },
+    // `default: undefined` so an undiscounted order has no `discount` at all.
+    discount: { type: discountSchema, default: undefined },
     deliveryFee: { type: Number, required: true, min: 0 },
     totalAmount: { type: Number, required: true, min: 0 },
     status: {
@@ -293,6 +332,9 @@ orderSchema.index({ userId: 1, createdAt: -1 });
 // ever calls createIndex, so a database that already built that index keeps it
 // until a one-off db.orders.dropIndex("orderNumber_1_phoneKey_1").
 orderSchema.index({ guestEmail: 1, userId: 1, customerDeletedAt: 1 });
+// countCouponUses, at checkout and on the admin's coupon list. Sparse because
+// most orders carry no coupon and have no business in this index.
+orderSchema.index({ "discount.couponId": 1 }, { sparse: true });
 
 // Hot-reload guard — without it dev throws OverwriteModelError.
 // NOTE: this also means schema edits don't take effect until the dev server

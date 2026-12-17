@@ -6,13 +6,18 @@ import { redirect } from "next/navigation";
 import { Types } from "mongoose";
 import { getSession } from "@/lib/auth-guard";
 import { connectDB } from "@/lib/db";
-import { getSettings, toDeliveryRates } from "@/lib/settings";
+import {
+  getMemberDiscountPercent,
+  getSettings,
+  toDeliveryRates,
+} from "@/lib/settings";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { getDuplicateKeyFields } from "@/lib/mongo-errors";
 import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import {
   Order,
   Product,
+  type IOrderDiscount,
   type IOrderItem,
   type IProductVariant,
 } from "@/models";
@@ -27,11 +32,20 @@ import {
   readCheckoutFormData,
 } from "@/features/checkout/lib/checkout-schema";
 import type { CheckoutFormState } from "@/features/checkout/lib/checkout-state";
+import { COUPON_INVALID_MESSAGE } from "@/features/checkout/lib/coupon-code";
+import {
+  countCouponUses,
+  findUsableCoupon,
+} from "@/features/checkout/lib/coupons";
 import {
   getDeliveryFee,
   getDeliveryZone,
   getDivisionForDistrict,
 } from "@/features/checkout/lib/delivery";
+import {
+  pickDiscount,
+  type AppliedDiscount,
+} from "@/features/checkout/lib/discount";
 import { appendReceipt } from "@/features/checkout/lib/receipt";
 import {
   buildPurchaseContext,
@@ -58,6 +72,62 @@ type PurchasableProduct = {
 const RETRY_MESSAGE =
   "Something went wrong while placing your order. Nothing has been charged — please try again.";
 
+/** Put an abandoned order's units back on the shelf. */
+async function returnStock(lines: IOrderItem[]) {
+  if (lines.length === 0) return;
+  await Product.bulkWrite(
+    lines.map((line) => ({
+      updateOne: {
+        // Addressed by colourway, mirroring the decrement: returning the units
+        // to the product would put them back on whichever colour happened to
+        // sit first in the array.
+        filter: { _id: line.product, "variants._id": line.variantId },
+        update: { $inc: { "variants.$.stock": line.qty } },
+      },
+    })),
+  );
+}
+
+/** The form-level line that goes with errors.couponCode. */
+const COUPON_REFUSED_MESSAGE =
+  "Your discount code can't be used, so nothing was placed. Remove it or try another code.";
+
+/**
+ * Cancel a Draft that will not become an order. It doesn't touch stock: the
+ * caller returns whatever the Draft took. False when it was no longer a Draft.
+ */
+async function voidDraft(
+  draftId: Types.ObjectId,
+  {
+    idempotencyKey,
+    orderNumber,
+    note,
+  }: { idempotencyKey: string; orderNumber: string; note: string },
+): Promise<boolean> {
+  const cancelledAt = new Date();
+  const { modifiedCount } = await Order.updateOne(
+    { _id: draftId, status: "Draft" },
+    {
+      $set: {
+        status: "Cancelled",
+        cancelledAt,
+        // Set even though this order holds no units: it's what stops a later
+        // cancel restoring stock a second time.
+        stockRestoredAt: cancelledAt,
+        // Release the key. This attempt never became an order, so the
+        // customer has to be able to retry the very same cart — and their key
+        // only rotates when the cart changes. Suffixed with the (unique)
+        // order number so the released form stays unique against the index.
+        idempotencyKey: `${idempotencyKey}:void:${orderNumber}`,
+      },
+      $push: {
+        statusHistory: { status: "Cancelled", at: cancelledAt, note },
+      },
+    },
+  );
+  return modifiedCount === 1;
+}
+
 /**
  * Placement brake. Nothing gates order creation — cash on delivery means no
  * payment step — so an unthrottled script could walk stock to zero, and every
@@ -75,21 +145,34 @@ const placementLimiter = createRateLimiter({ windowMs: 60_000, max: 8 });
  * email verification before sign-in and gating checkout on an account would
  * make it impossible to finish an order in one sitting. That makes this a
  * fully public HTTP endpoint, so every input is treated as hostile and every
- * figure — price, delivery fee, total — is recomputed from the database. The
- * client's cart is read as a list of (productId, qty) and nothing more.
+ * figure — price, discount, delivery fee, total — is recomputed from the
+ * database. The client's cart is read as a list of (productId, variantId, qty)
+ * and nothing more.
  *
  * Order of operations, and why:
  *   1. parse + normalise
- *   2. load the products, refuse the whole order if any line can't be filled
- *   3. recompute all money server-side
- *   4. claim the idempotencyKey by creating a Draft — before any stock moves,
+ *   2. if this idempotencyKey already placed an order, go to its success page
+ *      — before any check below, so a retry still gets there when the coupon
+ *      it used has since expired or run out
+ *   3. load the products, refuse the whole order if any line can't be filled
+ *   4. recompute all money server-side: read the session (the member discount
+ *      needs it), look the coupon up, and refuse if the code is unusable or
+ *      the discount is smaller, or the total bigger, than the customer was
+ *      shown
+ *   5. claim the idempotencyKey by creating a Draft — before any stock moves,
  *      so a double-submit collides here rather than decrementing twice
- *   5. guarded per-line $inc decrements
- *   6. roll back and cancel the Draft if any line lost its race, or
- *   7. flip the Draft to Pending
+ *   6. for a coupon with a use limit, count its uses again with this Draft
+ *      included, and void the Draft if that is over the limit
+ *   7. guarded per-line $inc decrements
+ *   8. roll back and void the Draft if any line lost its race, or
+ *   9. flip the Draft to Pending
+ *
+ * An error after step 5 (a dropped connection, say) also voids the Draft and
+ * returns what it took, or the customer's retry would be told the order is
+ * still being placed until the admin's sweep. Only a crash leaves one behind.
  *
  * No MongoDB transaction: each guarded `updateOne` is atomic on its own, and
- * the explicit rollback in step 6 supplies the cross-line atomicity a
+ * the explicit rollback in step 8 supplies the cross-line atomicity a
  * transaction would have bought — without pinning a connection (which fights
  * the cached global connection in lib/db.ts) or turning a hot product into
  * WriteConflict retry storms.
@@ -111,8 +194,8 @@ export async function placeOrder(
     };
   }
 
-  // The shop's own settings, read once and used for two things below: whether
-  // orders are being taken at all, and what delivery costs.
+  // The shop's own settings, read once and used for three things below: whether
+  // orders are being taken at all, the member discount, and what delivery costs.
   //
   // A cached read, so this is not a database round trip per checkout — see
   // getSettings(). It also cannot throw, which is why it is safe to have it
@@ -157,6 +240,9 @@ export async function placeOrder(
     items,
     idempotencyKey,
     attribution,
+    couponCode,
+    expectedDiscountPercent,
+    expectedTotal,
   } = parsed.data;
 
   // Derived, never taken from the form — the Division select exists only to
@@ -175,7 +261,9 @@ export async function placeOrder(
   let receiptEmail: string | undefined;
   let summary: {
     items: IOrderItem[];
+    /** Before the discount. */
     subtotal: number;
+    discount?: AppliedDiscount;
     deliveryFee: number;
     totalAmount: number;
   } | null = null;
@@ -187,6 +275,10 @@ export async function placeOrder(
    */
   let justPlaced = false;
   let committedAt: Date | null = null;
+  /** This request's own Draft, until it becomes an order or is voided. */
+  let openDraft: { id: Types.ObjectId; orderNumber: string } | null = null;
+  /** Lines whose stock that Draft has taken. */
+  let decremented: IOrderItem[] = [];
 
   try {
     await connectDB();
@@ -211,8 +303,8 @@ export async function placeOrder(
         // Never redirect to /checkout/success for a cancelled order — that
         // announces "Order Confirmed" about an order holding no stock.
         //
-        // An attempt that lost a stock race releases its key (see the rollback
-        // below), so it never reaches here; this is the other case — an order
+        // An attempt that lost a stock or coupon race releases its key (see
+        // voidDraft), so it never reaches here; this is the other case — an order
         // that really was placed and was cancelled afterwards. It can't be
         // replayed, and its key can't be reused, so the customer is told to
         // touch the cart, which rotates the key and frees them to re-order.
@@ -329,22 +421,78 @@ export async function placeOrder(
         (total, line) => total + line.lineTotal,
         0,
       );
+
+      // A session means a verified member, which is what earns the member
+      // discount. It also attaches the order to the account further down, but
+      // an account is never required.
+      const session = await getSession();
+
+      const coupon = couponCode ? await findUsableCoupon(couponCode) : null;
+      if (couponCode && !coupon) {
+        return {
+          ok: false,
+          errors: { couponCode: COUPON_INVALID_MESSAGE },
+          values,
+          message: COUPON_REFUSED_MESSAGE,
+        };
+      }
+
+      const discount = pickDiscount(subtotal, {
+        memberPercent: session ? getMemberDiscountPercent(settings) : 0,
+        coupon,
+      });
+      // A bigger discount than the one on screen is fine; a smaller one would
+      // charge more than the customer agreed to.
+      if ((discount?.percent ?? 0) < (expectedDiscountPercent ?? 0)) {
+        return {
+          ok: false,
+          values,
+          discountChanged: true,
+          message:
+            "Your discount has changed since you opened this page, so nothing was placed. Check the new total, then place your order again.",
+        };
+      }
+      // Null when the member discount won, so the code is neither recorded
+      // nor used up.
+      const appliedCoupon = discount?.kind === "coupon" ? coupon : null;
+      const orderDiscount: IOrderDiscount | undefined = discount
+        ? {
+            ...discount,
+            ...(appliedCoupon && {
+              couponId: new Types.ObjectId(appliedCoupon.id),
+            }),
+          }
+        : undefined;
+
       const deliveryZone = getDeliveryZone(district);
       // Priced from the shop's settings, read server-side at the top of this
       // action — never from anything the client sent. The checkout page quotes
       // the same numbers, but only so the customer can see them; this is the
       // figure that becomes money, and it is computed here from scratch.
+      // The subtotal before the discount decides free delivery, so a discount
+      // can never cost the customer theirs.
       const deliveryFee = getDeliveryFee(
         deliveryZone,
         subtotal,
         toDeliveryRates(settings),
       );
-      const totalAmount = subtotal + deliveryFee;
+      const totalAmount = subtotal - (discount?.amount ?? 0) + deliveryFee;
+
+      // The same promise for everything else in the total: a price or delivery
+      // fee raised while the page was open is shown before it is charged.
+      if (expectedTotal !== undefined && totalAmount > expectedTotal) {
+        return {
+          ok: false,
+          values,
+          totalChanged: true,
+          message:
+            "A price has changed since you opened this page, so nothing was placed. Check the new total, then place your order again.",
+        };
+      }
 
       // Attach the order to the account when there is one, but never require
       // one. A signed-in customer's email is also stored as guestEmail so the
       // receipt and the claim-by-email path behave identically either way.
-      const session = await getSession();
       const userId =
         session?.user.id && Types.ObjectId.isValid(session.user.id)
           ? new Types.ObjectId(session.user.id)
@@ -378,6 +526,7 @@ export async function placeOrder(
             },
             deliveryZone,
             subtotal,
+            discount: orderDiscount,
             deliveryFee,
             totalAmount,
             attribution,
@@ -386,6 +535,7 @@ export async function placeOrder(
             statusHistory: [{ status: "Draft", at: claimedAt }],
           });
           draftId = draft._id as Types.ObjectId;
+          openDraft = { id: draftId, orderNumber };
           break;
         } catch (error) {
           const duplicated = getDuplicateKeyFields(error);
@@ -411,13 +561,36 @@ export async function placeOrder(
         return { ok: false, values, message: RETRY_MESSAGE };
       }
 
+      // Another order may have taken the last use since the lookup above.
+      // Counting after our own Draft is saved closes that gap: of any orders
+      // racing for it, whichever saved last sees them all. Both may be
+      // refused, but the limit is never passed. No stock has moved yet, so
+      // there is nothing to roll back.
+      if (
+        appliedCoupon &&
+        appliedCoupon.maxUses !== null &&
+        (await countCouponUses(appliedCoupon.id)) > appliedCoupon.maxUses
+      ) {
+        await voidDraft(draftId, {
+          idempotencyKey,
+          orderNumber,
+          note: "Coupon use limit reached at placement",
+        });
+        openDraft = null;
+        return {
+          ok: false,
+          errors: { couponCode: COUPON_INVALID_MESSAGE },
+          values,
+          message: COUPON_REFUSED_MESSAGE,
+        };
+      }
+
       // Stock is not reserved at add-to-cart, so this is the first and only
       // moment it moves. The filter does the checking: matching the colourway
       // and `stock: {$gte: qty}` in one $elemMatch makes the read-and-write a
       // single atomic operation, which a read-then-check-then-write could never
       // be. `variants.$` writes back to exactly the element that matched, so
       // decrementing the black bifold can never touch the tan one.
-      const decremented: IOrderItem[] = [];
       let lost: UnavailableLine | null = null;
 
       for (const line of orderItems) {
@@ -474,46 +647,17 @@ export async function placeOrder(
 
       if (lost) {
         // Orders are all-or-nothing — never ship a partial order.
-        if (decremented.length > 0) {
-          await Product.bulkWrite(
-            decremented.map((line) => ({
-              updateOne: {
-                // Addressed by colourway, mirroring the decrement above —
-                // returning the units to the product would put them back on
-                // whichever colour happened to sit first in the array.
-                filter: { _id: line.product, "variants._id": line.variantId },
-                update: { $inc: { "variants.$.stock": line.qty } },
-              },
-            })),
-          );
-        }
+        const taken = decremented;
+        // Emptied first, so an error below can't return them a second time.
+        decremented = [];
+        await returnStock(taken);
 
-        const cancelledAt = new Date();
-        await Order.updateOne(
-          { _id: draftId, status: "Draft" },
-          {
-            $set: {
-              status: "Cancelled",
-              cancelledAt,
-              // Set even though the rollback above already returned the units:
-              // it's what stops a later cancel restoring them a second time.
-              stockRestoredAt: cancelledAt,
-              // Release the key. This attempt never became an order, so the
-              // customer has to be able to retry the very same cart — and
-              // their key only rotates when the cart changes. Suffixed with
-              // the (unique) order number so the released form stays unique
-              // against the index too.
-              idempotencyKey: `${idempotencyKey}:void:${orderNumber}`,
-            },
-            $push: {
-              statusHistory: {
-                status: "Cancelled",
-                at: cancelledAt,
-                note: "Insufficient stock at placement",
-              },
-            },
-          },
-        );
+        await voidDraft(draftId, {
+          idempotencyKey,
+          orderNumber,
+          note: "Insufficient stock at placement",
+        });
+        openDraft = null;
 
         // The rollback brought those units back; if one of them had been the
         // last, a grid refilled in the meantime may be showing it sold out.
@@ -521,7 +665,7 @@ export async function placeOrder(
         // Same window for the product pages: one rendered between the
         // decrement and the rollback would keep the lower count for days.
         // Only the lines that actually moved — `lost` never did.
-        expireProductPages(decremented.map((line) => line.product));
+        expireProductPages(taken.map((line) => line.product));
 
         return {
           ok: false,
@@ -546,13 +690,41 @@ export async function placeOrder(
         },
       );
       justPlaced = committed.modifiedCount === 1;
+      openDraft = null;
 
       placedOrderNumber = orderNumber;
       receiptEmail = contactEmail;
-      summary = { items: orderItems, subtotal, deliveryFee, totalAmount };
+      summary = {
+        items: orderItems,
+        subtotal,
+        discount: discount ?? undefined,
+        deliveryFee,
+        totalAmount,
+      };
     }
   } catch (error) {
     console.error("placeOrder failed", error);
+    if (openDraft) {
+      try {
+        // Stock goes back only if this voided the Draft: when the error came
+        // from the very last write, the order may in fact have been placed.
+        const voided = await voidDraft(openDraft.id, {
+          idempotencyKey,
+          orderNumber: openDraft.orderNumber,
+          note: "Error at placement",
+        });
+        if (voided) {
+          await returnStock(decremented);
+          if (soldOutChanged) revalidateSoldOutBadges();
+          expireProductPages(decremented.map((line) => line.product));
+        }
+      } catch (cleanupError) {
+        console.error(
+          `placeOrder could not clean up ${openDraft.orderNumber}`,
+          cleanupError,
+        );
+      }
+    }
     return { ok: false, values, message: RETRY_MESSAGE };
   }
 
@@ -606,6 +778,7 @@ export async function placeOrder(
           lineTotal: line.lineTotal,
         })),
         subtotal: summary.subtotal,
+        discount: summary.discount,
         deliveryFee: summary.deliveryFee,
         totalAmount: summary.totalAmount,
       });
