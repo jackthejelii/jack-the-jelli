@@ -14,7 +14,7 @@ import EmailCodeForm, {
 } from "@/features/auth/components/EmailCodeForm";
 import EmailLoginForm from "@/features/auth/components/EmailLoginForm";
 import EmailSignUpForm from "@/features/auth/components/EmailSignUpForm";
-import EmailVerificationWarning from "@/features/auth/components/EmailVerificationWarning";
+import EmailVerificationNote from "@/features/auth/components/EmailVerificationNote";
 import GoogleButton from "@/features/auth/components/GoogleButton";
 import {
   AuthDivider,
@@ -23,7 +23,6 @@ import {
   authLabelLinkClassName,
   authMutedLabelClassName,
 } from "@/features/auth/components/auth-ui";
-import { useIsInAppBrowser } from "@/features/auth/lib/in-app-browser";
 
 type Mode = "signup" | "login";
 
@@ -73,7 +72,6 @@ export default function AccountDialog({
   onSuccess,
 }: AccountDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
-  const inAppBrowser = useIsInAppBrowser();
   const [switchedTo, setSwitchedTo] = useState<Mode | null>(null);
   const [pendingCode, setPendingCode] = useState<PendingCode | null>(null);
   const mode = switchedTo ?? initialMode;
@@ -193,10 +191,7 @@ export default function AccountDialog({
 
               {mode === "signup" ? (
                 <>
-                  <EmailVerificationWarning
-                    memberPercent={memberPercent}
-                    googleOffered={!inAppBrowser}
-                  />
+                  <EmailVerificationNote memberPercent={memberPercent} />
                   <EmailSignUpForm
                     defaultName={defaultName}
                     defaultEmail={defaultEmail}

@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import EmailSignUpForm from "@/features/auth/components/EmailSignUpForm";
-import EmailVerificationWarning from "@/features/auth/components/EmailVerificationWarning";
+import EmailVerificationNote from "@/features/auth/components/EmailVerificationNote";
 import GoogleButton from "@/features/auth/components/GoogleButton";
 import { claimReceiptOrder } from "@/features/checkout/lib/claim-actions";
-import { useIsInAppBrowser } from "@/features/auth/lib/in-app-browser";
 import { rememberPendingVerificationEmail } from "@/features/auth/lib/pending-verification";
 import { withRedirect } from "@/features/auth/lib/redirect";
 import {
@@ -39,7 +38,6 @@ export default function RegisterForm({
   memberPercent,
 }: RegisterFormProps) {
   const router = useRouter();
-  const inAppBrowser = useIsInAppBrowser();
 
   async function handleSignedUp(email: string, password: string) {
     // Attach the order now, while the receipt cookie is still in this browser
@@ -81,10 +79,7 @@ export default function RegisterForm({
         )}
       </AuthHeader>
 
-      <EmailVerificationWarning
-        memberPercent={memberPercent}
-        googleOffered={!inAppBrowser}
-      />
+      <EmailVerificationNote memberPercent={memberPercent} />
 
       <div className="flex flex-col gap-5">
         <EmailSignUpForm

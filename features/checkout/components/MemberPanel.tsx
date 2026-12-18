@@ -1,34 +1,27 @@
 "use client";
 
 import { BadgePercent } from "lucide-react";
-import {
-  discountAmount,
-  type AppliedDiscount,
-} from "@/features/checkout/lib/discount";
-import { formatPrice } from "@/features/products/lib/format";
+import { type AppliedDiscount } from "@/features/checkout/lib/discount";
 
 /**
  * The member discount at the top of checkout: an offer to guests, a short
- * confirmation to members. An offer only, so guest checkout is named in it and
- * the form carries on directly below.
+ * confirmation to members. Kept to a heading and two buttons; the guest form
+ * carries on directly below, so it needs no explaining.
  */
 export default function MemberPanel({
   memberPercent,
   isMember,
-  subtotal,
   discount,
   onOpenAccount,
 }: {
   /** The current offer. 0 means it is off, and nothing is shown. */
   memberPercent: number;
   isMember: boolean;
-  subtotal: number;
   discount: AppliedDiscount | null;
   onOpenAccount: (mode: "signup" | "login") => void;
 }) {
   if (memberPercent <= 0) return null;
 
-  const saving = discountAmount(subtotal, memberPercent);
   // Discounts don't add up, so an account gains nothing on this order.
   const codeIsBetter =
     discount?.kind === "coupon" && discount.percent >= memberPercent;
@@ -49,22 +42,19 @@ export default function MemberPanel({
       </div>
 
       {!isMember && (
-        <section aria-labelledby="member-offer" className="chrome-panel p-5">
+        // A yellow-tinted note, the information colour: an offer, not an
+        // alert. Guest checkout needs no words; the form carries on below.
+        <section
+          aria-labelledby="member-offer"
+          className="rounded-[10px] border border-[#f2c94c]/40 bg-[#f2c94c]/[0.07] p-5"
+        >
           <h2
             id="member-offer"
-            className="font-plain text-foreground text-[20px] leading-tight font-semibold"
+            className="font-plain flex items-center gap-2.5 text-[20px] leading-tight font-semibold text-[#f5d77a]"
           >
+            <BadgePercent className="size-5 shrink-0" aria-hidden="true" />
             Members get {memberPercent}% off
           </h2>
-          <p className="text-on-surface-variant mt-2 text-[14px] leading-relaxed">
-            {codeIsBetter
-              ? `Your code already takes ${discount.percent}% off this order, and discounts don't add up.`
-              : saving > 0
-                ? `That's ${formatPrice(saving)} off this order with a free account.`
-                : "Accounts are free."}{" "}
-            No account needed to order: fill in your details below to check out
-            as a guest.
-          </p>
           <div className="mt-4 flex flex-col gap-x-6 gap-y-1 sm:flex-row sm:items-center">
             <button
               type="button"

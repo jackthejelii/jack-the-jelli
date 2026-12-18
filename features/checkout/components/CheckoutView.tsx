@@ -476,7 +476,6 @@ export default function CheckoutView({
             <MemberPanel
               memberPercent={memberPercent}
               isMember={isMember}
-              subtotal={subtotal}
               discount={discount}
               onOpenAccount={openAccount}
             />
