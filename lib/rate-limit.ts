@@ -114,7 +114,17 @@ export function createSharedRateLimiter({
     try {
       const { success } = await limiter.limit({ key });
       // TEMP diagnostic for the preview test; remove before production.
-      console.log(`[ratelimit-debug] ${binding} success=${success}`);
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(key),
+      );
+      const fingerprint = [...new Uint8Array(digest).slice(0, 3)]
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+      const hasCf = (await headers()).has("cf-connecting-ip");
+      console.log(
+        `[ratelimit-debug] ${binding} success=${success} key=${fingerprint} cf=${hasCf} len=${key.length}`,
+      );
       return !success;
     } catch (error) {
       console.error(`rate limiter ${binding} failed`, error);
