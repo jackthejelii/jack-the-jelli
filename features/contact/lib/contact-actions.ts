@@ -2,7 +2,7 @@
 
 import { connectDB } from "@/lib/db";
 import { sendContactNotificationEmail } from "@/lib/email";
-import { clientKey, createRateLimiter } from "@/lib/rate-limit";
+import { clientKey, createSharedRateLimiter } from "@/lib/rate-limit";
 import { Contact } from "@/models";
 import { collectValues, toFieldErrors } from "@/features/admin/lib/form-state";
 import { normalizeBdPhone } from "@/features/orders/lib/phone";
@@ -19,7 +19,10 @@ import type { ContactFormState } from "@/features/contact/lib/contact-state";
  * 100 sends a day shared with account verification, so contact-form abuse
  * would silently stop new customers being able to create an account.
  */
-const contactLimiter = createRateLimiter({ windowMs: 60_000, max: 4 });
+const contactLimiter = createSharedRateLimiter({
+  binding: "CONTACT_RATE_LIMIT",
+  max: 4,
+});
 
 /**
  * How quickly a submit is treated as automated. Generous on purpose: a person
@@ -48,7 +51,7 @@ export async function submitContactMessage(
   // After collectValues so a false positive still echoes the message back
   // instead of wiping it, but before the parse and every database call — a
   // throttled request must cost nothing beyond reading the FormData.
-  if (contactLimiter(await clientKey())) {
+  if (await contactLimiter(await clientKey())) {
     return {
       ok: false,
       values,

@@ -42,7 +42,7 @@ export default function CouponBox({
   pending: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
-  const { applied, text, error, checking } = coupon;
+  const { applied, text, error, checking, paused } = coupon;
   const removeRef = useRef<HTMLButtonElement>(null);
 
   // Applying and removing swap the control that was just used for another one.
@@ -55,7 +55,7 @@ export default function CouponBox({
   }, [applied, inputRef]);
 
   async function apply() {
-    if (checking || pending) return;
+    if (checking || pending || paused) return;
     moveFocus.current = true;
     if (!(await coupon.check(text))) {
       moveFocus.current = false;
@@ -119,7 +119,7 @@ export default function CouponBox({
             <button
               type="button"
               onClick={() => void apply()}
-              disabled={checking || pending || !text.trim()}
+              disabled={checking || pending || paused || !text.trim()}
               className="border-input text-foreground enabled:hover:border-foreground focus-visible:ring-ring/50 flex h-12 w-24 shrink-0 items-center justify-center border text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors outline-none focus-visible:ring-3 disabled:opacity-45"
             >
               {checking ? (

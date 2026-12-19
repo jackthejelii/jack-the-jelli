@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { getWorkerBinding } from "@/lib/worker-env";
 
 /**
  * Best-effort brute-force / abuse brake for the public Server Actions.
@@ -54,6 +55,54 @@ export function createRateLimiter({
     }
 
     return !allowed;
+  };
+}
+
+/** The slice of a Workers Rate Limiting binding this file uses. */
+interface RateLimitBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+function rateLimitBinding(name: string): RateLimitBinding | undefined {
+  const binding = getWorkerBinding(name) as RateLimitBinding | undefined;
+  return typeof binding?.limit === "function" ? binding : undefined;
+}
+
+/**
+ * The limiter for the public Server Actions. On Cloudflare it is the Workers
+ * Rate Limiting binding named here, whose count is shared by every copy of the
+ * Worker in a Cloudflare location. The in-memory limiter above is not: each
+ * short-lived copy keeps its own Map, so on Workers it never reached its limit
+ * (24 wrong coupon codes in a minute all went through on the preview).
+ *
+ * The limit itself is set on the binding in cloudflare.config.ts, always over
+ * 60 seconds. `max` here only drives the in-memory fallback used where there is
+ * no binding (`next dev`, `next build`); keep the two equal.
+ *
+ * Approximate by design: counts sync between Worker copies in the background,
+ * so a burst can slip a few past the limit. Fine for slowing a script down. If
+ * the binding itself errors, the request is let through rather than refusing a
+ * customer: every route behind this has its own validation as well.
+ */
+export function createSharedRateLimiter({
+  binding,
+  max,
+}: {
+  binding: string;
+  max: number;
+}): (key: string) => Promise<boolean> {
+  const fallback = createRateLimiter({ windowMs: 60_000, max });
+
+  return async function rateLimited(key: string): Promise<boolean> {
+    const limiter = rateLimitBinding(binding);
+    if (!limiter) return fallback(key);
+    try {
+      const { success } = await limiter.limit({ key });
+      return !success;
+    } catch (error) {
+      console.error(`rate limiter ${binding} failed`, error);
+      return false;
+    }
   };
 }
 

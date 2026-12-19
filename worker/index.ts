@@ -10,6 +10,7 @@
  */
 import vinext from "vinext/server/fetch-handler";
 import { closeDbScope, createDbScope, runInDbScope } from "../lib/db";
+import { setWorkerEnv } from "../lib/worker-env";
 
 /** The slice of Workers' ExecutionContext this file relies on. */
 interface ExecutionContext {
@@ -64,6 +65,8 @@ async function settleAll(tracked: Promise<unknown>[]) {
 export default {
   ...handler,
   async fetch(request: Request, env: unknown, ctx: ExecutionContext) {
+    // The rate limiters are bindings, reachable only through `env`.
+    setWorkerEnv(env);
     const scope = createDbScope();
     const background: Promise<unknown>[] = [];
 
