@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
 
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { useDirtyGuard } from "@/features/admin/hooks/useDirtyGuard";
 import {
   emptyFormState,
@@ -27,7 +28,10 @@ export function useSettingsForm(
     formData: FormData,
   ) => Promise<AdminFormState>,
 ) {
-  const [state, formAction, pending] = useActionState(action, emptyFormState);
+  const [state, formAction, pending] = useActionState(
+    guardAction(action),
+    emptyFormState,
+  );
   const { isDirty, markDirty, clearDirty } = useDirtyGuard();
 
   useEffect(() => {

@@ -76,6 +76,22 @@ export default async function TermsOfServicePage() {
         in the order summary is the fee you pay.
       </p>
 
+      <h2>Discounts</h2>
+      <p>
+        From time to time we offer discount codes, and a discount for customers
+        who orders while logged in to an account. Enter a code exactly as it was
+        given to you, including capital letters. Codes are case-sensitive, so a
+        code typed in other capitals will not be accepted. Only one discount
+        applies to an order: if you qualify for more than one, you get the
+        larger.
+      </p>
+      <p>
+        Discounts apply to the products only, not to the delivery fee. We can
+        change or end an offer at any time, and a code may expire or reach its
+        limit. The discount shown in the order summary when you place your order
+        is the one that applies to it.
+      </p>
+
       <h2>Payment</h2>
       <p>
         <strong>We accept cash on delivery only.</strong> You pay the courier,

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Package } from "lucide-react";
+import { discountLabel } from "@/features/checkout/lib/discount";
 import { formatPrice } from "@/features/products/lib/format";
 import type { OrderDTO } from "@/features/orders/lib/order-types";
 
@@ -91,6 +92,17 @@ export default function OrderItemsPanel({
                 {formatPrice(order.subtotal)}
               </span>
             </div>
+            {order.discount && (
+              <div className="flex justify-between gap-4 text-sm">
+                {/* Codes are case-sensitive: never uppercase this label. */}
+                <span className="text-muted-foreground min-w-0 [overflow-wrap:anywhere]">
+                  {discountLabel(order.discount)}
+                </span>
+                <span className="text-foreground shrink-0">
+                  −{formatPrice(order.discount.amount)}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">
                 Delivery ({order.shippingAddress.district})

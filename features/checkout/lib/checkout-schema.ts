@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_CART_LINES, MAX_LINE_QTY } from "@/features/cart/lib/limits";
 import { lineKey } from "@/features/cart/lib/types";
+import { normalizeCouponCode } from "@/features/checkout/lib/coupon-code";
 import { isKnownDistrict } from "@/features/checkout/lib/delivery";
 import { normalizeBdPhone } from "@/features/orders/lib/phone";
 import { ATTRIBUTION_MAX_LENGTH } from "@/features/tracking/lib/constants";
@@ -24,6 +25,7 @@ export const CHECKOUT_VALUE_FIELDS = [
   "thana",
   "street",
   "notes",
+  "couponCode",
 ] as const;
 
 /**
@@ -123,6 +125,33 @@ const attributionField = z
   })
   .catch(undefined);
 
+// Any text passes: placeOrder decides whether a code is usable, and only after
+// its check for an already placed order. Refusing a malformed code here would
+// keep a retried submit from reaching its success page.
+const couponCodeField = z
+  .string()
+  .optional()
+  .transform((value) => (value && normalizeCouponCode(value)) || undefined);
+
+// The percent and the total on the customer's screen, so placeOrder can refuse to charge
+// more than they were shown. They only ever protect the customer, so anything
+// unreadable counts as "not sent" rather than refusing the order.
+const expectedDiscountPercentField = z
+  .string()
+  .trim()
+  .regex(/^\d{1,3}$/)
+  .transform(Number)
+  .pipe(z.number().int().max(100))
+  .optional()
+  .catch(undefined);
+const expectedTotalField = z
+  .string()
+  .trim()
+  .regex(/^\d{1,9}$/)
+  .transform(Number)
+  .optional()
+  .catch(undefined);
+
 export const checkoutSchema = z.object({
   fullName: z
     .string()
@@ -189,6 +218,9 @@ export const checkoutSchema = z.object({
     .min(8, "Could not identify this order")
     .max(100, "Could not identify this order"),
   attribution: attributionField,
+  couponCode: couponCodeField,
+  expectedDiscountPercent: expectedDiscountPercentField,
+  expectedTotal: expectedTotalField,
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -211,5 +243,8 @@ export function readCheckoutFormData(formData: FormData) {
     items: get("items") ?? "[]",
     idempotencyKey: get("idempotencyKey") ?? "",
     attribution: get("attribution"),
+    couponCode: get("couponCode"),
+    expectedDiscountPercent: get("expectedDiscountPercent"),
+    expectedTotal: get("expectedTotal"),
   };
 }

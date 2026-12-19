@@ -5,17 +5,29 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { toConnectionError } from "@/features/auth/lib/connection-error";
+import { useIsInAppBrowser } from "@/features/auth/lib/in-app-browser";
+import { withRedirect } from "@/features/auth/lib/redirect";
 
 interface GoogleButtonProps {
   /** Already narrowed by safeRedirectPath — Better Auth rejects off-origin. */
   callbackURL?: string;
+  /** Where a failed attempt lands. Defaults to the login page. */
+  errorCallbackURL?: string;
+  /** Called just before leaving for Google. */
+  onBeforeRedirect?: () => void;
 }
 
-export default function GoogleButton({ callbackURL = "/" }: GoogleButtonProps) {
+export default function GoogleButton({
+  callbackURL = "/",
+  errorCallbackURL,
+  onBeforeRedirect,
+}: GoogleButtonProps) {
+  const inAppBrowser = useIsInAppBrowser();
   const [isPending, setIsPending] = useState(false);
 
   async function handleClick() {
     setIsPending(true);
+    onBeforeRedirect?.();
     // On success the browser is already on its way to Google, so the button
     // stays disabled. Failures on Google's side come back later through
     // errorCallbackURL with ?error=<code>; only a failure to start the
@@ -24,7 +36,8 @@ export default function GoogleButton({ callbackURL = "/" }: GoogleButtonProps) {
       .social({
         provider: "google",
         callbackURL,
-        errorCallbackURL: "/login",
+        errorCallbackURL:
+          errorCallbackURL ?? withRedirect("/login", callbackURL),
       })
       .catch(toConnectionError);
 
@@ -36,6 +49,15 @@ export default function GoogleButton({ callbackURL = "/" }: GoogleButtonProps) {
           : (error.message ?? "Couldn't start Google login. Try again."),
       );
     }
+  }
+
+  if (inAppBrowser) {
+    return (
+      <p className="border-border font-plain border px-4 py-3 text-sm leading-relaxed text-white/75">
+        To continue with Google, open this site in Chrome or Safari. Google
+        doesn&apos;t work inside this app&apos;s browser.
+      </p>
+    );
   }
 
   return (

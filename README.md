@@ -94,10 +94,10 @@ app/                        route entrypoints only
 
 features/
   account/    profile form
-  admin/      orders, products, categories, customers — tables, forms, actions
+  admin/      orders, products, coupons, customers, settings — tables, forms, actions
   auth/       login/register/reset forms + schemas
   cart/       zustand store, cart sheet, server sync
-  checkout/   checkout form, delivery zones, placeOrder, receipt cookie
+  checkout/   checkout form, delivery zones, discounts, placeOrder, receipt cookie
   contact/    contact form, schema, Server Action, FAQ + channels
   homepage/   hero, product section, featured strip, footer
   legal/      privacy + terms documents
@@ -111,7 +111,8 @@ components/
 
 lib/          auth.ts auth-guard.ts auth-client.ts db.ts users.ts email.ts
               cloudinary.ts rate-limit.ts mongo-errors.ts slug.ts utils.ts
-models/       Cart.ts Category.ts Contact.ts Order.ts Product.ts index.ts
+models/       Cart.ts Category.ts Contact.ts Coupon.ts Order.ts Product.ts
+              Settings.ts index.ts
 proxy.ts      Next 16 proxy (replaces middleware.ts)
 public/       hero-image.webp, logo.svg/png, link-preview.jpg, image-placeholder.jpg
 docs/         gitignored local notes: media-masters/, client handover, QA audit
@@ -124,7 +125,7 @@ inline in `app/`.
 
 ## 4. Data model
 
-Four Mongoose models in `models/`, plus four collections **owned by Better Auth**
+Seven Mongoose models in `models/`, plus four collections **owned by Better Auth**
 (`user`, `session`, `account`, `verification`) that have no Mongoose model at
 all. `lib/users.ts` types the raw `user` collection for the places that read it.
 
@@ -178,8 +179,8 @@ into "this category already exists".
 ### `Order` — read `models/Order.ts` before touching orders
 
 `orderNumber · idempotencyKey · userId · customerDeletedAt · guestEmail ·
-phoneKey · items[] · shippingAddress · deliveryZone · subtotal · deliveryFee ·
-totalAmount · status · paymentStatus · stockCommittedAt · stockRestoredAt ·
+phoneKey · items[] · shippingAddress · deliveryZone · subtotal · discount ·
+deliveryFee · totalAmount · status · paymentStatus · stockCommittedAt · stockRestoredAt ·
 placedAt/confirmedAt/shippedAt/deliveredAt/cancelledAt/returnedAt ·
 paymentUpdatedAt · statusHistory[]`
 
@@ -193,6 +194,10 @@ Decisions baked into the schema:
 - **`variantId` is the exception to that.** Unlike `product` it is not
   provenance: it is the address `restoreStock` decrements back into on a cancel
   or return, so a line without it cannot be un-sold.
+- **`discount` is a snapshot too** — `{kind, percent, amount, code, couponId}`,
+  absent when none applied and on older orders. `subtotal` stays the figure
+  before it: `totalAmount = subtotal - discount.amount + deliveryFee`. `couponId`
+  is what coupon uses are counted by, so it is set only when a coupon won.
 - **`userId` is a plain ObjectId, deliberately not a `ref`** — Better Auth owns
   the `user` collection and there is no `models/User.ts`, so `populate()` would
   throw `MissingSchemaError`. Null means guest _or_ deleted account;
@@ -220,6 +225,24 @@ client store and the server actions so the two can never disagree. The persisted
 localStorage cart is `jtj-cart-v2`; v1 carts are dropped rather than migrated,
 because a v1 line carries no `variantId` and there is no honest way to guess
 which colour it meant.
+
+### `Coupon`
+
+`code (unique) · percent · active · expiresAt · maxUses`. A code is stored and
+matched **exactly as typed**: `Friend10` and `friend10` are two coupons, and
+nothing may re-case one, CSS included. `percent` is a whole number from 1 to 90.
+
+There is deliberately no "times used" counter. `countCouponUses` counts the
+orders carrying the `couponId`, whatever their status except `Cancelled`, so a
+cancelled or deleted order gives its use back with no extra write. A returned
+one does not.
+
+### `Settings`
+
+One document, read only through `getSettings()` in `lib/settings.ts`, which
+merges it over the defaults. Two fields set the member discount:
+`memberDiscountEnabled` (default on) and `memberDiscountPercent` (default 5).
+Read them through `getMemberDiscountPercent()`, which returns 0 when it is off.
 
 > **Hot-reload caveat on every model:** the `mongoose.models.X || mongoose.model(...)`
 > guard prevents `OverwriteModelError` in dev, but it also means **schema and
@@ -257,9 +280,10 @@ which colour it meant.
 | `/admin/orders/[id]`                          | Order detail: status controls, payment settle, customer panel, history       |
 | `/admin/products`                             | Product list with filters and pagination                                     |
 | `/admin/products/new`, `/admin/products/[id]` | Create/edit product, Cloudinary uploader, category manager                   |
+| `/admin/coupons`                              | Discount codes: create, edit, switch on/off, expiry, use limit, uses so far  |
 | `/admin/customers`                            | User list, role assignment, account deletion                                 |
 | `/admin/logistics`                            | Dispatch queue, bulk mark-shipped, overdue shipments, courier handoff        |
-| `/admin/settings`                             | Delivery pricing, store details, operations, pause orders / maintenance      |
+| `/admin/settings`                             | Delivery pricing, member discount, store details, operations, pause / maintenance |
 
 ---
 
@@ -286,13 +310,22 @@ qty)` and nothing more.
 Order of operations:
 
 1. Parse and normalise (Zod).
-2. Load the products; refuse the whole order if any line can't be filled.
-3. Recompute subtotal, delivery fee and total from the database.
-4. **Claim the `idempotencyKey` by creating a `Draft`** — before any stock moves,
+2. If this `idempotencyKey` already placed an order, go to its receipt — first,
+   so a retry still gets there after its coupon has expired or run out.
+3. Load the products; refuse the whole order if any line can't be filled.
+4. Recompute subtotal, discount, delivery fee and total from the database. Refuse
+   if the coupon is unusable, or if the discount is smaller or the total bigger
+   than the customer was shown.
+5. **Claim the `idempotencyKey` by creating a `Draft`** — before any stock moves,
    so a double-submit collides here instead of decrementing twice.
-5. Guarded per-line `$inc` decrements.
-6. Roll back and cancel the Draft if any line lost its race, **or**
-7. Flip the Draft to `Pending`.
+6. For a coupon with a use limit, count its uses again and cancel the Draft if
+   that is over the limit.
+7. Guarded per-line `$inc` decrements.
+8. Roll back and cancel the Draft if any line lost its race, **or**
+9. Flip the Draft to `Pending`.
+
+An error after step 5 also cancels the Draft and returns the stock it took. Only
+a crash leaves a Draft behind.
 
 **No MongoDB transaction**, on purpose: each guarded `updateOne` is atomic on its
 own, and the explicit rollback supplies the cross-line atomicity a transaction
@@ -304,6 +337,21 @@ Order numbers look like `JJ-250805-K3M9`: a 30-character alphabet with every
 visually or aurally ambiguous character removed (no `0 O 1 I L U`), because they
 get read aloud on the confirmation call. Random rather than a counter — a counter
 leaks daily order volume. Uniqueness comes from the unique index plus 5 retries.
+
+### Discounts — `features/checkout/lib/discount.ts`
+
+An order gets **one** discount: the bigger of the coupon's percent and the member
+discount, which anyone signed in qualifies for. On a tie the member discount wins
+and the coupon is neither recorded nor used up. It comes off the product subtotal
+only, never delivery, and free delivery is decided on the subtotal _before_ it.
+
+**The last use of a coupon can be raced for.** Uses include Drafts, so counting
+again once our own Draft is saved (step 6) means that of any orders racing, the
+one saved last sees them all. Both may be refused, but the limit is never passed.
+
+Every unusable code gets the same message, so checkout can't be used to find out
+which codes exist. The conversion value sent to Meta and GA4 is the goods after
+the discount, without delivery (`purchaseValue` in `features/tracking`).
 
 ### Order state machine — `features/orders/lib/order-status.ts`
 
@@ -350,6 +398,16 @@ Configured once in `lib/auth.ts`, mounted at `app/api/auth/[...all]/route.ts`.
 
 - **Email/password requires a verified email before sign-in**
   (`requireEmailVerification`). Password reset revokes existing sessions.
+- **The address is verified with a 6-digit emailed code, not a link** — Better
+  Auth's `emailOTP` plugin, once, after sign-up. Entering it also signs the
+  customer in. A code lasts 10 minutes, allows 3 tries and is stored hashed. It is
+  never a way to log in or reset a password: the plugin's other endpoints are
+  switched off in `DISABLED_OTP_PATHS`.
+- **The password is sent again with the code, and that is the one the account
+  keeps** (`beforeEmailVerification`). Anyone can sign up with someone else's
+  address, so a password stored before verification proves nothing: without this,
+  an attacker's sign-up could leave their password on an account its real owner
+  then verified. The form resends it from memory, and asks for one after a reload.
 - **Google OAuth with `accountLinking` disabled** — a Google sign-in against an
   existing password account is refused rather than linked.
 - **`role` is an `additionalFields` entry with `input: false`**, which is the
@@ -386,11 +444,11 @@ privileged action means adding that call.**
 ## 8. Email — `lib/email.ts`
 
 One Resend account, one `EMAIL_FROM`, one HTML template, three messages:
-verification, password reset, and order confirmation (which fills the
-`summaryHtml` slot with an itemised block).
+the verification code, password reset, and order confirmation (the first and last
+fill the `summaryHtml` slot, with the code and with an itemised block).
 
 **Dev transport switch:** outside production, a real API call is made _only_ for
-`DEV_INBOX`. Every other address gets its link written to the server log as
+`DEV_INBOX`. Every other address gets its link or code written to the server log as
 `[email:dev] …`, so test accounts can register without `onboarding@resend.dev`
 returning a 403. The Resend SDK resolves with `{ data, error }` rather than
 rejecting, so the error is checked explicitly and thrown — an unchecked `await`
@@ -492,8 +550,9 @@ DNS and account ownership — is `docs/archive/CLIENT-HANDOVER.md`.
   server-side, and start privileged ones with `requireAdmin()`.
 - **Shared constants live in exactly one module** with no `"use client"` or
   `"use server"` directive, so both sides import the same definition:
-  `cart/lib/limits.ts`, `checkout/lib/delivery.ts`, `orders/lib/order-status.ts`,
-  `products/lib/constants.ts`, `admin/lib/roles.ts`.
+  `cart/lib/limits.ts`, `checkout/lib/delivery.ts`, `checkout/lib/discount.ts`,
+  `orders/lib/order-status.ts`, `products/lib/constants.ts`,
+  `admin/lib/roles.ts`.
 - **URL params and action arguments are untrusted at runtime** — TypeScript
   annotations are erased before the request lands. Coerce through helpers like
   `toSortOption` / `toPageNumber` rather than casting.
@@ -506,6 +565,11 @@ DNS and account ownership — is `docs/archive/CLIENT-HANDOVER.md`.
   `createIndex`, so changing a TTL or index options needs a one-off `collMod` /
   `dropIndex` against an existing database (see the notes in `models/Cart.ts` and
   `models/Order.ts`).
+- **New indexes need `npm run db:sync-indexes`, once.** The deployed Worker
+  connects with `autoIndex` off, so a deploy creates none. Run it before the coupons release:
+  the unique index on `coupons.code` is what stops two identical codes, and
+  `discount.couponId` on orders is what keeps counting uses fast. `.env.local`
+  points at production, so running it locally is the production run.
 - **Better Auth stores `_id` as a native ObjectId** while exposing
   `session.user.id` as a string. Querying with the raw string silently matches
   zero documents, and `new ObjectId(bad)` throws `BSONError` — guard with

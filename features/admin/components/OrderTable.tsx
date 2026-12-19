@@ -13,6 +13,7 @@ import FulfillmentBadge from "@/features/admin/components/FulfillmentBadge";
 import { formatBdPhone } from "@/features/orders/lib/phone";
 import { formatPrice } from "@/features/products/lib/format";
 import type { OrderSummaryDTO } from "@/features/orders/lib/order-types";
+import { formatOrderDate } from "@/lib/datetime";
 
 const TABLE_HEADERS = [
   "Order",
@@ -73,11 +74,7 @@ export default function OrderTable({
                   {order.orderNumber}
                 </div>
                 <div className="text-muted-foreground mt-1 text-xs">
-                  {new Date(order.createdAt).toLocaleDateString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {formatOrderDate(order.createdAt, { month: "short" })}
                 </div>
               </TableCell>
               <TableCell className="py-8">
@@ -105,6 +102,9 @@ export default function OrderTable({
                 >
                   <AppLink
                     href={`/admin/orders/${encodeURIComponent(order.orderNumber)}`}
+                    // One dynamic render per visible row would burst past the
+                    // Workers Free CPU allowance; see AdminSidebar.
+                    prefetch={false}
                   >
                     View Details
                   </AppLink>

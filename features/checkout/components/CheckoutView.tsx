@@ -1,11 +1,21 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { useRouter } from "next/navigation";
 import AppLink from "@/components/layout/AppLink";
 import { ArrowUpRight, Truck } from "lucide-react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import AccountDialog from "@/features/auth/components/AccountDialog";
+import { useGoogleRefusal } from "@/features/auth/lib/use-google-refusal";
+import { revalidateCart } from "@/features/cart/lib/cart-actions";
 import { useCartRevalidation } from "@/features/cart/hooks/useCartRevalidation";
 import {
   ensureIdempotencyKey,
@@ -15,17 +25,44 @@ import {
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import CheckoutSummary from "@/features/checkout/components/CheckoutSummary";
 import DistrictFields from "@/features/checkout/components/DistrictFields";
+import MemberPanel from "@/features/checkout/components/MemberPanel";
 import {
   fieldHintClassName,
   fieldLabelClassName,
   inputClassName,
   textareaClassName,
 } from "@/features/checkout/components/checkout-styles";
+import {
+  clearCheckoutDraft,
+  readCheckoutDraft,
+  readTypedValues,
+  saveCheckoutDraft,
+  TYPED_FIELDS,
+  type CheckoutDraft,
+} from "@/features/checkout/lib/checkout-draft";
 import { emptyCheckoutState } from "@/features/checkout/lib/checkout-state";
+import { normalizeCouponCode } from "@/features/checkout/lib/coupon-code";
+import {
+  getDeliveryFee,
+  getDeliveryZone,
+  isKnownDistrict,
+  type DeliveryRates,
+} from "@/features/checkout/lib/delivery";
+import { pickDiscount } from "@/features/checkout/lib/discount";
 import { placeOrder } from "@/features/checkout/lib/order-actions";
-import type { DeliveryRates } from "@/features/checkout/lib/delivery";
+import { useCoupon } from "@/features/checkout/lib/use-coupon";
+import { useKeepCartOnSignIn } from "@/features/checkout/lib/use-keep-cart-on-sign-in";
 import { readAttribution } from "@/features/tracking/lib/attribution";
 import { trackInitiateCheckout } from "@/features/tracking/lib/track";
+
+/** How long typing pauses before the draft is saved. */
+const SAVE_DELAY_MS = 300;
+
+/** placeOrder's answer, which can also carry a refused coupon. */
+type PlaceOrderState = Awaited<ReturnType<typeof placeOrder>> & {
+  /** Client only: a typed code was applied at the press, so nothing was placed. */
+  couponJustApplied?: boolean;
+};
 
 /** A form group's heading: a 3px rule, then the display face. */
 function StepHeading({ title }: { title: string }) {
@@ -57,26 +94,34 @@ export interface CheckoutDefaults {
 export default function CheckoutView({
   defaults,
   rates,
+  memberPercent,
+  isMember,
 }: {
   defaults: CheckoutDefaults;
   /**
    * The shop's live delivery rates, read on the server and handed down. This
    * column only ever *quotes* them — `placeOrder` reads them again and
-   * reprices the order from scratch, so a stale tab shows an old figure and
-   * still gets charged the current one.
+   * reprices the order from scratch. A stale tab whose total has since gone up
+   * is refused and shown the new one.
    */
   rates: DeliveryRates;
+  /** The member discount on offer right now, 0 when it is off. */
+  memberPercent: number;
+  /** Whether a session exists, which is all it takes to get it. */
+  isMember: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(
-    placeOrder,
-    emptyCheckoutState,
-  );
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
+  const couponInputRef = useRef<HTMLInputElement>(null);
+  const discountNoticeRef = useRef<HTMLParagraphElement>(null);
+  const coupon = useCoupon();
 
   const hydrated = useCartHydrated();
   const items = useCartStore((state) => state.items);
   const withdrawn = useCartStore((state) => state.withdrawn);
   const idempotencyKey = useCartStore((state) => state.idempotencyKey);
-  const [district, setDistrict] = useState(state.values?.district ?? "");
+  const [district, setDistrict] = useState("");
 
   // Campaign tags saved from the visitor's arrival link, sent with the order
   // for the admin "Source" panel. Read after mount because they live in
@@ -89,20 +134,10 @@ export default function CheckoutView({
     if (saved) setAttribution(JSON.stringify(saved));
   }, []);
 
-  // The hidden input carries the key, but the store starts with none and only
-  // mints one in the browser (see newIdempotencyKey). Should that not have
-  // happened by the time Place Order is pressed, mint it here rather than let
-  // the schema refuse the order as "Could not identify this order".
-  const submit = (formData: FormData) => {
-    if (!formData.get("idempotencyKey")) {
-      formData.set("idempotencyKey", ensureIdempotencyKey());
-    }
-    return formAction(formData);
-  };
-
   // Re-price and re-check stock once the persisted cart is available, so a
   // week-old cart doesn't quote last month's numbers on the final screen.
   useCartRevalidation(hydrated);
+  useKeepCartOnSignIn();
 
   const lines = hydrated ? items : [];
 
@@ -112,6 +147,216 @@ export default function CheckoutView({
   // error on — the customer would get "correct the highlighted fields" with
   // nothing highlighted and no way forward.
   const sellable = lines.filter((line) => line.qty > 0);
+  const subtotal = sellable.reduce(
+    (total, line) => total + line.price * line.qty,
+    0,
+  );
+  const ownMemberPercent = isMember ? memberPercent : 0;
+  const discount = pickDiscount(subtotal, {
+    memberPercent: ownMemberPercent,
+    coupon: coupon.applied,
+  });
+
+  const shownTotal =
+    subtotal -
+    (discount?.amount ?? 0) +
+    (district ? getDeliveryFee(getDeliveryZone(district), subtotal, rates) : 0);
+
+  // A cart just loaded from an account arrives as ids and quantities. Until
+  // it is priced the total would read 0, so no order can be placed on it.
+  const unpriced = sellable.some((line) => !line.name);
+  useCartRevalidation(unpriced);
+
+  const [state, formAction, pending] = useActionState<
+    PlaceOrderState,
+    FormData
+  >(
+    async (
+      previous: PlaceOrderState,
+      formData: FormData,
+    ): Promise<PlaceOrderState> => {
+      // The hidden input carries the key, but the store starts with none and
+      // only mints one in the browser (see newIdempotencyKey). Should that not
+      // have happened by now, mint it here rather than let the schema refuse
+      // the order as "Could not identify this order".
+      if (!formData.get("idempotencyKey")) {
+        formData.set("idempotencyKey", ensureIdempotencyKey());
+      }
+
+      // A code typed but never applied is checked now, the same way Apply
+      // checks it, and nothing is placed either way: the customer sees the new
+      // total (or the reason under the box) and presses again. An unchecked
+      // code never reaches placeOrder.
+      const current = coupon.applied;
+      if (!current && normalizeCouponCode(coupon.text)) {
+        const checked = await coupon.check(coupon.text);
+        return {
+          ok: false,
+          values: readTypedValues(formData),
+          ...(checked
+            ? { couponJustApplied: true }
+            : { errors: { couponCode: "refused" } }),
+        };
+      }
+
+      const next = await placeOrder(previous, formData);
+      // A redirect to the success page can resolve with nothing.
+      if (!next) return previous;
+
+      if (next.couponRefused) {
+        // The code is gone for good, so it leaves the box too. The summary
+        // then shows the total the server quoted, and the next press places it.
+        coupon.remove();
+      } else if (current && next.discountChanged) {
+        // Its percent may be what changed. Checked before this resolves, so
+        // the button can't be pressed again on the old figure.
+        await coupon.check(current.code);
+      } else if (next.totalChanged) {
+        // Reprice the cart for the same reason. The delivery fee comes with
+        // the refresh below.
+        await revalidateCart(
+          sellable.map(({ productId, variantId }) => ({
+            productId,
+            variantId,
+          })),
+        ).then(useCartStore.getState().reconcile, () => {});
+      }
+      return next;
+    },
+    emptyCheckoutState,
+  );
+
+  // After a refusal, bring the reason on screen: on a phone it can be well
+  // away from the button. `state` is a new object on every attempt, so this
+  // runs per refusal and never for an unrelated render.
+  useEffect(() => {
+    if (state.errors?.couponCode) {
+      couponInputRef.current?.scrollIntoView({ block: "center" });
+      couponInputRef.current?.focus({ preventScroll: true });
+    } else if (state.couponJustApplied) {
+      // The box now says what the code took off, beside the new total.
+      document
+        .getElementById("discount-code-message")
+        ?.scrollIntoView({ block: "center" });
+    } else if (
+      state.couponRefused ||
+      state.discountChanged ||
+      state.totalChanged
+    ) {
+      discountNoticeRef.current?.scrollIntoView({ block: "center" });
+      // The member percent, session and delivery rates come from the server.
+      startRefresh(() => router.refresh());
+    }
+  }, [state, router]);
+
+  // What is typed is saved as it is typed, so a reload keeps it. The timer
+  // reads the latest render through a ref, never a stale closure.
+  const saveNow = useRef(() => {});
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function scheduleSave() {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => saveNow.current(), SAVE_DELAY_MS);
+  }
+  useEffect(() => {
+    saveNow.current = saveDraft;
+  });
+  // The code and the district live in state, not in an input that bubbles.
+  useEffect(() => {
+    scheduleSave();
+  }, [district, coupon.applied, coupon.text]);
+  useEffect(() => {
+    // A phone can reload or drop the tab the moment it is hidden, so don't
+    // wait out the delay then.
+    const flush = () => {
+      if (document.visibilityState === "hidden") saveNow.current();
+    };
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", flush);
+      clearTimeout(saveTimer.current);
+    };
+  }, []);
+
+  // On arrival, put back what was typed: after a reload, or back from Google.
+  // A field whose value is no longer the one it loaded with has been typed in
+  // since, and is left alone. This is the one place to hook into when a draft
+  // should be restored for another reason.
+  useEffect(() => {
+    const form = formRef.current;
+    const draft = form && readCheckoutDraft();
+    if (draft) {
+      for (const name of TYPED_FIELDS) {
+        const field = form.elements.namedItem(name);
+        const saved = draft[name];
+        if (
+          saved &&
+          (field instanceof HTMLInputElement ||
+            field instanceof HTMLTextAreaElement) &&
+          field.value === field.defaultValue
+        ) {
+          field.value = saved;
+        }
+      }
+      const savedDistrict = draft.district;
+      if (savedDistrict && isKnownDistrict(savedDistrict)) {
+        setDistrict((chosen) => chosen || savedDistrict);
+      }
+      if (draft.couponCode) {
+        // In the box while it is checked, so an order sent meanwhile sees it.
+        // The stored text is only a code to look up again, never a discount.
+        coupon.setText(draft.couponCode);
+        void coupon.check(draft.couponCode);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
+  const [account, setAccount] = useState<{
+    open: boolean;
+    mode: "signup" | "login";
+    name?: string;
+    email?: string;
+  }>({ open: false, mode: "signup" });
+
+  function openAccount(mode: "signup" | "login") {
+    const typed = formRef.current
+      ? readTypedValues(new FormData(formRef.current))
+      : {};
+    setAccount({
+      open: true,
+      mode,
+      name: typed.fullName?.trim() || undefined,
+      email: typed.email?.trim() || undefined,
+    });
+  }
+
+  // After the draft restore above, so the reopened popup reads the restored email.
+  const googleRefusal = useGoogleRefusal(() => openAccount("login"));
+
+  function saveDraft() {
+    const form = formRef.current;
+    if (!form) return;
+    const draft: CheckoutDraft = readTypedValues(new FormData(form));
+    // A value still equal to what the account prefilled is not the
+    // customer's own, so it stays out: whoever is signed in next gets theirs.
+    for (const name of TYPED_FIELDS) {
+      const field = form.elements.namedItem(name);
+      if (
+        (field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement) &&
+        field.value === field.defaultValue
+      ) {
+        delete draft[name];
+      }
+    }
+    // The form only carries a code that is in use; keep any other one too.
+    draft.couponCode = coupon.applied?.code ?? normalizeCouponCode(coupon.text);
+    if (Object.values(draft).some(Boolean)) saveCheckoutDraft(draft);
+    else clearCheckoutDraft();
+  }
+
   const soldOut: UnavailableLine[] = lines
     .filter((line) => line.qty <= 0)
     .map((line) => ({
@@ -143,7 +388,7 @@ export default function CheckoutView({
   // InitiateCheckout once per visit to this screen, as soon as the persisted
   // cart is readable and holds something that can be ordered.
   const checkoutTracked = useRef(false);
-  const hasSellable = hydrated && sellable.length > 0;
+  const hasSellable = hydrated && sellable.length > 0 && !unpriced;
   useEffect(() => {
     if (!hasSellable || checkoutTracked.current) return;
     checkoutTracked.current = true;
@@ -189,213 +434,284 @@ export default function CheckoutView({
   }
 
   return (
-    <form
-      action={submit}
-      className="mx-auto max-w-360 px-5 pt-32 pb-32 md:px-16 md:pt-40"
-    >
-      {/* The cart, reduced to the only three things the server reads. */}
-      <input
-        type="hidden"
-        name="items"
-        value={JSON.stringify(
-          sellable.map((line) => ({
-            productId: line.productId,
-            variantId: line.variantId,
-            qty: line.qty,
-          })),
-        )}
-      />
-      {/* Rotated by the store on every cart mutation, held steady across
-          network retries — this is what makes a double-click one order. */}
-      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
-      <input type="hidden" name="attribution" value={attribution} />
-
-      <header className="mb-12 md:mb-16">
-        <h1 className="chrome-display text-[clamp(3rem,9vw,8rem)]">
-          Check<span className="chrome-irid-text">out</span>
-        </h1>
-        <p className="font-plain text-on-surface-variant mt-5 max-w-md text-[15px] leading-relaxed">
-          Please provide your details below to complete your order.
-        </p>
-      </header>
-
-      <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-7">
-          {withdrawn.length > 0 && (
-            <p
-              role="status"
-              className="font-plain border-border bg-card text-on-surface-variant mb-10 border px-4 py-3 text-[14px]"
-            >
-              {withdrawn.length === 1
-                ? `${withdrawn[0]} is no longer available and has been removed from your order.`
-                : `${withdrawn.length} pieces are no longer available and have been removed from your order.`}
-            </p>
+    <>
+      <form
+        ref={formRef}
+        action={formAction}
+        onInput={scheduleSave}
+        className="mx-auto max-w-360 px-5 pt-32 pb-32 md:px-16 md:pt-40"
+      >
+        {/* The cart, reduced to the only three things the server reads. */}
+        <input
+          type="hidden"
+          name="items"
+          value={JSON.stringify(
+            sellable.map((line) => ({
+              productId: line.productId,
+              variantId: line.variantId,
+              qty: line.qty,
+            })),
           )}
+        />
+        {/* Rotated by the store on every cart mutation, held steady across
+            network retries — this is what makes a double-click one order. */}
+        <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+        <input type="hidden" name="attribution" value={attribution} />
+        {/* Sent only when the code is the discount being used: a member whose own
+            discount is as good keeps the code for another day. */}
+        <input type="hidden" name="couponCode" value={discount?.code ?? ""} />
+        {/* What is on screen, so placeOrder can refuse to charge more. */}
+        <input
+          type="hidden"
+          name="expectedDiscountPercent"
+          value={discount?.percent ?? 0}
+        />
+        <input type="hidden" name="expectedTotal" value={shownTotal} />
 
-          {state.message && !state.unavailable && (
-            <p
-              role="alert"
-              aria-live="polite"
-              className="font-plain border-destructive/50 bg-destructive/10 text-destructive mb-10 border px-4 py-3 text-[14px]"
-            >
-              {/* `items` and `idempotencyKey` are hidden inputs, so their zod
-                  errors have no field on screen to render under. Promoting
-                  them here stops "correct the highlighted fields" from
-                  pointing at nothing highlighted. */}
-              {state.errors?.items ??
-                state.errors?.idempotencyKey ??
-                state.message}
-            </p>
-          )}
+        <header className="mb-12 md:mb-16">
+          <h1 className="chrome-display text-[clamp(min(11vw,3rem),9vw,8rem)]">
+            Check<span className="chrome-irid-text">out</span>
+          </h1>
+          <p className="font-plain text-on-surface-variant mt-5 max-w-md text-[15px] leading-relaxed">
+            Please provide your details below to complete your order.
+          </p>
+        </header>
 
-          <section>
-            <StepHeading title="Contact information" />
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <Field
-                data-invalid={Boolean(state.errors?.fullName) || undefined}
+        <div className="grid grid-cols-1 gap-14 lg:grid-cols-12 lg:gap-16">
+          <div className="lg:col-span-7">
+            {withdrawn.length > 0 && (
+              <p
+                role="status"
+                className="font-plain border-border bg-card text-on-surface-variant mb-10 border px-4 py-3 text-[14px]"
               >
-                <FieldLabel htmlFor="fullName" className={fieldLabelClassName}>
-                  Full Name
-                </FieldLabel>
-                <Input
-                  id="fullName"
-                  name="fullName"
-                  autoComplete="name"
-                  defaultValue={state.values?.fullName ?? defaults.fullName}
-                  aria-invalid={Boolean(state.errors?.fullName)}
-                  placeholder="e.g. Rafiq Ahmed"
-                  className={inputClassName}
-                />
-                <FieldError>{state.errors?.fullName}</FieldError>
-              </Field>
+                {withdrawn.length === 1
+                  ? `${withdrawn[0]} is no longer available and has been removed from your order.`
+                  : `${withdrawn.length} pieces are no longer available and have been removed from your order.`}
+              </p>
+            )}
 
-              <Field data-invalid={Boolean(state.errors?.phone) || undefined}>
-                <FieldLabel htmlFor="phone" className={fieldLabelClassName}>
-                  Phone Number
-                </FieldLabel>
-                <Input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  defaultValue={state.values?.phone ?? defaults.phone}
-                  aria-invalid={Boolean(state.errors?.phone)}
-                  placeholder="01XXXXXXXXX"
-                  className={inputClassName}
-                />
-                <FieldError>{state.errors?.phone}</FieldError>
-                <p className={fieldHintClassName}>
-                  We call this number to confirm every order before it ships.
+            {/* Discount refusals are shown in the summary, where the code box
+                and the total are. */}
+            {state.message &&
+              !state.unavailable &&
+              !state.discountChanged &&
+              !state.totalChanged &&
+              !state.couponRefused && (
+                <p
+                  role="alert"
+                  aria-live="polite"
+                  className="font-plain border-destructive/50 bg-destructive/10 text-destructive mb-10 border px-4 py-3 text-[14px]"
+                >
+                  {/* `items` and `idempotencyKey` are hidden inputs, so their zod
+                      errors have no field on screen to render under. Promoting
+                      them here stops "correct the highlighted fields" from
+                      pointing at nothing highlighted. */}
+                  {state.errors?.items ??
+                    state.errors?.idempotencyKey ??
+                    state.message}
                 </p>
-              </Field>
+              )}
 
-              <Field
-                className="sm:col-span-2"
-                data-invalid={Boolean(state.errors?.email) || undefined}
-              >
-                <FieldLabel htmlFor="email" className={fieldLabelClassName}>
-                  Email <span className="normal-case">(optional)</span>
-                </FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  defaultValue={state.values?.email ?? defaults.email}
-                  aria-invalid={Boolean(state.errors?.email)}
-                  placeholder="you@example.com"
-                  className={inputClassName}
-                />
-                <FieldError>{state.errors?.email}</FieldError>
-                <p className={fieldHintClassName}>
-                  For a written receipt. Leave it blank if you&apos;d rather
-                  not.
-                </p>
-              </Field>
-            </div>
-          </section>
+            <MemberPanel
+              memberPercent={memberPercent}
+              isMember={isMember}
+              discount={discount}
+              onOpenAccount={openAccount}
+            />
 
-          <section className="mt-16">
-            <StepHeading title="Shipping destination" />
-            <div className="mt-8 flex flex-col gap-6">
-              <Field data-invalid={Boolean(state.errors?.street) || undefined}>
-                <FieldLabel htmlFor="street" className={fieldLabelClassName}>
-                  Street Address / Apartment
-                </FieldLabel>
-                <Input
-                  id="street"
-                  name="street"
-                  autoComplete="street-address"
-                  defaultValue={state.values?.street}
-                  aria-invalid={Boolean(state.errors?.street)}
-                  placeholder="House / Flat No., Road Name, Area"
-                  className={inputClassName}
-                />
-                <FieldError>{state.errors?.street}</FieldError>
-              </Field>
+            <section>
+              <StepHeading title="Contact information" />
+              <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <Field
+                  data-invalid={Boolean(state.errors?.fullName) || undefined}
+                >
+                  <FieldLabel
+                    htmlFor="fullName"
+                    className={fieldLabelClassName}
+                  >
+                    Full Name
+                  </FieldLabel>
+                  <Input
+                    id="fullName"
+                    name="fullName"
+                    autoComplete="name"
+                    defaultValue={state.values?.fullName ?? defaults.fullName}
+                    aria-invalid={Boolean(state.errors?.fullName)}
+                    placeholder="e.g. Rafiq Ahmed"
+                    className={inputClassName}
+                  />
+                  <FieldError>{state.errors?.fullName}</FieldError>
+                </Field>
 
-              <DistrictFields
-                errors={state.errors}
-                values={state.values}
-                district={district}
-                onDistrictChange={setDistrict}
-              />
+                <Field data-invalid={Boolean(state.errors?.phone) || undefined}>
+                  <FieldLabel htmlFor="phone" className={fieldLabelClassName}>
+                    Phone Number
+                  </FieldLabel>
+                  <Input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    defaultValue={state.values?.phone ?? defaults.phone}
+                    aria-invalid={Boolean(state.errors?.phone)}
+                    placeholder="01XXXXXXXXX"
+                    className={inputClassName}
+                  />
+                  <FieldError>{state.errors?.phone}</FieldError>
+                  <p className={fieldHintClassName}>
+                    We call this number to confirm every order before it ships.
+                  </p>
+                </Field>
 
-              <Field data-invalid={Boolean(state.errors?.notes) || undefined}>
-                <FieldLabel htmlFor="notes" className={fieldLabelClassName}>
-                  Delivery Notes <span className="normal-case">(optional)</span>
-                </FieldLabel>
-                <Textarea
-                  id="notes"
-                  name="notes"
-                  rows={3}
-                  defaultValue={state.values?.notes}
-                  aria-invalid={Boolean(state.errors?.notes)}
-                  placeholder="Landmark, preferred delivery time, anything else the courier should know."
-                  className={textareaClassName}
-                />
-                <FieldError>{state.errors?.notes}</FieldError>
-              </Field>
-            </div>
-          </section>
-
-          <section className="mt-16">
-            <StepHeading title="Payment method" />
-            {/* One method, so this is a statement rather than a choice. An
-                online-payment tile would be a promise the storefront can't
-                keep — there is no gateway. */}
-            <div className="chrome-panel font-plain mt-8 flex items-center gap-4 p-5">
-              <span className="border-border flex size-11 shrink-0 items-center justify-center border">
-                <Truck className="text-foreground size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-foreground text-[16px] font-semibold">
-                  Cash on Delivery (COD)
-                </p>
-                <p className="text-on-surface-variant mt-0.5 text-[13px]">
-                  Pay the courier in cash when your piece arrives.
-                </p>
+                <Field
+                  className="sm:col-span-2"
+                  data-invalid={Boolean(state.errors?.email) || undefined}
+                >
+                  <FieldLabel htmlFor="email" className={fieldLabelClassName}>
+                    Email <span className="normal-case">(optional)</span>
+                  </FieldLabel>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    defaultValue={state.values?.email ?? defaults.email}
+                    aria-invalid={Boolean(state.errors?.email)}
+                    placeholder="you@example.com"
+                    className={inputClassName}
+                  />
+                  <FieldError>{state.errors?.email}</FieldError>
+                  <p className={fieldHintClassName}>
+                    For a written receipt. Leave it blank if you&apos;d rather
+                    not.
+                  </p>
+                </Field>
               </div>
-              <span className="chrome-label bg-foreground text-background hidden shrink-0 px-2 py-1 sm:inline">
-                Only option
-              </span>
-            </div>
-          </section>
-        </div>
+            </section>
 
-        <div className="lg:col-span-5">
-          <CheckoutSummary
-            items={lines}
-            district={district}
-            pending={pending}
-            unavailable={blockers}
-            blocked={soldOut.length > 0}
-            notice={state.unavailable ? state.message : undefined}
-            rates={rates}
-          />
+            <section className="mt-16">
+              <StepHeading title="Shipping destination" />
+              <div className="mt-8 flex flex-col gap-6">
+                <Field
+                  data-invalid={Boolean(state.errors?.street) || undefined}
+                >
+                  <FieldLabel htmlFor="street" className={fieldLabelClassName}>
+                    Street Address / Apartment
+                  </FieldLabel>
+                  <Input
+                    id="street"
+                    name="street"
+                    autoComplete="street-address"
+                    defaultValue={state.values?.street}
+                    aria-invalid={Boolean(state.errors?.street)}
+                    placeholder="House / Flat No., Road Name, Area"
+                    className={inputClassName}
+                  />
+                  <FieldError>{state.errors?.street}</FieldError>
+                </Field>
+
+                <DistrictFields
+                  errors={state.errors}
+                  values={state.values}
+                  district={district}
+                  onDistrictChange={setDistrict}
+                />
+
+                <Field data-invalid={Boolean(state.errors?.notes) || undefined}>
+                  <FieldLabel htmlFor="notes" className={fieldLabelClassName}>
+                    Delivery Notes{" "}
+                    <span className="normal-case">(optional)</span>
+                  </FieldLabel>
+                  <Textarea
+                    id="notes"
+                    name="notes"
+                    rows={3}
+                    defaultValue={state.values?.notes}
+                    aria-invalid={Boolean(state.errors?.notes)}
+                    placeholder="Landmark, preferred delivery time, anything else the courier should know."
+                    className={textareaClassName}
+                  />
+                  <FieldError>{state.errors?.notes}</FieldError>
+                </Field>
+              </div>
+            </section>
+
+            <section className="mt-16">
+              <StepHeading title="Payment method" />
+              {/* One method, so this is a statement rather than a choice. An
+                  online-payment tile would be a promise the storefront can't
+                  keep — there is no gateway. */}
+              <div className="chrome-panel font-plain mt-8 flex items-center gap-4 p-5">
+                <span className="border-border flex size-11 shrink-0 items-center justify-center border">
+                  <Truck
+                    className="text-foreground size-5"
+                    aria-hidden="true"
+                  />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-foreground text-[16px] font-semibold">
+                    Cash on Delivery (COD)
+                  </p>
+                  <p className="text-on-surface-variant mt-0.5 text-[13px]">
+                    Pay the courier in cash when your piece arrives.
+                  </p>
+                </div>
+                <span className="chrome-label bg-foreground text-background hidden shrink-0 px-2 py-1 sm:inline">
+                  Only option
+                </span>
+              </div>
+            </section>
+          </div>
+
+          <div className="lg:col-span-5">
+            <CheckoutSummary
+              items={lines}
+              subtotal={subtotal}
+              discount={discount}
+              coupon={coupon}
+              couponInputRef={couponInputRef}
+              memberOfferPercent={isMember ? 0 : memberPercent}
+              onOpenAccount={openAccount}
+              unpriced={unpriced}
+              district={district}
+              pending={pending}
+              unavailable={blockers}
+              blocked={soldOut.length > 0 || refreshing}
+              notice={state.unavailable ? state.message : undefined}
+              discountNotice={
+                state.couponRefused ||
+                state.discountChanged ||
+                state.totalChanged
+                  ? state.message
+                  : undefined
+              }
+              discountNoticeRef={discountNoticeRef}
+              rates={rates}
+            />
+          </div>
         </div>
-      </div>
-    </form>
+      </form>
+
+      {/* Outside the form: it has forms of its own. */}
+      <AccountDialog
+        open={account.open}
+        onOpenChange={(open) => setAccount((now) => ({ ...now, open }))}
+        initialMode={account.mode}
+        memberPercent={memberPercent}
+        defaultName={account.name}
+        defaultEmail={account.email}
+        googleCallbackURL="/checkout"
+        loginNotice={googleRefusal}
+        onBeforeRedirect={saveDraft}
+        onAwaitingCode={saveDraft}
+        onSuccess={() => {
+          setAccount((now) => ({ ...now, open: false }));
+          // Re-reads the session on the server. The form keeps its state, and
+          // CartSessionSync moves the cart to the account on its own.
+          startRefresh(() => router.refresh());
+        }}
+      />
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { formatOrderDateTime } from "@/lib/datetime";
 import OrderPanel from "@/features/admin/components/OrderPanel";
 import type { OrderAttributionDTO } from "@/features/orders/lib/order-types";
 
@@ -33,13 +34,7 @@ export default function OrderAttributionPanel({
     [
       "Captured",
       attribution.capturedAt
-        ? new Date(attribution.capturedAt).toLocaleString("en-GB", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
+        ? formatOrderDateTime(attribution.capturedAt)
         : undefined,
     ],
   ];

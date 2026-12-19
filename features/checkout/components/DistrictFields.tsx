@@ -44,9 +44,10 @@ export default function DistrictFields({
   district: string;
   onDistrictChange: (district: string) => void;
 }) {
-  const [division, setDivision] = useState(
-    () => getDivisionForDistrict(district) ?? "",
-  );
+  const [pickedDivision, setPickedDivision] = useState("");
+  // The district decides when there is one, so a district set from outside (a
+  // restored draft) brings its division with it.
+  const division = getDivisionForDistrict(district) ?? pickedDivision;
 
   const districts = division
     ? DISTRICTS_BY_DIVISION[division as keyof typeof DISTRICTS_BY_DIVISION]
@@ -61,7 +62,8 @@ export default function DistrictFields({
         <Select
           value={division}
           onValueChange={(next) => {
-            setDivision(next);
+            if (!next) return; // see the district select below
+            setPickedDivision(next);
             // The old district almost certainly isn't in the new division.
             onDistrictChange("");
           }}
@@ -83,10 +85,17 @@ export default function DistrictFields({
         <FieldLabel htmlFor="district" className={fieldLabelClassName}>
           District
         </FieldLabel>
+        {/* Submitted from here rather than by the Select: the form resets
+            after a refused order, which blanks the Select's own native field
+            while the choice is still on screen. */}
+        <input type="hidden" name="district" value={district} />
         <Select
-          name="district"
           value={district}
-          onValueChange={onDistrictChange}
+          onValueChange={(next) => {
+            // Radix reports "" when the value is set in the same render as
+            // its list of options. No option is empty, so it is never a choice.
+            if (next) onDistrictChange(next);
+          }}
           disabled={!division}
         >
           <SelectTrigger

@@ -1,5 +1,7 @@
 import { randomInt } from "node:crypto";
 
+import { dhakaDateStamp } from "@/lib/datetime";
+
 // Server-only: pulls in node:crypto.
 
 /**
@@ -13,14 +15,6 @@ const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 const SUFFIX_LENGTH = 4;
 
-/** YYMMDD in local time — the shop's day, not UTC's. */
-function datePrefix(now: Date): string {
-  const yy = String(now.getFullYear() % 100).padStart(2, "0");
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return `${yy}${mm}${dd}`;
-}
-
 /**
  * A candidate order number, e.g. `JJ-250805-K3M9`.
  *
@@ -30,6 +24,10 @@ function datePrefix(now: Date): string {
  * collision vanishingly unlikely — and the unique index plus a retry at the
  * call site is what actually guarantees uniqueness, so this only has to be
  * unlikely, not certain.
+ *
+ * The date part is the Dhaka calendar day, not UTC's, so it rolls over at
+ * Bangladesh midnight. Uniqueness never depended on it: the suffix is random
+ * and the unique index decides, so the rollover can't cause a clash.
  *
  * Deliberately NOT a pre("validate") hook: a hook can't tell which unique
  * index collided, and the retry has to live at the call site regardless.
@@ -41,7 +39,7 @@ export function generateOrderNumber(now: Date = new Date()): string {
     // can guess at.
     suffix += ALPHABET[randomInt(ALPHABET.length)];
   }
-  return `JJ-${datePrefix(now)}-${suffix}`;
+  return `JJ-${dhakaDateStamp(now)}-${suffix}`;
 }
 
 /** How many times a caller should re-roll before giving up on E11000. */

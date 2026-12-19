@@ -14,11 +14,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { bulkMarkShipped } from "@/features/admin/lib/logistics-actions";
 import type { DispatchRow } from "@/features/admin/lib/logistics";
 import { formatPrice } from "@/features/products/lib/format";
 import { formatBdPhone } from "@/features/orders/lib/phone";
+
+// A killed request (CPU limit, network) becomes an error toast, not a silent no-op.
+const shipSelected = guardAction(bulkMarkShipped);
 
 /**
  * The ready-to-ship queue, and the only place in this dashboard that changes
@@ -48,7 +52,7 @@ export default function DispatchQueue({
   total: number;
 }) {
   const [state, formAction, pending] = useActionState(
-    bulkMarkShipped,
+    shipSelected,
     emptyFormState,
   );
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -150,6 +154,8 @@ export default function DispatchQueue({
                 <TableCell>
                   <Link
                     href={`/admin/orders/${encodeURIComponent(row.orderNumber)}`}
+                    // No per-row background prefetch; see AdminSidebar.
+                    prefetch={false}
                     className="hover:text-primary font-medium underline-offset-4 hover:underline"
                   >
                     {row.orderNumber}

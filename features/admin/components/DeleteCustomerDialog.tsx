@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { deleteCustomer } from "@/features/admin/lib/customer-actions";
 
@@ -47,7 +48,7 @@ export default function DeleteCustomerDialog({
   isSelf: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
-    deleteCustomer,
+    guardAction(deleteCustomer),
     emptyFormState,
   );
   const [open, setOpen] = useState(false);

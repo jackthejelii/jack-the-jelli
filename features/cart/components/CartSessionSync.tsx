@@ -61,13 +61,18 @@ export default function CartSessionSync() {
     // different account must never be handed to whoever signs in next — that
     // is the leak itself, and "guest cart wins" was never a licence to hand
     // one shopper's pieces to another.
+    //
+    // Sold-out lines sit in the cart at quantity 0. The action refuses any cart
+    // holding one, which would let the saved cart replace the whole thing.
     const guestItems =
       ownerId === null
-        ? store.items.map((line) => ({
-            productId: line.productId,
-            variantId: line.variantId,
-            qty: line.qty,
-          }))
+        ? store.items
+            .filter((line) => line.qty > 0)
+            .map((line) => ({
+              productId: line.productId,
+              variantId: line.variantId,
+              qty: line.qty,
+            }))
         : [];
     const displaced = ownerId !== null && store.items.length > 0;
 

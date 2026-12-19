@@ -52,14 +52,15 @@ export function purchaseEventId(orderNumber: string): string {
 }
 
 /**
- * The conversion value reported for an order: goods only. The delivery fee is
- * passed straight to the courier, so ROAS is measured on the subtotal (GA4
- * still receives the fee separately as `shipping`). Switch both platforms to
- * `totalAmount` by changing this one line.
+ * The conversion value reported for an order: what the customer paid for the
+ * goods, so the subtotal less any discount. The delivery fee is passed straight
+ * to the courier and stays out (GA4 still receives it separately as
+ * `shipping`). Every platform takes its value from here, because Meta keeps
+ * only one of the browser and server events and they must agree.
  */
 export function purchaseValue(order: {
   subtotal: number;
-  totalAmount?: number;
+  discount?: { amount: number } | null;
 }): number {
-  return order.subtotal;
+  return order.subtotal - (order.discount?.amount ?? 0);
 }

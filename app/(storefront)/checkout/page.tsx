@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth-guard";
-import { getSettings, toDeliveryRates } from "@/lib/settings";
+import {
+  getMemberDiscountPercent,
+  getSettings,
+  toDeliveryRates,
+} from "@/lib/settings";
 import { getUsersCollection } from "@/lib/users";
 import { ObjectId } from "mongodb";
 import MessageScreen, {
@@ -21,7 +25,7 @@ export const metadata: Metadata = {
  * gating it on an account would be fatal when Better Auth requires email
  * verification before sign-in.
  *
- * Being signed in only prefills the form. `phone` comes from the `user`
+ * Being signed in prefills the form and earns the member discount. `phone` comes from the `user`
  * collection directly because it's a Better Auth additionalField, and the
  * session payload isn't where it's authoritative.
  */
@@ -68,6 +72,8 @@ export default async function CheckoutPage() {
         phone,
       }}
       rates={toDeliveryRates(settings)}
+      memberPercent={getMemberDiscountPercent(settings)}
+      isMember={Boolean(session)}
     />
   );
 }

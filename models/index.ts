@@ -3,16 +3,19 @@
 import Cart from "./Cart";
 import Category from "./Category";
 import Contact from "./Contact";
+import Coupon from "./Coupon";
 import Order from "./Order";
 import Product from "./Product";
 import Settings from "./Settings";
 
-export { Cart, Category, Contact, Order, Product, Settings };
+export { Cart, Category, Contact, Coupon, Order, Product, Settings };
 export type { ICart, ICartItem } from "./Cart";
 export type { ICategory } from "./Category";
 export type { IContact } from "./Contact";
+export type { ICoupon } from "./Coupon";
 export type {
   IOrder,
+  IOrderDiscount,
   IOrderItem,
   IOrderStatusEntry,
   IShippingAddress,

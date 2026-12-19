@@ -1,3 +1,4 @@
+import { formatOrderDateTime } from "@/lib/datetime";
 import OrderPanel from "@/features/admin/components/OrderPanel";
 import type { OrderStatusEntryDTO } from "@/features/orders/lib/order-types";
 
@@ -25,12 +26,7 @@ export default function OrderHistoryPanel({
               )}
             </span>
             <span className="text-muted-foreground/70 shrink-0 text-xs tracking-widest whitespace-nowrap uppercase">
-              {new Date(entry.at).toLocaleString("en-GB", {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {formatOrderDateTime(entry.at, { month: "short", year: false })}
             </span>
           </li>
         ))}

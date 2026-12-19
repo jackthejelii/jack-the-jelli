@@ -3,6 +3,7 @@ import type {
   PaymentStatus,
 } from "@/features/orders/lib/order-status";
 import type { DeliveryZone } from "@/features/checkout/lib/delivery";
+import type { AppliedDiscount } from "@/features/checkout/lib/discount";
 
 /**
  * Serializable order shapes for client components.
@@ -79,7 +80,10 @@ export interface OrderDTO {
   shippingAddress: ShippingAddressDTO;
   deliveryZone: DeliveryZone;
   items: OrderItemDTO[];
+  /** Products only, before any discount. */
   subtotal: number;
+  /** Absent when none applied, and on orders older than discounts. */
+  discount?: AppliedDiscount;
   deliveryFee: number;
   totalAmount: number;
   status: OrderStatus;

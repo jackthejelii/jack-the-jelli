@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { deleteOrder } from "@/features/admin/lib/order-actions";
 import type { OrderStatus } from "@/features/admin/lib/types";
@@ -41,7 +42,7 @@ export default function DeleteOrderDialog({
   stockReturned: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
-    deleteOrder,
+    guardAction(deleteOrder),
     emptyFormState,
   );
 

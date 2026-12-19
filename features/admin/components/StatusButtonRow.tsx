@@ -5,6 +5,7 @@ import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import {
   emptyFormState,
   type AdminFormState,
@@ -50,7 +51,10 @@ export default function StatusButtonRow({
   isDisabled?: (value: string) => boolean;
   hint?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, emptyFormState);
+  const [state, formAction, pending] = useActionState(
+    guardAction(action),
+    emptyFormState,
+  );
   // Which button was clicked, so the spinner lands on that one rather than all
   // of them. Never cleared: it only ever reads alongside `pending`, so a stale
   // value shows nothing once the submit has finished.

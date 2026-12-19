@@ -20,6 +20,8 @@ import {
   availabilitySettingsSchema,
   DELIVERY_FIELDS,
   deliverySettingsSchema,
+  DISCOUNT_FIELDS,
+  discountSettingsSchema,
   OPERATIONS_FIELDS,
   operationsSettingsSchema,
   STORE_FIELDS,
@@ -27,7 +29,7 @@ import {
 } from "@/features/admin/lib/settings-schema";
 
 /**
- * The four settings writes.
+ * The five settings writes.
  *
  * Each is its own action because each tab is its own `<form>`: a submit
  * carries only the fields the operator was actually looking at, so saving the
@@ -96,6 +98,12 @@ function revalidateSettingsConsumers() {
   revalidatePath("/collection");
   revalidatePath("/collection/[slug]", "page");
 
+  // The member discount is offered here, and on /checkout above and /terms
+  // below.
+  revalidatePath("/checkout/success");
+  revalidatePath("/register");
+  revalidatePath("/login");
+
   // Contact details reach the legal pages, the footer and the Organization
   // JSON-LD, which is emitted from the root layout.
   revalidatePath("/privacy");
@@ -144,6 +152,41 @@ export async function updateDeliverySettings(
 
   revalidateSettingsConsumers();
   return { ok: true, message: "Delivery settings saved." };
+}
+
+export async function updateDiscountSettings(
+  _prevState: AdminFormState,
+  formData: FormData,
+): Promise<AdminFormState> {
+  await requireAdmin();
+
+  const values = collectValues(formData, DISCOUNT_FIELDS);
+  // Read from the FormData for the reason in updateAvailabilitySettings: a
+  // switch that is off submits nothing, and a missing key fails the schema.
+  const parsed = discountSettingsSchema.safeParse({
+    memberDiscountEnabled: formData.get("memberDiscountEnabled"),
+    memberDiscountPercent: values.memberDiscountPercent ?? "",
+  });
+  if (!parsed.success) {
+    return { ok: false, errors: toFieldErrors(parsed.error), values };
+  }
+
+  try {
+    await saveSettings(parsed.data);
+  } catch (error) {
+    console.error("updateDiscountSettings failed", error);
+    return failed(values);
+  }
+
+  revalidateSettingsConsumers();
+
+  const { memberDiscountEnabled, memberDiscountPercent } = parsed.data;
+  return {
+    ok: true,
+    message: memberDiscountEnabled
+      ? `Members now get ${memberDiscountPercent}% off.`
+      : "The member discount is off.",
+  };
 }
 
 export async function updateStoreSettings(

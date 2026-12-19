@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getSettings } from "@/lib/settings";
 import LegalDocument from "@/features/legal/components/LegalDocument";
+import { VERIFICATION_CODE_MINUTES } from "@/features/auth/lib/verification-code";
 import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
 
 export const metadata: Metadata = {
@@ -53,8 +54,9 @@ export default async function PrivacyPolicyPage() {
       </p>
       <p>
         We also store the order itself: the items, quantities, prices at the
-        time of purchase, delivery fee, total, and the record of how the order
-        moved from placed to delivered.
+        time of purchase, any discount and the discount code you used, delivery
+        fee, total, and the record of how the order moved from placed to
+        delivered.
       </p>
 
       <h3>When you create an account</h3>
@@ -68,9 +70,11 @@ export default async function PrivacyPolicyPage() {
         and, where available, your IP address.
       </p>
       <p>
-        We ask you to verify your email address before you can log in, so that
-        an account cannot be created in your name against an address you do not
-        control.
+        If you register with a password, we email you a 6-digit code and ask you
+        to enter it before you can log in, so that an account cannot be created
+        in your name against an address you do not control. The code works for{" "}
+        {VERIFICATION_CODE_MINUTES} minutes and we store it only in scrambled
+        (hashed) form.
       </p>
 
       <h3>When you contact us</h3>
@@ -99,10 +103,11 @@ export default async function PrivacyPolicyPage() {
         our advertising on Facebook and Instagram works. They receive the pages
         you visit, the products you view, add to your basket and order, the
         order number and value, clicks on our phone and Instagram links, and
-        technical details such as your IP address and browser. Meta receives the
-        full page address, including anything you search for in the shop. We do
-        not send them your name, address, phone number or email through these
-        browser trackers.
+        technical details such as your IP address and browser. If you use a
+        discount code on an order, Google Analytics also receives the code; Meta
+        does not. Meta receives the full page address, including anything you
+        search for in the shop. We do not send them your name, address, phone
+        number or email through these browser trackers.
       </p>
       <p>
         You can block them in your browser settings or with an ad or tracker

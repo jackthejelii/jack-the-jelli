@@ -1,6 +1,11 @@
 import { Resend } from "resend";
+import {
+  discountLabel,
+  type AppliedDiscount,
+} from "@/features/checkout/lib/discount";
 import { formatPrice } from "@/features/products/lib/format";
 import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
+import { VERIFICATION_CODE_MINUTES } from "@/features/auth/lib/verification-code";
 import { getSettings } from "@/lib/settings";
 
 /**
@@ -278,25 +283,41 @@ async function sendEmail({
   });
 
   if (error) {
+    // A verification subject starts with a live code; keep it out of the log.
+    const loggedSubject = subject.replace(/^\d{6}\b/, "[code]");
     console.error(
-      `[email] Resend rejected "${subject}" to ${to}: ${error.name} — ${error.message}`,
+      `[email] Resend rejected "${loggedSubject}" to ${to}: ${error.name} — ${error.message}`,
     );
-    // Thrown, not swallowed: on the resend endpoints Better Auth awaits this
-    // directly and turns it into a client-visible error. On sign-up it runs as
-    // a background task, so this only reaches the server log — which is still
-    // the difference between a diagnosable failure and a silent one.
+    // Thrown, not swallowed. Better Auth logs a failed verification or reset
+    // email rather than passing it to the customer, so for those this only
+    // reaches the server log — which is still the difference between a
+    // diagnosable failure and a silent one.
     throw new Error(`Could not send email: ${error.message}`);
   }
 }
 
-export async function sendVerificationEmail(to: string, url: string) {
+/** The `summaryHtml` slot for a code: one large line that is easy to copy. */
+function renderCode(code: string) {
+  return `
+    <div style="background:${GROUND};border:1px solid ${RULE};padding:22px 12px;margin:0 0 26px;text-align:center;">
+      <span style="font-family:Consolas,Menlo,'Courier New',monospace;font-size:36px;font-weight:700;line-height:1.2;letter-spacing:0.2em;color:${INK};">${escapeHtml(code)}</span>
+    </div>
+    <p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${BODY_INK};">If you didn't create an account, ignore this email. Never share this code. We will never ask you for it.</p>
+  `;
+}
+
+/**
+ * The code goes first in the subject so it can be read from the phone's
+ * notification without leaving the checkout.
+ */
+export async function sendVerificationCodeEmail(to: string, code: string) {
   return sendEmail({
     to,
-    subject: "Verify your email — Jack The Jelli",
+    subject: `${code} is your Jack The Jelli code`,
     heading: "Verify your email",
-    bodyText:
-      "Confirm your email address to finish creating your Jack The Jelli account.",
-    action: { label: "Verify Email", url },
+    bodyText: `Enter this code to finish creating your Jack The Jelli account. It works for ${VERIFICATION_CODE_MINUTES} minutes.`,
+    summaryHtml: renderCode(code),
+    devDetail: `code ${code}`,
   });
 }
 
@@ -316,7 +337,9 @@ export interface OrderConfirmationParams {
   orderNumber: string;
   customerName: string;
   items: { name: string; color: string; qty: number; lineTotal: number }[];
+  /** Before the discount. */
   subtotal: number;
+  discount?: AppliedDiscount;
   deliveryFee: number;
   totalAmount: number;
 }
@@ -330,6 +353,7 @@ function renderOrderSummary({
   orderNumber,
   items,
   subtotal,
+  discount,
   deliveryFee,
   totalAmount,
 }: Omit<OrderConfirmationParams, "to" | "customerName">) {
@@ -350,13 +374,22 @@ function renderOrderSummary({
           <td style="padding:4px 0;font-family:${SANS};font-size:${strong ? 15 : 14}px;text-align:right;color:${strong ? INK : BODY_INK};white-space:nowrap;">${value}</td>
         </tr>`;
 
+  // totalRow interpolates its label raw, so the coupon code is escaped here.
+  // The span lets a long code wrap instead of widening the email on a phone.
+  const discountRow = discount
+    ? totalRow(
+        `<span style="word-break:break-word;">${escapeHtml(discountLabel(discount))}</span>`,
+        `−${formatPrice(discount.amount)}`,
+      )
+    : "";
+
   return `
     <div style="border-top:1px solid ${RULE};border-bottom:1px solid ${RULE};padding:20px 0;margin-bottom:28px;">
       <p style="margin:0 0 12px;font-family:${SANS};font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${BROWN};">Order ${escapeHtml(orderNumber)}</p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
         ${rows}
         <tr><td colspan="2" style="border-top:1px solid ${RULE};padding-top:12px;font-size:0;line-height:0;">&nbsp;</td></tr>
-        ${totalRow("Subtotal", formatPrice(subtotal))}
+        ${totalRow("Subtotal", formatPrice(subtotal))}${discountRow}
         ${totalRow("Delivery", deliveryFee === 0 ? "Free" : formatPrice(deliveryFee))}
         ${totalRow("Total due on delivery", formatPrice(totalAmount), true)}
       </table>
@@ -375,6 +408,7 @@ export async function sendOrderConfirmationEmail({
   customerName,
   items,
   subtotal,
+  discount,
   deliveryFee,
   totalAmount,
 }: OrderConfirmationParams) {
@@ -393,6 +427,7 @@ export async function sendOrderConfirmationEmail({
       orderNumber,
       items,
       subtotal,
+      discount,
       deliveryFee,
       totalAmount,
     }),

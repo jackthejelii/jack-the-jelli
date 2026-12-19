@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { updateUserRole } from "@/features/admin/lib/customer-actions";
 import {
@@ -59,7 +60,7 @@ export default function CustomerRoleSelect({
   isSelf: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
-    updateUserRole,
+    guardAction(updateUserRole),
     emptyFormState,
   );
   const [submitted, setSubmitted] = useState<UserRole | null>(null);

@@ -1,3 +1,4 @@
+import { formatOrderDate } from "@/lib/datetime";
 import AppLink from "@/components/layout/AppLink";
 import { ArrowUpRight } from "lucide-react";
 import OrderProgressRail from "@/features/orders/components/OrderProgressRail";
@@ -49,12 +50,8 @@ export default function OrderHistoryRow({ order }: { order: OrderSummaryDTO }) {
             {order.orderNumber}
           </p>
           <p className="mt-1.5 text-[13px] text-white/60">
-            {new Date(order.createdAt).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}{" "}
-            · {order.itemCount} {order.itemCount === 1 ? "piece" : "pieces"}
+            {formatOrderDate(order.createdAt)} · {order.itemCount}{" "}
+            {order.itemCount === 1 ? "piece" : "pieces"}
           </p>
         </div>
 

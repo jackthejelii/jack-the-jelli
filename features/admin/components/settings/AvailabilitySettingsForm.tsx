@@ -9,7 +9,6 @@ import {
   FieldError,
   FieldLabel,
 } from "@/components/ui/field";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSettingsForm } from "@/features/admin/hooks/useSettingsForm";
 import { updateAvailabilitySettings } from "@/features/admin/lib/settings-actions";
@@ -18,6 +17,7 @@ import {
   SettingsCard,
   SettingsSaveBar,
 } from "@/features/admin/components/settings/SettingsCard";
+import ToggleRow from "@/features/admin/components/settings/ToggleRow";
 import type { SiteSettings } from "@/lib/settings";
 
 /**
@@ -40,58 +40,6 @@ import type { SiteSettings } from "@/lib/settings";
  * glance in a way a pill's position is not.
  */
 
-/** The switch, its state in words, and a hit area that covers both. */
-function ToggleRow({
-  id,
-  name,
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  description: React.ReactNode;
-  checked: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <div
-      className={`flex flex-col gap-4 border p-5 transition-colors sm:flex-row sm:items-start sm:justify-between sm:gap-8 ${
-        checked
-          ? "border-destructive/50 bg-destructive/5"
-          : "border-border bg-muted/30"
-      }`}
-    >
-      <div>
-        <FieldLabel htmlFor={id} className={fieldLabelClassName}>
-          {label}
-        </FieldLabel>
-        <p className="text-muted-foreground mt-2 max-w-prose text-sm">
-          {description}
-        </p>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-3">
-        <span
-          className={`text-xs font-semibold tracking-widest uppercase ${
-            checked ? "text-destructive" : "text-muted-foreground"
-          }`}
-          aria-hidden="true"
-        >
-          {checked ? "On" : "Off"}
-        </span>
-        <Switch
-          id={id}
-          name={name}
-          checked={checked}
-          onCheckedChange={onChange}
-        />
-      </div>
-    </div>
-  );
-}
 export default function AvailabilitySettingsForm({
   settings,
 }: {
@@ -123,6 +71,7 @@ export default function AvailabilitySettingsForm({
             id="ordersPaused"
             name="ordersPaused"
             label="Pause orders"
+            tone="warning"
             checked={paused}
             onChange={(next) => {
               setPaused(next);
@@ -174,6 +123,7 @@ export default function AvailabilitySettingsForm({
             id="maintenanceMode"
             name="maintenanceMode"
             label="Full maintenance"
+            tone="warning"
             checked={maintenance}
             onChange={(next) => {
               setMaintenance(next);

@@ -336,9 +336,35 @@ export function trackInitiateCheckout(lines: TrackedLine[]): void {
 
 export interface TrackedPurchase {
   orderNumber: string;
+  /** Before the discount. */
   subtotal: number;
+  /** `code` only when a coupon was used, in its exact capitals. */
+  discount?: { amount: number; code?: string };
   deliveryFee: number;
   items: TrackedLine[];
+}
+
+/**
+ * GA4 has no order-level discount amount: its docs ask for the discount to be
+ * spread over the items, each `price` being the unit price after its share.
+ * Split by price, so every unit loses the same percent. Two decimals, so on
+ * some orders the items sum to a few paisa off `value`, which stays exact.
+ * Meta documents no such rule, so its `item_price` stays the listed price.
+ */
+function discountedItems(
+  items: ReturnType<typeof lineParams>["items"],
+  order: TrackedPurchase,
+) {
+  const amount = order.discount?.amount ?? 0;
+  if (amount <= 0 || order.subtotal <= 0) return items;
+  return items.map((item) => {
+    const off = Math.round((item.price * amount * 100) / order.subtotal) / 100;
+    return {
+      ...item,
+      price: Math.round((item.price - off) * 100) / 100,
+      discount: off,
+    };
+  });
 }
 
 /**
@@ -373,7 +399,8 @@ export function trackPurchase(order: TrackedPurchase): void {
         value,
         shipping: order.deliveryFee,
         currency: CURRENCY,
-        items,
+        ...(order.discount?.code ? { coupon: order.discount.code } : {}),
+        items: discountedItems(items, order),
       },
     },
   });

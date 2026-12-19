@@ -105,6 +105,7 @@ export default function OrderStatusControls({
               title="Mark this order returned?"
               description="For a piece that came back to us. This closes the order for good."
               confirmLabel="Mark returned"
+              pendingLabel="Marking returned…"
               notePlaceholder="Defective stitching"
               trigger={
                 <Button
@@ -145,6 +146,7 @@ export default function OrderStatusControls({
               title="Cancel this order?"
               description="Every piece on it goes back to stock, and this can't be undone."
               confirmLabel="Cancel order"
+              pendingLabel="Cancelling…"
               notePlaceholder="Customer unreachable"
               trigger={
                 <Button

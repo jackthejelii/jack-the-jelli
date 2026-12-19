@@ -1,3 +1,4 @@
+import { formatOrderDateTime } from "@/lib/datetime";
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -58,18 +59,8 @@ export default async function AdminOrderDetailPage({
             Order {order.orderNumber}
           </h1>
           <p className="text-muted-foreground text-sm">
-            Placed{" "}
-            {new Date(order.placedAt ?? order.createdAt).toLocaleString(
-              "en-GB",
-              {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              },
-            )}{" "}
-            · {ORDER_STATUS_COPY[order.status].description}
+            Placed {formatOrderDateTime(order.placedAt ?? order.createdAt)} ·{" "}
+            {ORDER_STATUS_COPY[order.status].description}
           </p>
         </div>
 

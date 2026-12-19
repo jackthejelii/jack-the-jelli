@@ -47,6 +47,7 @@ export default function TrackPurchase({
   orderNumber,
   placedAt,
   subtotal,
+  discount,
   deliveryFee,
   items,
 }: {
@@ -54,6 +55,7 @@ export default function TrackPurchase({
   /** ISO string. */
   placedAt: string;
   subtotal: number;
+  discount?: { amount: number; code?: string };
   deliveryFee: number;
   items: TrackedLine[];
 }) {
@@ -68,7 +70,7 @@ export default function TrackPurchase({
 
     sentThisDocument.add(orderNumber);
     rememberTracked(tracked, orderNumber);
-    trackPurchase({ orderNumber, subtotal, deliveryFee, items });
+    trackPurchase({ orderNumber, subtotal, discount, deliveryFee, items });
     // Keyed on the order alone: the other props describe the same order.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderNumber]);

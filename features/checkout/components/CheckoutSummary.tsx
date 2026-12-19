@@ -1,20 +1,30 @@
 "use client";
 
+import type { RefObject } from "react";
 import Image from "next/image";
 import { ArrowUpRight, Loader2, Truck } from "lucide-react";
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import {
   lineLabel,
+  useCartHydrated,
   useCartStore,
   type CartItem,
 } from "@/features/cart/lib/cartStore";
+import CouponBox from "@/features/checkout/components/CouponBox";
 import {
   amountToFreeDelivery,
   getDeliveryFee,
   getDeliveryZone,
   type DeliveryRates,
 } from "@/features/checkout/lib/delivery";
+import {
+  discountAmount,
+  discountLabel,
+  type AppliedDiscount,
+} from "@/features/checkout/lib/discount";
+import type { CouponControls } from "@/features/checkout/lib/use-coupon";
 import { formatPrice } from "@/features/products/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /**
  * The order summary column, and the only place the "Complete Order" button
@@ -27,14 +37,34 @@ import { formatPrice } from "@/features/products/lib/format";
  */
 export default function CheckoutSummary({
   items,
+  subtotal,
+  discount,
+  coupon,
+  couponInputRef,
+  memberOfferPercent,
+  onOpenAccount,
+  unpriced,
   district,
   pending,
   unavailable,
   blocked,
   notice,
+  discountNotice,
+  discountNoticeRef,
   rates,
 }: {
   items: CartItem[];
+  /** Products only, before the discount. */
+  subtotal: number;
+  /** The one discount this order gets, or null. */
+  discount: AppliedDiscount | null;
+  coupon: CouponControls;
+  couponInputRef: RefObject<HTMLInputElement | null>;
+  /** What a guest would get as a member, or 0 when there is nothing to offer. */
+  memberOfferPercent: number;
+  onOpenAccount: (mode: "signup" | "login") => void;
+  /** True while a line has no price yet, so no figure here can be trusted. */
+  unpriced: boolean;
   district: string;
   pending: boolean;
   unavailable?: UnavailableLine[];
@@ -42,6 +72,9 @@ export default function CheckoutSummary({
   blocked: boolean;
   /** Form-level message from the last attempt, shown with the alert. */
   notice?: string;
+  /** Set when the last attempt was refused because the total had gone up. */
+  discountNotice?: string;
+  discountNoticeRef: RefObject<HTMLParagraphElement | null>;
   /** The shop's live rates, from the server. Quoted here, enforced in placeOrder. */
   rates: DeliveryRates;
 }) {
@@ -53,16 +86,28 @@ export default function CheckoutSummary({
   // silently vanishing. It must not be priced, and must not be submitted.
   const sellable = items.filter((line) => line.qty > 0);
 
-  const subtotal = sellable.reduce(
-    (total, line) => total + line.price * line.qty,
-    0,
-  );
+  // Until the persisted cart is read back the subtotal is a false ৳0, so the
+  // money rows show a placeholder instead of a figure that is about to change.
+  const loading = !useCartHydrated();
+
+  const money = (amount: number) => (unpriced ? "…" : formatPrice(amount));
+  const moneyOrSkeleton = (amount: number, className: string) =>
+    loading ? (
+      <Skeleton aria-hidden="true" className={`ml-auto ${className}`} />
+    ) : (
+      money(amount)
+    );
+
   // Delivery can only be priced once a district is picked, so until then the
-  // summary says so rather than quoting a number it might have to revise.
+  // summary says so rather than quoting a number it might have to revise. Free
+  // delivery goes by the subtotal before the discount, as in placeOrder.
   const deliveryFee = district
     ? getDeliveryFee(getDeliveryZone(district), subtotal, rates)
     : null;
-  const total = subtotal + (deliveryFee ?? 0);
+  const total = subtotal - (discount?.amount ?? 0) + (deliveryFee ?? 0);
+  const memberSaving = discountAmount(subtotal, memberOfferPercent);
+  const showMemberOffer =
+    memberSaving > 0 && memberOfferPercent > (discount?.percent ?? 0);
   const shortfall = amountToFreeDelivery(subtotal, rates.freeDeliveryThreshold);
 
   return (
@@ -110,7 +155,7 @@ export default function CheckoutSummary({
               </p>
             </div>
             <p className="text-foreground shrink-0 text-[14px] tabular-nums">
-              {line.qty > 0 ? formatPrice(line.price * line.qty) : "—"}
+              {line.qty > 0 ? money(line.price * line.qty) : "—"}
             </p>
           </li>
         ))}
@@ -164,13 +209,30 @@ export default function CheckoutSummary({
         </div>
       )}
 
+      <CouponBox
+        coupon={coupon}
+        discount={discount}
+        pending={pending}
+        inputRef={couponInputRef}
+      />
+
       <dl className="mt-6 flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
           <dt className="text-on-surface-variant text-[15px]">Subtotal</dt>
           <dd className="text-foreground text-[15px] tabular-nums">
-            {formatPrice(subtotal)}
+            {moneyOrSkeleton(subtotal, "h-4 w-16")}
           </dd>
         </div>
+        {discount && (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-on-surface-variant min-w-0 text-[15px] wrap-anywhere">
+              {discountLabel(discount)}
+            </dt>
+            <dd className="text-foreground shrink-0 text-[15px] tabular-nums">
+              −{money(discount.amount)}
+            </dd>
+          </div>
+        )}
         <div className="flex items-baseline justify-between gap-4">
           <dt className="text-on-surface-variant text-[15px]">Delivery</dt>
           <dd className="text-foreground text-right text-[15px] tabular-nums">
@@ -178,13 +240,18 @@ export default function CheckoutSummary({
               ? "Select your district"
               : deliveryFee === 0
                 ? "Free"
-                : formatPrice(deliveryFee)}
+                : moneyOrSkeleton(deliveryFee, "h-4 w-14")}
           </dd>
         </div>
-        {shortfall > 0 && (
-          <p className="text-on-surface-variant text-[12px] leading-relaxed">
-            Add {formatPrice(shortfall)} more for free delivery.
-          </p>
+        {loading ? (
+          <Skeleton aria-hidden="true" className="h-3.5 w-48" />
+        ) : (
+          shortfall > 0 &&
+          !unpriced && (
+            <p className="text-on-surface-variant text-[12px] leading-relaxed">
+              Add {formatPrice(shortfall)} more for free delivery.
+            </p>
+          )
         )}
       </dl>
 
@@ -192,15 +259,49 @@ export default function CheckoutSummary({
         <span className="text-foreground text-[12px] font-semibold tracking-widest uppercase">
           Total
         </span>
-        <span className="text-foreground text-[30px] leading-none font-semibold tracking-tight tabular-nums">
-          {formatPrice(total)}
-        </span>
+        {loading ? (
+          <Skeleton aria-hidden="true" className="h-[30px] w-28" />
+        ) : (
+          <span className="text-foreground text-right text-[30px] leading-none font-semibold tracking-tight tabular-nums">
+            {money(total)}
+            {/* Delivery isn't priced yet, so the figure is not the final one.
+                Its own line on small phones, inline beside the total from sm. */}
+            {deliveryFee === null && !unpriced && (
+              <span className="text-on-surface-variant block pt-1.5 text-[12px] leading-none font-normal tracking-normal sm:ml-1.5 sm:inline sm:pt-0">
+                + delivery
+              </span>
+            )}
+          </span>
+        )}
       </div>
+
+      {showMemberOffer && !unpriced && (
+        <p className="text-on-surface-variant mt-3 text-[13px] leading-relaxed">
+          Members save {formatPrice(memberSaving)} on this order.{" "}
+          <button
+            type="button"
+            onClick={() => onOpenAccount("signup")}
+            className="text-foreground focus-visible:ring-ring/50 py-1 underline underline-offset-4 outline-none focus-visible:ring-3"
+          >
+            Create account
+          </button>
+        </p>
+      )}
+
+      {discountNotice && (
+        <p
+          ref={discountNoticeRef}
+          role="alert"
+          className="border-destructive/50 bg-destructive/10 text-destructive mt-6 border px-4 py-3 text-[14px] leading-relaxed"
+        >
+          {discountNotice}
+        </p>
+      )}
 
       <button
         type="submit"
-        disabled={pending || blocked || sellable.length === 0}
-        className="chrome-cta focus-visible:ring-ring/50 mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase outline-none focus-visible:ring-3"
+        disabled={pending || blocked || unpriced || sellable.length === 0}
+        className="chrome-cta focus-visible:outline-ring mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {pending ? (
           <>

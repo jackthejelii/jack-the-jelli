@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { useDirtyGuard } from "@/features/admin/hooks/useDirtyGuard";
 import { useProductSubmit } from "@/features/admin/hooks/useProductSubmit";
 import CategorySelect from "@/features/admin/components/CategorySelect";
@@ -32,7 +33,7 @@ interface NewProductFormProps {
 export default function NewProductForm({ categories }: NewProductFormProps) {
   // React 19 returns isPending as the third element — no useFormStatus needed.
   const [state, formAction, isPending] = useActionState(
-    createProduct,
+    guardAction(createProduct),
     emptyFormState,
   );
   const [variantsKey, setVariantsKey] = useState(0);

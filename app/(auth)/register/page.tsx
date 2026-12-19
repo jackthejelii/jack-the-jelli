@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth-guard";
 import RegisterForm from "@/features/auth/components/RegisterForm";
+import { safeRedirectPath } from "@/features/auth/lib/redirect";
 import { hasReceiptFor } from "@/features/checkout/lib/receipt";
 import { getOrderByNumber } from "@/features/orders/lib/orders";
+import { getMemberDiscountPercent, getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "Create Account",
@@ -11,24 +13,34 @@ export const metadata: Metadata = {
 
 interface RegisterPageProps {
   /** `claim` is set by the confirmation screen's "Create an account" CTA. */
-  searchParams: Promise<{ claim?: string | string[] }>;
+  searchParams: Promise<{
+    claim?: string | string[];
+    redirect?: string | string[];
+  }>;
 }
 
 export default async function RegisterPage({
   searchParams,
 }: RegisterPageProps) {
+  const { claim, redirect: redirectParam } = await searchParams;
+  const redirectTo = safeRedirectPath(redirectParam);
+
   // A signed-in visitor can't create a second account from this form — the
   // sign-up call would just fail against their own session's email.
   const session = await getSession();
-  if (session) redirect("/");
+  if (session) redirect(redirectTo);
 
-  const { claim } = await searchParams;
-  const claimOrder = await resolveClaim(claim);
+  const [claimOrder, settings] = await Promise.all([
+    resolveClaim(claim),
+    getSettings(),
+  ]);
 
   return (
     <RegisterForm
       claimOrder={claimOrder?.orderNumber}
       defaultEmail={claimOrder?.guestEmail}
+      redirectTo={redirectTo}
+      memberPercent={getMemberDiscountPercent(settings)}
     />
   );
 }

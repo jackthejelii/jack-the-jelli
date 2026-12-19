@@ -7,7 +7,7 @@ import SettingsView from "@/features/admin/components/settings/SettingsView";
  * The shop's own settings.
  *
  * A thin route entrypoint, like every other page under `app/`: it reads the
- * settings and hands them to the view. The four forms and their actions live
+ * settings and hands them to the view. The five forms and their actions live
  * in `features/admin`.
  *
  * No `connection()` here, unlike `/admin/orders/[id]`. That page needs it
@@ -29,7 +29,7 @@ export default async function AdminSettingsPage() {
       </header>
 
       {/* A shop left closed by accident is the failure this page can most
-          plausibly cause, and the switch that did it lives four tabs deep. So
+          plausibly cause, and the switch that did it lives five tabs deep. So
           the state is restated at the top of the page, where it cannot be
           missed, whichever tab is open. */}
       {closed && (

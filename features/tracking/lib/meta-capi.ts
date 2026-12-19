@@ -57,7 +57,11 @@ export type CapiOrder = {
   /** Canonical `01XXXXXXXXX` (normalizeBdPhone). */
   phoneKey: string;
   email?: string;
-  summary: { items: IOrderItem[]; subtotal: number };
+  summary: {
+    items: IOrderItem[];
+    subtotal: number;
+    discount?: { amount: number };
+  };
   attribution?: Attribution;
 };
 
