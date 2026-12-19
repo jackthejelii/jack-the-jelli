@@ -192,12 +192,3 @@ export type OperationsSettingsInput = z.infer<typeof operationsSettingsSchema>;
 export type AvailabilitySettingsInput = z.infer<
   typeof availabilitySettingsSchema
 >;
-
-/** Every field name the settings page submits, for the `values` echo. */
-export const SETTINGS_VALUE_FIELDS = [
-  ...DELIVERY_FIELDS,
-  ...DISCOUNT_FIELDS,
-  ...STORE_FIELDS,
-  ...OPERATIONS_FIELDS,
-  ...AVAILABILITY_FIELDS,
-] as const;

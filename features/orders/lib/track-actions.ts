@@ -1,6 +1,6 @@
 "use server";
 
-import { clientKey, createSharedRateLimiter } from "@/lib/rate-limit";
+import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import { getSettings, isStorefrontClosed } from "@/lib/settings";
 import { getOrderForTracking } from "@/features/orders/lib/orders";
 import type { TrackState } from "@/features/orders/lib/track-state";
@@ -19,10 +19,7 @@ const NOT_FOUND =
  * order-number space), and requiring a matching phone number is the actual
  * defence.
  */
-const lookupLimiter = createSharedRateLimiter({
-  binding: "TRACK_RATE_LIMIT",
-  max: 12,
-});
+const lookupLimiter = createRateLimiter({ windowMs: 60_000, max: 12 });
 
 /**
  * Public order lookup. No session required — this is the guest tracking path,
@@ -61,7 +58,7 @@ export async function lookupOrder(
     return { searched: true, values, message: settings.maintenanceMessage };
   }
 
-  if (await lookupLimiter(await clientKey())) {
+  if (lookupLimiter(await clientKey())) {
     return {
       searched: true,
       values,

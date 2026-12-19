@@ -13,7 +13,7 @@ import {
 } from "@/lib/settings";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { getDuplicateKeyFields } from "@/lib/mongo-errors";
-import { clientKey, createSharedRateLimiter } from "@/lib/rate-limit";
+import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import {
   Order,
   Product,
@@ -142,10 +142,7 @@ async function voidDraft(
  * stock conflict), while carrier-grade NAT can put a whole neighbourhood
  * behind one x-forwarded-for.
  */
-const placementLimiter = createSharedRateLimiter({
-  binding: "ORDER_RATE_LIMIT",
-  max: 8,
-});
+const placementLimiter = createRateLimiter({ windowMs: 60_000, max: 8 });
 
 /**
  * Place a cash-on-delivery order.
@@ -195,7 +192,7 @@ export async function placeOrder(
   // After collectValues so a false positive still echoes the address back
   // instead of wiping the form, but before the parse and every database call —
   // a throttled request must cost nothing beyond reading the FormData.
-  if (await placementLimiter(await clientKey())) {
+  if (placementLimiter(await clientKey())) {
     return {
       ok: false,
       values,

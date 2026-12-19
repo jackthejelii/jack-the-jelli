@@ -65,31 +65,6 @@ export default defineConfig({
       // Checkout still refuses orders. `false` leaves it off production.
       STOREFRONT_PREVIEW: isPreview ? bindings.text("1") : false,
 
-      // Brakes on the public Server Actions, per visitor address, read by
-      // createSharedRateLimiter (lib/rate-limit.ts). Counted by Cloudflare and
-      // shared by every copy of the Worker in a location, which the old
-      // in-memory counter was not. Workers Rate Limiting has no price of its
-      // own and the account is on Workers Free, so this cannot bill. Windows
-      // can only be 10 or 60 seconds. Keep each `limit` equal to the `max`
-      // passed beside its binding name in the action file. Previews count in
-      // their own namespaces so testing one never throttles the live shop.
-      COUPON_RATE_LIMIT: bindings.rateLimit({
-        namespace: isPreview ? "2001" : "1001",
-        simple: { limit: 10, period: 60 },
-      }),
-      ORDER_RATE_LIMIT: bindings.rateLimit({
-        namespace: isPreview ? "2002" : "1002",
-        simple: { limit: 8, period: 60 },
-      }),
-      TRACK_RATE_LIMIT: bindings.rateLimit({
-        namespace: isPreview ? "2003" : "1003",
-        simple: { limit: 12, period: 60 },
-      }),
-      CONTACT_RATE_LIMIT: bindings.rateLimit({
-        namespace: isPreview ? "2004" : "1004",
-        simple: { limit: 4, period: 60 },
-      }),
-
       // Runtime configuration. All declared as secrets so no value lives in
       // this file: locally they are read from .env.local, in production they
       // are set once per name in the dashboard (marketing/env-vars.md).

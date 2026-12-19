@@ -11,8 +11,8 @@ export interface CheckedCoupon {
 
 /**
  * Wrong codes in a row before the box pauses. A courtesy for a customer who
- * keeps retyping, not a defence: a reload clears it, and the server's own
- * limit (COUPON_RATE_LIMIT) is what stops a script.
+ * keeps retyping, not a defence: a reload clears it, and a script calling the
+ * server directly never sees it. Hard-to-guess codes are the real protection.
  */
 const WRONG_CODES_BEFORE_PAUSE = 5;
 const PAUSE_MS = 60_000;

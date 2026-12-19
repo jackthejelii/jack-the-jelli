@@ -1,14 +1,11 @@
 "use server";
 
-import { clientKey, createSharedRateLimiter } from "@/lib/rate-limit";
+import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import { COUPON_REFUSAL_MESSAGES } from "@/features/checkout/lib/coupon-code";
 import { findUsableCoupon } from "@/features/checkout/lib/coupons";
 
 /** Slows down guessing codes, with room for a customer retyping theirs. */
-const couponLimiter = createSharedRateLimiter({
-  binding: "COUPON_RATE_LIMIT",
-  max: 10,
-});
+const couponLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
 /**
  * Check a code so the checkout page can preview it. Public, and a preview
@@ -25,7 +22,7 @@ export async function applyCoupon(code: string): Promise<
       limited?: true;
     }
 > {
-  if (await couponLimiter(await clientKey())) {
+  if (couponLimiter(await clientKey())) {
     return {
       ok: false,
       limited: true,
