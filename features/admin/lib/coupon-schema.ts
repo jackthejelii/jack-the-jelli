@@ -41,6 +41,11 @@ export function expiryToDateInput(expiresAt: Date | string): string {
   return new Date(lastInstant + DHAKA_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Today's date in Dhaka as "YYYY-MM-DD", for the date input's `min`. */
+export function todayInDhaka(now: number = Date.now()): string {
+  return new Date(now + DHAKA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /** The same day in words, e.g. "31 Dec 2026". */
 export function formatExpiry(expiresAt: Date | string): string {
   return new Date(new Date(expiresAt).getTime() - 1).toLocaleDateString(

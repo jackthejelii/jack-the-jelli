@@ -1,3 +1,4 @@
+import { formatOrderDateTime } from "@/lib/datetime";
 import {
   ORDER_STATUS_COPY,
   TRACKING_STEPS,
@@ -19,12 +20,7 @@ const STEP_TIMESTAMP: Record<
 
 function formatStamp(iso: string | undefined) {
   if (!iso) return null;
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatOrderDateTime(iso, { month: "short", year: false });
 }
 
 /**

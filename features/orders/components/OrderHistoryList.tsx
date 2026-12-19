@@ -1,3 +1,4 @@
+import { orderYear } from "@/lib/datetime";
 import OrderHistoryRow from "@/features/orders/components/OrderHistoryRow";
 import type { OrderSummaryDTO } from "@/features/orders/lib/order-types";
 
@@ -53,7 +54,7 @@ function groupByYear(orders: OrderSummaryDTO[]) {
   const groups: { year: number; orders: OrderSummaryDTO[] }[] = [];
 
   for (const order of orders) {
-    const year = new Date(order.createdAt).getFullYear();
+    const year = orderYear(order.createdAt);
     const current = groups.at(-1);
 
     if (current?.year === year) current.orders.push(order);

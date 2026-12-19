@@ -6,6 +6,7 @@ import { ArrowUpRight, Loader2, Truck } from "lucide-react";
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import {
   lineLabel,
+  useCartHydrated,
   useCartStore,
   type CartItem,
 } from "@/features/cart/lib/cartStore";
@@ -23,6 +24,7 @@ import {
 } from "@/features/checkout/lib/discount";
 import type { CouponControls } from "@/features/checkout/lib/use-coupon";
 import { formatPrice } from "@/features/products/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /**
  * The order summary column, and the only place the "Complete Order" button
@@ -84,7 +86,17 @@ export default function CheckoutSummary({
   // silently vanishing. It must not be priced, and must not be submitted.
   const sellable = items.filter((line) => line.qty > 0);
 
+  // Until the persisted cart is read back the subtotal is a false ৳0, so the
+  // money rows show a placeholder instead of a figure that is about to change.
+  const loading = !useCartHydrated();
+
   const money = (amount: number) => (unpriced ? "…" : formatPrice(amount));
+  const moneyOrSkeleton = (amount: number, className: string) =>
+    loading ? (
+      <Skeleton aria-hidden="true" className={`ml-auto ${className}`} />
+    ) : (
+      money(amount)
+    );
 
   // Delivery can only be priced once a district is picked, so until then the
   // summary says so rather than quoting a number it might have to revise. Free
@@ -208,7 +220,7 @@ export default function CheckoutSummary({
         <div className="flex items-baseline justify-between">
           <dt className="text-on-surface-variant text-[15px]">Subtotal</dt>
           <dd className="text-foreground text-[15px] tabular-nums">
-            {money(subtotal)}
+            {moneyOrSkeleton(subtotal, "h-4 w-16")}
           </dd>
         </div>
         {discount && (
@@ -228,13 +240,18 @@ export default function CheckoutSummary({
               ? "Select your district"
               : deliveryFee === 0
                 ? "Free"
-                : money(deliveryFee)}
+                : moneyOrSkeleton(deliveryFee, "h-4 w-14")}
           </dd>
         </div>
-        {shortfall > 0 && !unpriced && (
-          <p className="text-on-surface-variant text-[12px] leading-relaxed">
-            Add {formatPrice(shortfall)} more for free delivery.
-          </p>
+        {loading ? (
+          <Skeleton aria-hidden="true" className="h-3.5 w-48" />
+        ) : (
+          shortfall > 0 &&
+          !unpriced && (
+            <p className="text-on-surface-variant text-[12px] leading-relaxed">
+              Add {formatPrice(shortfall)} more for free delivery.
+            </p>
+          )
         )}
       </dl>
 
@@ -242,9 +259,20 @@ export default function CheckoutSummary({
         <span className="text-foreground text-[12px] font-semibold tracking-widest uppercase">
           Total
         </span>
-        <span className="text-foreground text-[30px] leading-none font-semibold tracking-tight tabular-nums">
-          {money(total)}
-        </span>
+        {loading ? (
+          <Skeleton aria-hidden="true" className="h-[30px] w-28" />
+        ) : (
+          <span className="text-foreground text-right text-[30px] leading-none font-semibold tracking-tight tabular-nums">
+            {money(total)}
+            {/* Delivery isn't priced yet, so the figure is not the final one.
+                Its own line on small phones, inline beside the total from sm. */}
+            {deliveryFee === null && !unpriced && (
+              <span className="text-on-surface-variant block pt-1.5 text-[12px] leading-none font-normal tracking-normal sm:ml-1.5 sm:inline sm:pt-0">
+                + delivery
+              </span>
+            )}
+          </span>
+        )}
       </div>
 
       {showMemberOffer && !unpriced && (
@@ -273,7 +301,7 @@ export default function CheckoutSummary({
       <button
         type="submit"
         disabled={pending || blocked || unpriced || sellable.length === 0}
-        className="chrome-cta focus-visible:ring-ring/50 mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase outline-none focus-visible:ring-3"
+        className="chrome-cta focus-visible:outline-ring mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {pending ? (
           <>

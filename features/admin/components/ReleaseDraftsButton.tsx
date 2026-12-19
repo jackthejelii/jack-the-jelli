@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ACTION_FAILED_MESSAGE } from "@/features/admin/hooks/guardAction";
 import { releaseStaleDrafts } from "@/features/admin/lib/order-actions";
 
 /**
@@ -26,12 +27,16 @@ export default function ReleaseDraftsButton({ count }: { count: number }) {
       disabled={isPending}
       onClick={() =>
         startTransition(async () => {
-          const result = await releaseStaleDrafts();
-          if (result.ok) {
-            setDone(true);
-            toast.success(result.message ?? "Released.");
-          } else {
-            toast.error(result.message ?? "Could not release the drafts.");
+          try {
+            const result = await releaseStaleDrafts();
+            if (result.ok) {
+              setDone(true);
+              toast.success(result.message ?? "Released.");
+            } else {
+              toast.error(result.message ?? "Could not release the drafts.");
+            }
+          } catch {
+            toast.error(ACTION_FAILED_MESSAGE);
           }
         })
       }

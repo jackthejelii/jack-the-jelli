@@ -1,6 +1,8 @@
-// What the customer has typed at checkout, kept for the trip to Google and
-// back, or to their inbox for a sign-up code. It holds an address and a phone number, so: sessionStorage only (this
-// tab, gone when it closes), a short expiry, read once, and never in a URL.
+// What the customer has typed at checkout, saved as they type so a reload, the
+// trip to Google or a visit to their inbox for a sign-up code doesn't lose it.
+// It holds an address and a phone number, so: sessionStorage only (this tab,
+// gone when it closes), an expiry that slides with every save, and never in a
+// URL. The applied code is kept as text only; it is checked again on restore.
 
 const DRAFT_KEY = "jtj-checkout-draft";
 const TTL_MS = 30 * 60 * 1000;
@@ -32,6 +34,9 @@ export function readTypedValues(formData: FormData): CheckoutDraft {
 }
 
 export function saveCheckoutDraft(draft: CheckoutDraft): void {
+  // Nothing typed is nothing worth keeping, and must not wipe a real draft
+  // before it has been put back.
+  if (!DRAFT_FIELDS.some((field) => draft[field])) return;
   try {
     window.sessionStorage.setItem(
       DRAFT_KEY,
@@ -50,11 +55,10 @@ export function clearCheckoutDraft(): void {
   }
 }
 
-/** The saved draft, or null if there is none or it expired. Deletes it. */
-export function takeCheckoutDraft(): CheckoutDraft | null {
+/** The saved draft, or null if there is none or it expired. */
+export function readCheckoutDraft(): CheckoutDraft | null {
   try {
     const raw = window.sessionStorage.getItem(DRAFT_KEY);
-    clearCheckoutDraft();
     if (!raw) return null;
 
     const stored = JSON.parse(raw) as {
@@ -66,6 +70,7 @@ export function takeCheckoutDraft(): CheckoutDraft | null {
       typeof stored.expiresAt !== "number" ||
       stored.expiresAt < Date.now()
     ) {
+      clearCheckoutDraft();
       return null;
     }
 

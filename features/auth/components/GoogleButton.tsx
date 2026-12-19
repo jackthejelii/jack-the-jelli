@@ -11,12 +11,15 @@ import { withRedirect } from "@/features/auth/lib/redirect";
 interface GoogleButtonProps {
   /** Already narrowed by safeRedirectPath — Better Auth rejects off-origin. */
   callbackURL?: string;
+  /** Where a failed attempt lands. Defaults to the login page. */
+  errorCallbackURL?: string;
   /** Called just before leaving for Google. */
   onBeforeRedirect?: () => void;
 }
 
 export default function GoogleButton({
   callbackURL = "/",
+  errorCallbackURL,
   onBeforeRedirect,
 }: GoogleButtonProps) {
   const inAppBrowser = useIsInAppBrowser();
@@ -33,7 +36,8 @@ export default function GoogleButton({
       .social({
         provider: "google",
         callbackURL,
-        errorCallbackURL: withRedirect("/login", callbackURL),
+        errorCallbackURL:
+          errorCallbackURL ?? withRedirect("/login", callbackURL),
       })
       .catch(toConnectionError);
 

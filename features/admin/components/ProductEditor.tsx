@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   Check,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import type { CategoryOption } from "@/features/admin/lib/category-schema";
 import type { ProductDTO } from "@/features/admin/lib/types";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { useDirtyGuard } from "@/features/admin/hooks/useDirtyGuard";
 import { useProductSubmit } from "@/features/admin/hooks/useProductSubmit";
 import ProductDetailsForm from "@/features/admin/components/ProductDetailsForm";
@@ -48,7 +50,7 @@ export default function ProductEditor({
   categories,
 }: ProductEditorProps) {
   const [state, formAction, isPending] = useActionState(
-    updateProduct,
+    guardAction(updateProduct),
     emptyFormState,
   );
   const variantsRef = useRef<VariantEditorHandle>(null);
@@ -78,10 +80,14 @@ export default function ProductEditor({
     startArchiveTransition(async () => {
       const body = new FormData();
       body.append("id", product.id);
-      const result = await archiveProduct(emptyFormState, body);
+      const result = await guardAction(archiveProduct)(emptyFormState, body);
       if (result.ok) {
+        toast.success(result.message ?? "Product archived.");
         setArchiveDialogOpen(false);
         router.push("/admin/products");
+      } else {
+        // The dialog stays open, so the operator can retry from where they are.
+        toast.error(result.message ?? "Could not archive this product.");
       }
     });
   };
@@ -90,8 +96,13 @@ export default function ProductEditor({
     startArchiveTransition(async () => {
       const body = new FormData();
       body.append("id", product.id);
-      const result = await restoreProduct(emptyFormState, body);
-      if (result.ok) router.refresh();
+      const result = await guardAction(restoreProduct)(emptyFormState, body);
+      if (result.ok) {
+        toast.success(result.message ?? "Product restored to Draft.");
+        router.refresh();
+      } else {
+        toast.error(result.message ?? "Could not restore this product.");
+      }
     });
   };
 
@@ -148,7 +159,7 @@ export default function ProductEditor({
                 ) : (
                   <RotateCcw className="size-4" />
                 )}
-                Restore to Draft
+                {isArchivePending ? "Restoring…" : "Restore to Draft"}
               </Button>
             ) : (
               <Dialog
@@ -192,7 +203,10 @@ export default function ProductEditor({
                       className="rounded-none text-xs tracking-widest uppercase"
                     >
                       {isArchivePending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
+                        <>
+                          <Loader2 className="size-3.5 animate-spin" />
+                          Archiving…
+                        </>
                       ) : (
                         "Confirm Archive"
                       )}

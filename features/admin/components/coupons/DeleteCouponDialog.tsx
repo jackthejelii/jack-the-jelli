@@ -24,14 +24,23 @@ import {
 export default function DeleteCouponDialog({
   id,
   code,
+  used,
 }: {
   id: string;
   code: string;
+  /** An order shows this code: it can only be turned off. The server agrees. */
+  used: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [, formAction, pending] = useActionState(
     async (previous: AdminFormState, formData: FormData) => {
-      const result = await deleteCoupon(previous, formData);
+      let result: AdminFormState;
+      try {
+        result = await deleteCoupon(previous, formData);
+      } catch {
+        toast.error("That didn't save. Check your connection and try again.");
+        return previous;
+      }
       if (result.ok) {
         toast.success(result.message);
         setOpen(false);
@@ -42,6 +51,22 @@ export default function DeleteCouponDialog({
     },
     emptyFormState,
   );
+
+  if (used) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        disabled
+        aria-label={`Delete ${code}`}
+        title="This code has been used, so it can't be deleted. Turn it off instead."
+        className="text-muted-foreground rounded-none"
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -84,7 +109,7 @@ export default function DeleteCouponDialog({
               className="rounded-none"
             >
               {pending && <Loader2 className="size-3.5 animate-spin" />}
-              Delete coupon
+              {pending ? "Deleting…" : "Delete coupon"}
             </Button>
           </DialogFooter>
         </form>

@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import type { ZodType } from "zod";
 import type { VariantEditorHandle } from "@/features/admin/components/VariantEditor";
+import { ACTION_FAILED_MESSAGE } from "@/features/admin/hooks/guardAction";
 import {
   type AdminFormState,
   toFieldErrors,
@@ -134,15 +135,11 @@ export function useProductSubmit({
       let preflight: AdminFormState;
       try {
         preflight = await validateProductDraft(formData);
-      } catch (error) {
+      } catch {
         setIsUploading(false);
         toastIdRef.current = undefined;
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Could not save this product.",
-          { id: toastId },
-        );
+        // A throw here is a dead request, not a verdict on the form.
+        toast.error(ACTION_FAILED_MESSAGE, { id: toastId });
         return;
       }
       if (!preflight.ok) {

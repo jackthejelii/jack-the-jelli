@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import {
   emptyFormState,
   type AdminFormState,
@@ -37,6 +38,7 @@ export default function OrderSettleDialog({
   title,
   description,
   confirmLabel,
+  pendingLabel = "Saving…",
   notePlaceholder,
   extraFields,
 }: {
@@ -49,11 +51,16 @@ export default function OrderSettleDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  /** On the button while the action is in flight. */
+  pendingLabel?: string;
   notePlaceholder: string;
   /** Rendered inside the form — the return dialog's restock checkbox. */
   extraFields?: ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(action, emptyFormState);
+  const [state, formAction, pending] = useActionState(
+    guardAction(action),
+    emptyFormState,
+  );
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -118,7 +125,7 @@ export default function OrderSettleDialog({
               {pending ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
-                  Saving…
+                  {pendingLabel}
                 </>
               ) : (
                 confirmLabel

@@ -79,9 +79,11 @@ export default async function TermsOfServicePage() {
       <h2>Discounts</h2>
       <p>
         From time to time we offer discount codes, and a discount for customers
-        who order while logged in to an account. Enter a code exactly as it was
-        given to you, including capital letters. Only one discount applies to an
-        order: if you qualify for more than one, you get the larger.
+        who orders while logged in to an account. Enter a code exactly as it was
+        given to you, including capital letters. Codes are case-sensitive, so a
+        code typed in other capitals will not be accepted. Only one discount
+        applies to an order: if you qualify for more than one, you get the
+        larger.
       </p>
       <p>
         Discounts apply to the products only, not to the delivery fee. We can

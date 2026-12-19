@@ -32,7 +32,11 @@ import {
   readCheckoutFormData,
 } from "@/features/checkout/lib/checkout-schema";
 import type { CheckoutFormState } from "@/features/checkout/lib/checkout-state";
-import { COUPON_INVALID_MESSAGE } from "@/features/checkout/lib/coupon-code";
+import {
+  couponRefusalMessage,
+  type CouponRefusal,
+  type CouponRefusalReason,
+} from "@/features/checkout/lib/coupon-code";
 import {
   countCouponUses,
   findUsableCoupon,
@@ -88,9 +92,11 @@ async function returnStock(lines: IOrderItem[]) {
   );
 }
 
-/** The form-level line that goes with errors.couponCode. */
-const COUPON_REFUSED_MESSAGE =
-  "Your discount code can't be used, so nothing was placed. Remove it or try another code.";
+/**
+ * placeOrder's answer. `couponRefused` is set when the applied code stopped
+ * working before the order went in; `message` then says what happens instead.
+ */
+type PlaceOrderState = CheckoutFormState & { couponRefused?: CouponRefusal };
 
 /**
  * Cancel a Draft that will not become an order. It doesn't touch stock: the
@@ -156,9 +162,9 @@ const placementLimiter = createRateLimiter({ windowMs: 60_000, max: 8 });
  *      it used has since expired or run out
  *   3. load the products, refuse the whole order if any line can't be filled
  *   4. recompute all money server-side: read the session (the member discount
- *      needs it), look the coupon up, and refuse if the code is unusable or
- *      the discount is smaller, or the total bigger, than the customer was
- *      shown
+ *      needs it), look the coupon up, and refuse if the code is unusable (with
+ *      the total they would get without it) or the discount is smaller, or
+ *      the total bigger, than the customer was shown
  *   5. claim the idempotencyKey by creating a Draft — before any stock moves,
  *      so a double-submit collides here rather than decrementing twice
  *   6. for a coupon with a use limit, count its uses again with this Draft
@@ -180,7 +186,7 @@ const placementLimiter = createRateLimiter({ windowMs: 60_000, max: 8 });
 export async function placeOrder(
   _prevState: CheckoutFormState,
   formData: FormData,
-): Promise<CheckoutFormState> {
+): Promise<PlaceOrderState> {
   const values = collectValues(formData, CHECKOUT_VALUE_FIELDS);
 
   // After collectValues so a false positive still echoes the address back
@@ -426,21 +432,45 @@ export async function placeOrder(
       // discount. It also attaches the order to the account further down, but
       // an account is never required.
       const session = await getSession();
+      const memberPercent = session ? getMemberDiscountPercent(settings) : 0;
 
-      const coupon = couponCode ? await findUsableCoupon(couponCode) : null;
-      if (couponCode && !coupon) {
+      const deliveryZone = getDeliveryZone(district);
+      // Priced from the shop's settings, read server-side at the top of this
+      // action — never from anything the client sent. The checkout page quotes
+      // the same numbers, but only so the customer can see them; this is the
+      // figure that becomes money, and it is computed here from scratch.
+      // The subtotal before the discount decides free delivery, so a discount
+      // can never cost the customer theirs.
+      const deliveryFee = getDeliveryFee(
+        deliveryZone,
+        subtotal,
+        toDeliveryRates(settings),
+      );
+
+      // The applied code stopped working while the page was open. Rather than
+      // a dead end, the customer is quoted the order without it, with the
+      // member discount when they have one. Nothing is placed: that total is
+      // higher than the one they saw, so it takes a second press.
+      const refuseCoupon = (reason: CouponRefusalReason): PlaceOrderState => {
+        const fallback = pickDiscount(subtotal, { memberPercent });
+        const couponRefused: CouponRefusal = {
+          reason,
+          discountPercent: fallback?.percent ?? 0,
+          total: subtotal - (fallback?.amount ?? 0) + deliveryFee,
+        };
         return {
           ok: false,
-          errors: { couponCode: COUPON_INVALID_MESSAGE },
           values,
-          message: COUPON_REFUSED_MESSAGE,
+          couponRefused,
+          message: couponRefusalMessage(couponRefused),
         };
-      }
+      };
 
-      const discount = pickDiscount(subtotal, {
-        memberPercent: session ? getMemberDiscountPercent(settings) : 0,
-        coupon,
-      });
+      const lookup = couponCode ? await findUsableCoupon(couponCode) : null;
+      if (lookup && !lookup.ok) return refuseCoupon(lookup.reason);
+      const coupon = lookup?.ok ? lookup.coupon : null;
+
+      const discount = pickDiscount(subtotal, { memberPercent, coupon });
       // A bigger discount than the one on screen is fine; a smaller one would
       // charge more than the customer agreed to.
       if ((discount?.percent ?? 0) < (expectedDiscountPercent ?? 0)) {
@@ -464,18 +494,6 @@ export async function placeOrder(
           }
         : undefined;
 
-      const deliveryZone = getDeliveryZone(district);
-      // Priced from the shop's settings, read server-side at the top of this
-      // action — never from anything the client sent. The checkout page quotes
-      // the same numbers, but only so the customer can see them; this is the
-      // figure that becomes money, and it is computed here from scratch.
-      // The subtotal before the discount decides free delivery, so a discount
-      // can never cost the customer theirs.
-      const deliveryFee = getDeliveryFee(
-        deliveryZone,
-        subtotal,
-        toDeliveryRates(settings),
-      );
       const totalAmount = subtotal - (discount?.amount ?? 0) + deliveryFee;
 
       // The same promise for everything else in the total: a price or delivery
@@ -577,12 +595,7 @@ export async function placeOrder(
           note: "Coupon use limit reached at placement",
         });
         openDraft = null;
-        return {
-          ok: false,
-          errors: { couponCode: COUPON_INVALID_MESSAGE },
-          values,
-          message: COUPON_REFUSED_MESSAGE,
-        };
+        return refuseCoupon("used_up");
       }
 
       // Stock is not reserved at add-to-cart, so this is the first and only

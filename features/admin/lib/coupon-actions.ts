@@ -28,6 +28,8 @@ const COUPONS_PATH = "/admin/coupons";
 // can't be trusted to show capitals apart from small letters.
 const DUPLICATE_CODE = { code: "A coupon with this exact code already exists" };
 const GONE = "That coupon no longer exists.";
+const USED_NOT_DELETABLE =
+  "This code has been used, so it can't be deleted. Turn it off instead.";
 
 export async function createCoupon(
   _prevState: AdminFormState,
@@ -167,7 +169,10 @@ export async function setCouponActive(
   };
 }
 
-/** Past orders are untouched: each keeps its own copy of the discount. */
+/**
+ * Only a coupon no order has used. Re-creating a deleted code would start its
+ * use count again, so a used one is turned off instead.
+ */
 export async function deleteCoupon(
   _prevState: AdminFormState,
   formData: FormData,
@@ -179,6 +184,10 @@ export async function deleteCoupon(
 
   try {
     await connectDB();
+    // Same check as the rename guard: any order counts, cancelled ones too.
+    if (await Order.exists({ "discount.couponId": parsed.data.id })) {
+      return { ok: false, message: USED_NOT_DELETABLE };
+    }
     const { deletedCount } = await Coupon.deleteOne({ _id: parsed.data.id });
     if (deletedCount === 0) return { ok: false, message: GONE };
   } catch (error) {

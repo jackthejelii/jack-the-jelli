@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Loader2, RotateCcw, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import {
   archiveProduct,
   restoreProduct,
@@ -29,10 +31,18 @@ export default function ArchiveProductButton({
 }: ArchiveProductButtonProps) {
   const isArchived = status === "Archived";
   const [state, formAction, isPending] = useActionState(
-    isArchived ? restoreProduct : archiveProduct,
+    guardAction(isArchived ? restoreProduct : archiveProduct),
     emptyFormState,
   );
   const [confirming, setConfirming] = useState(false);
+
+  // Both directions report through a toast: the restore button has no room for
+  // an inline error line.
+  useEffect(() => {
+    if (!state.message) return;
+    if (state.ok) toast.success(state.message);
+    else toast.error(state.message);
+  }, [state]);
 
   if (isArchived) {
     return (
@@ -84,7 +94,14 @@ export default function ArchiveProductButton({
         disabled={isPending}
         className="rounded-none text-xs tracking-widest uppercase"
       >
-        {isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Confirm"}
+        {isPending ? (
+          <>
+            <Loader2 className="size-3.5 animate-spin" />
+            Archiving…
+          </>
+        ) : (
+          "Confirm"
+        )}
       </Button>
       <Button
         type="button"
@@ -97,11 +114,6 @@ export default function ArchiveProductButton({
       >
         <X className="size-4" />
       </Button>
-      {state.message && !state.ok && (
-        <p role="alert" className="text-destructive ml-2 text-xs">
-          {state.message}
-        </p>
-      )}
     </form>
   );
 }

@@ -17,6 +17,7 @@ import { USER_ROLES, type UserRole } from "@/features/admin/lib/roles";
 import { formatBdPhone, normalizeBdPhone } from "@/features/orders/lib/phone";
 import { formatPrice } from "@/features/products/lib/format";
 import { requireAdmin } from "@/lib/auth-guard";
+import { formatOrderDate } from "@/lib/datetime";
 import { firstParam } from "@/lib/search-params";
 
 const TABLE_HEADERS = [
@@ -35,14 +36,6 @@ interface AdminCustomersProps {
     role?: string | string[];
     page?: string | string[];
   }>;
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 /** Two letters off the name, or one off the email when there's no name. */
@@ -196,7 +189,10 @@ export default async function AdminCustomersPage({
                     </div>
                     {customer.lastOrderAt && (
                       <div className="text-muted-foreground mt-1 text-xs">
-                        Last {formatDate(customer.lastOrderAt)}
+                        Last{" "}
+                        {formatOrderDate(customer.lastOrderAt, {
+                          month: "short",
+                        })}
                       </div>
                     )}
                   </TableCell>
@@ -207,7 +203,9 @@ export default async function AdminCustomersPage({
 
                   <TableCell className="py-8">
                     <span className="text-muted-foreground text-xs">
-                      {customer.joinedAt ? formatDate(customer.joinedAt) : "—"}
+                      {customer.joinedAt
+                        ? formatOrderDate(customer.joinedAt, { month: "short" })
+                        : "—"}
                     </span>
                   </TableCell>
 

@@ -23,9 +23,14 @@ export default function CouponActiveSwitch({
       const body = new FormData();
       body.append("id", id);
       body.append("active", String(next));
-      const result = await setCouponActive(emptyFormState, body);
-      if (result.ok) toast.success(result.message);
-      else toast.error(result.message);
+      try {
+        const result = await setCouponActive(emptyFormState, body);
+        if (result.ok) toast.success(result.message);
+        else toast.error(result.message);
+      } catch {
+        // Nothing was revalidated, so the switch falls back to its old position.
+        toast.error("That didn't save. Check your connection and try again.");
+      }
     });
   };
 

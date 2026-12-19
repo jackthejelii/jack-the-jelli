@@ -1,7 +1,7 @@
 "use server";
 
 import { clientKey, createRateLimiter } from "@/lib/rate-limit";
-import { COUPON_INVALID_MESSAGE } from "@/features/checkout/lib/coupon-code";
+import { COUPON_REFUSAL_MESSAGES } from "@/features/checkout/lib/coupon-code";
 import { findUsableCoupon } from "@/features/checkout/lib/coupons";
 
 /** Slows down guessing codes, with room for a customer retyping theirs. */
@@ -24,9 +24,11 @@ export async function applyCoupon(
   }
 
   try {
-    const coupon = await findUsableCoupon(code);
-    if (!coupon) return { ok: false, message: COUPON_INVALID_MESSAGE };
-    return { ok: true, code: coupon.code, percent: coupon.percent };
+    const found = await findUsableCoupon(code);
+    if (!found.ok) {
+      return { ok: false, message: COUPON_REFUSAL_MESSAGES[found.reason] };
+    }
+    return { ok: true, code: found.coupon.code, percent: found.coupon.percent };
   } catch (error) {
     console.error("applyCoupon failed", error);
     return {

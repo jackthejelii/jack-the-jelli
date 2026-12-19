@@ -1,3 +1,4 @@
+import { formatOrderDate } from "@/lib/datetime";
 import { PAYMENT_STATUS_COPY } from "@/features/orders/lib/order-status";
 import type { OrderDTO } from "@/features/orders/lib/order-types";
 
@@ -32,10 +33,7 @@ export default function OrderHeader({
         <div className="chrome-rule">
           <dt className="chrome-label mt-1 text-white/55">Placed</dt>
           <dd className="mt-2">
-            {new Date(order.placedAt ?? order.createdAt).toLocaleDateString(
-              "en-GB",
-              { day: "numeric", month: "long", year: "numeric" },
-            )}
+            {formatOrderDate(order.placedAt ?? order.createdAt)}
           </dd>
         </div>
         <div className="chrome-rule">

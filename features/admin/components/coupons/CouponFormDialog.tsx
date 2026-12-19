@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import {
+  useActionState,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
 import { Loader2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,10 +33,13 @@ import {
   updateCoupon,
 } from "@/features/admin/lib/coupon-actions";
 import {
+  COUPON_VALUE_FIELDS,
   expiryToDateInput,
+  todayInDhaka,
   type AdminCouponDTO,
 } from "@/features/admin/lib/coupon-schema";
 import {
+  collectValues,
   emptyFormState,
   type AdminFormState,
 } from "@/features/admin/lib/form-state";
@@ -39,6 +48,39 @@ import {
   fieldLabelClassName,
 } from "@/features/admin/lib/product-form";
 import { cn } from "@/lib/utils";
+
+const SAVE_FAILED = "That didn't save. Check your connection and try again.";
+
+/**
+ * Edits that are allowed but probably not what was meant. The server accepts
+ * them all: a past last day or a low cap is how an admin stops a code.
+ */
+function editWarnings(coupon: AdminCouponDTO, formData: FormData): string[] {
+  const warnings: string[] = [];
+
+  // Only a newly picked past day warns: an already-expired coupon saved with
+  // its last day untouched (say, to fix a typo in the note) changes nothing.
+  const expiresOn = String(formData.get("expiresOn") ?? "").trim();
+  const storedExpiresOn = coupon.expiresAt
+    ? expiryToDateInput(coupon.expiresAt)
+    : "";
+  if (
+    expiresOn !== "" &&
+    expiresOn !== storedExpiresOn &&
+    expiresOn < todayInDhaka()
+  ) {
+    warnings.push("This ends the coupon straight away. Save anyway?");
+  }
+
+  const maxUsesText = String(formData.get("maxUses") ?? "").trim();
+  if (/^\d+$/.test(maxUsesText) && Number(maxUsesText) < coupon.uses) {
+    warnings.push(
+      `This coupon has already been used ${coupon.uses} ${coupon.uses === 1 ? "time" : "times"}, so a limit of ${Number(maxUsesText)} means it can't be used again. Save anyway?`,
+    );
+  }
+
+  return warnings;
+}
 
 /** Create when no coupon is given, edit when one is. */
 export default function CouponFormDialog({
@@ -102,7 +144,18 @@ function CouponForm({
   const [state, formAction, pending] = useActionState(
     async (previous: AdminFormState, formData: FormData) => {
       const save = coupon ? updateCoupon : createCoupon;
-      const result = await save(previous, formData);
+      let result: AdminFormState;
+      try {
+        result = await save(previous, formData);
+      } catch {
+        // The call never came back, so nothing is known to have saved. Echo
+        // the typed values: React clears an uncontrolled form after an action.
+        toast.error(SAVE_FAILED);
+        return {
+          ok: false,
+          values: collectValues(formData, COUPON_VALUE_FIELDS),
+        };
+      }
       if (result.ok) {
         toast.success(result.message);
         onSaved();
@@ -114,11 +167,41 @@ function CouponForm({
     emptyFormState,
   );
 
+  // Warnings that need a yes before an edit is sent. Cleared as soon as a
+  // field changes, so the yes always belongs to what is on screen.
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const confirmed = useRef(false);
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (!coupon) return;
+    if (confirmed.current) {
+      confirmed.current = false;
+      return;
+    }
+    const found = editWarnings(coupon, new FormData(event.currentTarget));
+    if (found.length > 0) {
+      event.preventDefault();
+      setWarnings(found);
+    }
+  };
+
+  const confirmSave = (event: MouseEvent<HTMLButtonElement>) => {
+    confirmed.current = true;
+    setWarnings([]);
+    event.currentTarget.form?.requestSubmit();
+  };
+
   const locked = coupon?.codeLocked ?? false;
   const { errors, values } = state;
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-6 pt-2">
+    <form
+      action={formAction}
+      onSubmit={handleSubmit}
+      onChange={() => warnings.length > 0 && setWarnings([])}
+      noValidate
+      className="flex flex-col gap-6 pt-2"
+    >
       {coupon && <input type="hidden" name="id" value={coupon.id} />}
 
       <Field data-invalid={Boolean(errors?.code) || undefined}>
@@ -180,6 +263,7 @@ function CouponForm({
             id="coupon-expires-on"
             name="expiresOn"
             type="date"
+            min={todayInDhaka()}
             defaultValue={
               values?.expiresOn ??
               (coupon?.expiresAt ? expiryToDateInput(coupon.expiresAt) : "")
@@ -215,21 +299,40 @@ function CouponForm({
         </Field>
       </div>
 
+      {warnings.length > 0 && (
+        <div role="alert" className="flex flex-col gap-2 text-sm">
+          {warnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+        </div>
+      )}
+
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline" size="sm">
             Cancel
           </Button>
         </DialogClose>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={pending}
-          className="rounded-none"
-        >
-          {pending && <Loader2 className="size-3.5 animate-spin" />}
-          {coupon ? "Save coupon" : "Create coupon"}
-        </Button>
+        {warnings.length > 0 ? (
+          <Button
+            type="button"
+            size="sm"
+            onClick={confirmSave}
+            className="rounded-none"
+          >
+            Save anyway
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="sm"
+            disabled={pending}
+            className="rounded-none"
+          >
+            {pending && <Loader2 className="size-3.5 animate-spin" />}
+            {pending ? "Saving…" : coupon ? "Save coupon" : "Create coupon"}
+          </Button>
+        )}
       </DialogFooter>
     </form>
   );

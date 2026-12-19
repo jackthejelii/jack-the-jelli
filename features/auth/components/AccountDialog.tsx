@@ -16,6 +16,7 @@ import EmailLoginForm from "@/features/auth/components/EmailLoginForm";
 import EmailSignUpForm from "@/features/auth/components/EmailSignUpForm";
 import EmailVerificationNote from "@/features/auth/components/EmailVerificationNote";
 import GoogleButton from "@/features/auth/components/GoogleButton";
+import { GOOGLE_RETURN_PARAM } from "@/features/auth/lib/use-google-refusal";
 import {
   AuthDivider,
   AuthFooterRow,
@@ -44,6 +45,8 @@ interface AccountDialogProps {
   defaultEmail?: string;
   /** Where Google returns to, e.g. "/checkout". */
   googleCallbackURL: string;
+  /** Shown on the log in form when the popup opens, e.g. a refused Google attempt. */
+  loginNotice?: string | null;
   /** Called just before leaving for Google. */
   onBeforeRedirect?: () => void;
   /** A code was just requested: the customer is about to leave for their inbox. */
@@ -67,13 +70,17 @@ export default function AccountDialog({
   defaultName,
   defaultEmail,
   googleCallbackURL,
+  loginNotice,
   onBeforeRedirect,
   onAwaitingCode,
   onSuccess,
 }: AccountDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const [switchedTo, setSwitchedTo] = useState<Mode | null>(null);
   const [pendingCode, setPendingCode] = useState<PendingCode | null>(null);
+  // The notice belongs to the first view only; once read, it stays gone.
+  const [noticeRead, setNoticeRead] = useState(false);
   const mode = switchedTo ?? initialMode;
 
   const viewport = useVisualViewport(open);
@@ -89,7 +96,10 @@ export default function AccountDialog({
   }, [viewport?.height]);
 
   function handleOpenChange(next: boolean) {
-    if (!next) setSwitchedTo(null);
+    if (!next) {
+      setSwitchedTo(null);
+      setNoticeRead(true);
+    }
     onOpenChange(next);
   }
 
@@ -106,6 +116,7 @@ export default function AccountDialog({
 
   function showMode(next: Mode) {
     setPendingCode(null);
+    setNoticeRead(true);
     setSwitchedTo(next);
   }
 
@@ -127,7 +138,22 @@ export default function AccountDialog({
         // phone keyboard up over the Google button and the notice.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
+          // The popup is opened by state, not a trigger, so Radix has no
+          // button to hand focus back to; remember it before moving focus.
+          openerRef.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
           contentRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          const opener = openerRef.current;
+          openerRef.current = null;
+          // The opener can be gone by now (signing in removes the offer).
+          if (opener?.isConnected) {
+            event.preventDefault();
+            opener.focus();
+          }
         }}
         // A stray tap beside the popup must not throw away what was typed.
         onInteractOutside={(event) => event.preventDefault()}
@@ -185,6 +211,8 @@ export default function AccountDialog({
 
               <GoogleButton
                 callbackURL={googleCallbackURL}
+                // Back to the page, not /login: the typed form would be lost.
+                errorCallbackURL={`${googleCallbackURL}?${GOOGLE_RETURN_PARAM}`}
                 onBeforeRedirect={onBeforeRedirect}
               />
               <AuthDivider />
@@ -208,6 +236,7 @@ export default function AccountDialog({
               ) : (
                 <EmailLoginForm
                   defaultEmail={defaultEmail}
+                  initialError={noticeRead ? null : (loginNotice ?? null)}
                   forgotPasswordInNewTab
                   onLoggedIn={handleSuccess}
                   onUnverified={(email, password, sendError) =>

@@ -28,11 +28,7 @@ export function useCoupon() {
     setError(message);
   }
 
-  /** `refusalNote` is added to the reason when a refusal also stops an order. */
-  async function check(
-    rawCode: string,
-    refusalNote = "",
-  ): Promise<CheckedCoupon | null> {
+  async function check(rawCode: string): Promise<CheckedCoupon | null> {
     const code = normalizeCouponCode(rawCode);
     if (!code) {
       setError("Enter a code first.");
@@ -47,7 +43,7 @@ export function useCoupon() {
     setChecking(false);
 
     if (!result.ok) {
-      reject(code, `${result.message}${refusalNote}`);
+      reject(code, result.message);
       return null;
     }
 

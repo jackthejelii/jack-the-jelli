@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import { Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { setProductFeatured } from "@/features/admin/lib/product-actions";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ export default function FeaturedRowToggle({
   featured: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
-    setProductFeatured,
+    guardAction(setProductFeatured),
     emptyFormState,
   );
 

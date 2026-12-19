@@ -14,6 +14,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import AccountDialog from "@/features/auth/components/AccountDialog";
+import { useGoogleRefusal } from "@/features/auth/lib/use-google-refusal";
 import { revalidateCart } from "@/features/cart/lib/cart-actions";
 import { useCartRevalidation } from "@/features/cart/hooks/useCartRevalidation";
 import {
@@ -33,15 +34,13 @@ import {
 } from "@/features/checkout/components/checkout-styles";
 import {
   clearCheckoutDraft,
+  readCheckoutDraft,
   readTypedValues,
   saveCheckoutDraft,
-  takeCheckoutDraft,
   TYPED_FIELDS,
+  type CheckoutDraft,
 } from "@/features/checkout/lib/checkout-draft";
-import {
-  emptyCheckoutState,
-  type CheckoutFormState,
-} from "@/features/checkout/lib/checkout-state";
+import { emptyCheckoutState } from "@/features/checkout/lib/checkout-state";
 import { normalizeCouponCode } from "@/features/checkout/lib/coupon-code";
 import {
   getDeliveryFee,
@@ -56,9 +55,14 @@ import { useKeepCartOnSignIn } from "@/features/checkout/lib/use-keep-cart-on-si
 import { readAttribution } from "@/features/tracking/lib/attribution";
 import { trackInitiateCheckout } from "@/features/tracking/lib/track";
 
-/** Added to the reason when a bad code is what stopped the order. */
-const CODE_STOPPED_ORDER =
-  " Your order was not placed. Correct the code, or clear the box to order without it.";
+/** How long typing pauses before the draft is saved. */
+const SAVE_DELAY_MS = 300;
+
+/** placeOrder's answer, which can also carry a refused coupon. */
+type PlaceOrderState = Awaited<ReturnType<typeof placeOrder>> & {
+  /** Client only: a typed code was applied at the press, so nothing was placed. */
+  couponJustApplied?: boolean;
+};
 
 /** A form group's heading: a 3px rule, then the display face. */
 function StepHeading({ title }: { title: string }) {
@@ -163,11 +167,14 @@ export default function CheckoutView({
   const unpriced = sellable.some((line) => !line.name);
   useCartRevalidation(unpriced);
 
-  const [state, formAction, pending] = useActionState(
+  const [state, formAction, pending] = useActionState<
+    PlaceOrderState,
+    FormData
+  >(
     async (
-      previous: CheckoutFormState,
+      previous: PlaceOrderState,
       formData: FormData,
-    ): Promise<CheckoutFormState> => {
+    ): Promise<PlaceOrderState> => {
       // The hidden input carries the key, but the store starts with none and
       // only mints one in the browser (see newIdempotencyKey). Should that not
       // have happened by now, mint it here rather than let the schema refuse
@@ -176,36 +183,30 @@ export default function CheckoutView({
         formData.set("idempotencyKey", ensureIdempotencyKey());
       }
 
-      // A code typed but never applied is applied now. A good one can only
-      // lower the total, so the order goes ahead with it; a bad one stops the
-      // order, because the customer is expecting a discount they won't get.
-      let current = coupon.applied;
+      // A code typed but never applied is checked now, the same way Apply
+      // checks it, and nothing is placed either way: the customer sees the new
+      // total (or the reason under the box) and presses again. An unchecked
+      // code never reaches placeOrder.
+      const current = coupon.applied;
       if (!current && normalizeCouponCode(coupon.text)) {
-        current = await coupon.check(coupon.text, CODE_STOPPED_ORDER);
-        if (!current) {
-          return {
-            ok: false,
-            values: readTypedValues(formData),
-            errors: { couponCode: "refused" },
-          };
-        }
-        const improved = pickDiscount(subtotal, {
-          memberPercent: ownMemberPercent,
-          coupon: current,
-        });
-        formData.set("couponCode", improved?.code ?? "");
-        formData.set("expectedDiscountPercent", String(improved?.percent ?? 0));
+        const checked = await coupon.check(coupon.text);
+        return {
+          ok: false,
+          values: readTypedValues(formData),
+          ...(checked
+            ? { couponJustApplied: true }
+            : { errors: { couponCode: "refused" } }),
+        };
       }
 
       const next = await placeOrder(previous, formData);
       // A redirect to the success page can resolve with nothing.
       if (!next) return previous;
 
-      if (current && next.errors?.couponCode) {
-        coupon.reject(
-          current.code,
-          `${next.errors.couponCode}${CODE_STOPPED_ORDER}`,
-        );
+      if (next.couponRefused) {
+        // The code is gone for good, so it leaves the box too. The summary
+        // then shows the total the server quoted, and the next press places it.
+        coupon.remove();
       } else if (current && next.discountChanged) {
         // Its percent may be what changed. Checked before this resolves, so
         // the button can't be pressed again on the old figure.
@@ -232,31 +233,59 @@ export default function CheckoutView({
     if (state.errors?.couponCode) {
       couponInputRef.current?.scrollIntoView({ block: "center" });
       couponInputRef.current?.focus({ preventScroll: true });
-    } else if (state.discountChanged || state.totalChanged) {
+    } else if (state.couponJustApplied) {
+      // The box now says what the code took off, beside the new total.
+      document
+        .getElementById("discount-code-message")
+        ?.scrollIntoView({ block: "center" });
+    } else if (
+      state.couponRefused ||
+      state.discountChanged ||
+      state.totalChanged
+    ) {
       discountNoticeRef.current?.scrollIntoView({ block: "center" });
       // The member percent, session and delivery rates come from the server.
       startRefresh(() => router.refresh());
     }
   }, [state, router]);
 
-  // Set once a sign-up code has been asked for. From then on the customer may
-  // leave for their inbox at any moment, and a phone often reloads the tab on
-  // return, so what is typed is saved whenever the page is hidden.
-  const [awaitingCode, setAwaitingCode] = useState(false);
+  // What is typed is saved as it is typed, so a reload keeps it. The timer
+  // reads the latest render through a ref, never a stale closure.
+  const saveNow = useRef(() => {});
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function scheduleSave() {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => saveNow.current(), SAVE_DELAY_MS);
+  }
   useEffect(() => {
-    if (!awaitingCode) return;
-    const onHide = () => {
-      if (document.visibilityState === "hidden") saveDraft();
-    };
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
+    saveNow.current = saveDraft;
   });
+  // The code and the district live in state, not in an input that bubbles.
+  useEffect(() => {
+    scheduleSave();
+  }, [district, coupon.applied, coupon.text]);
+  useEffect(() => {
+    // A phone can reload or drop the tab the moment it is hidden, so don't
+    // wait out the delay then.
+    const flush = () => {
+      if (document.visibilityState === "hidden") saveNow.current();
+    };
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", flush);
+      clearTimeout(saveTimer.current);
+    };
+  }, []);
 
-  // Back from Google, or reloaded while fetching a code: put back what was typed, once. A field whose value is no
-  // longer the one it loaded with has been typed in since, and is left alone.
+  // On arrival, put back what was typed: after a reload, or back from Google.
+  // A field whose value is no longer the one it loaded with has been typed in
+  // since, and is left alone. This is the one place to hook into when a draft
+  // should be restored for another reason.
   useEffect(() => {
     const form = formRef.current;
-    const draft = form && takeCheckoutDraft();
+    const draft = form && readCheckoutDraft();
     if (draft) {
       for (const name of TYPED_FIELDS) {
         const field = form.elements.namedItem(name);
@@ -276,18 +305,11 @@ export default function CheckoutView({
       }
       if (draft.couponCode) {
         // In the box while it is checked, so an order sent meanwhile sees it.
+        // The stored text is only a code to look up again, never a discount.
         coupon.setText(draft.couponCode);
         void coupon.check(draft.couponCode);
       }
     }
-
-    // The back button can also return to this very page, still filled in. The
-    // draft is then only a stale copy of an address.
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) clearCheckoutDraft();
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
 
@@ -310,13 +332,29 @@ export default function CheckoutView({
     });
   }
 
+  // After the draft restore above, so the reopened popup reads the restored email.
+  const googleRefusal = useGoogleRefusal(() => openAccount("login"));
+
   function saveDraft() {
-    if (!formRef.current) return;
-    saveCheckoutDraft({
-      ...readTypedValues(new FormData(formRef.current)),
-      // The form only carries a code that is in use; keep any other one too.
-      couponCode: coupon.applied?.code ?? normalizeCouponCode(coupon.text),
-    });
+    const form = formRef.current;
+    if (!form) return;
+    const draft: CheckoutDraft = readTypedValues(new FormData(form));
+    // A value still equal to what the account prefilled is not the
+    // customer's own, so it stays out: whoever is signed in next gets theirs.
+    for (const name of TYPED_FIELDS) {
+      const field = form.elements.namedItem(name);
+      if (
+        (field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement) &&
+        field.value === field.defaultValue
+      ) {
+        delete draft[name];
+      }
+    }
+    // The form only carries a code that is in use; keep any other one too.
+    draft.couponCode = coupon.applied?.code ?? normalizeCouponCode(coupon.text);
+    if (Object.values(draft).some(Boolean)) saveCheckoutDraft(draft);
+    else clearCheckoutDraft();
   }
 
   const soldOut: UnavailableLine[] = lines
@@ -400,6 +438,7 @@ export default function CheckoutView({
       <form
         ref={formRef}
         action={formAction}
+        onInput={scheduleSave}
         className="mx-auto max-w-360 px-5 pt-32 pb-32 md:px-16 md:pt-40"
       >
         {/* The cart, reduced to the only three things the server reads. */}
@@ -457,7 +496,7 @@ export default function CheckoutView({
               !state.unavailable &&
               !state.discountChanged &&
               !state.totalChanged &&
-              !state.errors?.couponCode && (
+              !state.couponRefused && (
                 <p
                   role="alert"
                   aria-live="polite"
@@ -641,7 +680,9 @@ export default function CheckoutView({
               blocked={soldOut.length > 0 || refreshing}
               notice={state.unavailable ? state.message : undefined}
               discountNotice={
-                state.discountChanged || state.totalChanged
+                state.couponRefused ||
+                state.discountChanged ||
+                state.totalChanged
                   ? state.message
                   : undefined
               }
@@ -661,16 +702,11 @@ export default function CheckoutView({
         defaultName={account.name}
         defaultEmail={account.email}
         googleCallbackURL="/checkout"
+        loginNotice={googleRefusal}
         onBeforeRedirect={saveDraft}
-        onAwaitingCode={() => {
-          saveDraft();
-          setAwaitingCode(true);
-        }}
+        onAwaitingCode={saveDraft}
         onSuccess={() => {
-          setAwaitingCode(false);
           setAccount((now) => ({ ...now, open: false }));
-          // The page is still filled in, so the copy isn't needed.
-          clearCheckoutDraft();
           // Re-reads the session on the server. The form keeps its state, and
           // CartSessionSync moves the cart to the account on its own.
           startRefresh(() => router.refresh());

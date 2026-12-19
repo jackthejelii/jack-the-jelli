@@ -14,6 +14,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { guardAction } from "@/features/admin/hooks/guardAction";
 import {
   createCategory,
   deleteCategory,
@@ -68,7 +69,10 @@ export default function CategoryManagerDialog({
     startTransition(async () => {
       const body = new FormData();
       body.append("name", name);
-      const result = await createCategory(emptyCategoryActionState, body);
+      const result = await guardAction(createCategory)(
+        emptyCategoryActionState,
+        body,
+      );
       setState(result);
       setBusyId(null);
 
@@ -88,7 +92,10 @@ export default function CategoryManagerDialog({
       const body = new FormData();
       body.append("id", id);
       body.append("name", name);
-      const result = await updateCategory(emptyCategoryActionState, body);
+      const result = await guardAction(updateCategory)(
+        emptyCategoryActionState,
+        body,
+      );
       setState(result);
       setBusyId(null);
       if (result.ok) setEditingId(null);
@@ -102,7 +109,10 @@ export default function CategoryManagerDialog({
     startTransition(async () => {
       const body = new FormData();
       body.append("id", id);
-      const result = await deleteCategory(emptyCategoryActionState, body);
+      const result = await guardAction(deleteCategory)(
+        emptyCategoryActionState,
+        body,
+      );
       setState(result);
       setBusyId(null);
       setConfirmingId(null);

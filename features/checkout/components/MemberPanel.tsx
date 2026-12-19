@@ -22,9 +22,10 @@ export default function MemberPanel({
 }) {
   if (memberPercent <= 0) return null;
 
-  // Discounts don't add up, so an account gains nothing on this order.
+  // Discounts don't add up, so an account gains nothing on this order. A tie
+  // is not "better": the summary's "Members save…" line only drops out on >.
   const codeIsBetter =
-    discount?.kind === "coupon" && discount.percent >= memberPercent;
+    discount?.kind === "coupon" && discount.percent > memberPercent;
 
   return (
     <div className="font-plain mb-12">
@@ -59,7 +60,7 @@ export default function MemberPanel({
             <button
               type="button"
               onClick={() => onOpenAccount("signup")}
-              className="chrome-cta focus-visible:ring-ring/50 min-h-12 px-5 text-[14px] font-semibold outline-none focus-visible:ring-3"
+              className="chrome-cta focus-visible:outline-ring min-h-12 px-5 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {codeIsBetter
                 ? "Create account"
