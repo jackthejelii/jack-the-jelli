@@ -110,7 +110,7 @@ components/
               nav-links.ts, PageFade, RouteProgress, MessageScreen
 
 lib/          auth.ts auth-guard.ts auth-client.ts db.ts users.ts email.ts
-              cloudinary.ts rate-limit.ts mongo-errors.ts slug.ts utils.ts
+              cloudinary.ts mongo-errors.ts slug.ts utils.ts
 models/       Cart.ts Category.ts Contact.ts Coupon.ts Order.ts Product.ts
               Settings.ts index.ts
 proxy.ts      Next 16 proxy (replaces middleware.ts)
@@ -431,9 +431,12 @@ privileged action means adding that call.**
 
 ### Other defences
 
-- `lib/rate-limit.ts` — in-process, per-instance limiters on the public Server
-  Actions (order placement is capped at 8/min per IP). Deliberately not Redis:
-  that's the zero-cost tradeoff, and it's never the only defence on a route.
+- There is no server-side rate limiting on the public Server Actions. An
+  in-memory limiter and the Workers Rate Limiting binding were both tried and
+  removed: on Cloudflare neither refused a single request in testing. The
+  checkout's coupon box pauses itself after 5 wrong codes, as a courtesy, not a
+  defence; hard-to-guess coupon codes and the phone check on `/track` are what
+  actually protect those routes.
 - `lib/email.ts` escapes every interpolated value — it's the one place in the app
   that builds HTML by hand.
 - Cloudinary's API secret never leaves the server; the browser gets a signature

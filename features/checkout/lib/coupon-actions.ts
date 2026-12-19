@@ -1,11 +1,7 @@
 "use server";
 
-import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import { COUPON_REFUSAL_MESSAGES } from "@/features/checkout/lib/coupon-code";
 import { findUsableCoupon } from "@/features/checkout/lib/coupons";
-
-/** Slows down guessing codes, with room for a customer retyping theirs. */
-const couponLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
 /**
  * Check a code so the checkout page can preview it. Public, and a preview
@@ -18,18 +14,8 @@ export async function applyCoupon(code: string): Promise<
       message: string;
       /** The code itself was turned down (not found, expired, used up…). */
       refused?: true;
-      /** This address has checked too many codes in the last minute. */
-      limited?: true;
     }
 > {
-  if (couponLimiter(await clientKey())) {
-    return {
-      ok: false,
-      limited: true,
-      message: "Too many attempts. Please wait a minute and try again.",
-    };
-  }
-
   try {
     const found = await findUsableCoupon(code);
     if (!found.ok) {

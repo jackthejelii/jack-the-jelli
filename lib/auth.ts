@@ -6,7 +6,6 @@ import { getCookieCache } from "better-auth/cookies";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { currentClient } from "@/lib/db";
 import { sendPasswordResetEmail, sendVerificationCodeEmail } from "@/lib/email";
-import { createRateLimiter } from "@/lib/rate-limit";
 import { getUsersCollection } from "@/lib/users";
 import {
   VERIFICATION_CODE_ATTEMPTS,
@@ -63,22 +62,6 @@ const DISABLED_OTP_PATHS = [
   "/email-otp/request-email-change",
   "/email-otp/change-email",
 ];
-
-/**
- * Codes per address, whoever is asking. The per-IP limits below are loose
- * because customers share carrier IPs; this is what stops an inbox being
- * flooded, and what keeps guessing hopeless (a handful of codes, a few tries
- * each, against a million combinations).
- */
-const codeRequestLimited = createRateLimiter({
-  windowMs: 10 * 60 * 1000,
-  max: 6,
-});
-
-const CODE_REQUEST_PATHS = new Set([
-  "/sign-up/email",
-  "/send-verification-email",
-]);
 
 /**
  * How a verification in progress stores the password sent with its code.
@@ -182,8 +165,8 @@ export const auth = betterAuth({
     customRules: {
       // The default for both is 3 a minute per IP. Bangladeshi carriers put
       // many phones behind one address, so a few customers signing up at once
-      // would lock each other out. The real brakes are per code
-      // (allowedAttempts) and per address (codeRequestLimited).
+      // would lock each other out. The real brake is per code
+      // (allowedAttempts): a few tries against a million combinations.
       "/email-otp/verify-email": { window: 60, max: 20 },
       "/send-verification-email": { window: 60, max: 10 },
     },
@@ -217,17 +200,6 @@ export const auth = betterAuth({
         passwordSetters.set(ctx.request, async (userId) => {
           const hash = await ctx.context.password.hash(password);
           await ctx.context.internalAdapter.updatePassword(userId, hash);
-        });
-        return;
-      }
-
-      if (!CODE_REQUEST_PATHS.has(ctx.path)) return;
-      const email = bodyEmail(ctx.body);
-      // Counted whether or not the address has an account, so it reveals
-      // nothing about which do.
-      if (email && codeRequestLimited(email)) {
-        throw new APIError("TOO_MANY_REQUESTS", {
-          message: "Too many requests. Please try again later.",
         });
       }
     }),

@@ -13,7 +13,6 @@ import {
 } from "@/lib/settings";
 import { sendOrderConfirmationEmail } from "@/lib/email";
 import { getDuplicateKeyFields } from "@/lib/mongo-errors";
-import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import {
   Order,
   Product,
@@ -135,16 +134,6 @@ async function voidDraft(
 }
 
 /**
- * Placement brake. Nothing gates order creation — cash on delivery means no
- * payment step — so an unthrottled script could walk stock to zero, and every
- * order it lands sends a Resend email to an address it chose. The cap is
- * deliberately generous: a real customer submits once (maybe twice after a
- * stock conflict), while carrier-grade NAT can put a whole neighbourhood
- * behind one x-forwarded-for.
- */
-const placementLimiter = createRateLimiter({ windowMs: 60_000, max: 8 });
-
-/**
  * Place a cash-on-delivery order.
  *
  * Guest-first: there is no requireAuth() here, because Better Auth requires
@@ -188,17 +177,6 @@ export async function placeOrder(
   formData: FormData,
 ): Promise<PlaceOrderState> {
   const values = collectValues(formData, CHECKOUT_VALUE_FIELDS);
-
-  // After collectValues so a false positive still echoes the address back
-  // instead of wiping the form, but before the parse and every database call —
-  // a throttled request must cost nothing beyond reading the FormData.
-  if (placementLimiter(await clientKey())) {
-    return {
-      ok: false,
-      values,
-      message: "Too many attempts. Please wait a minute and try again.",
-    };
-  }
 
   // The shop's own settings, read once and used for three things below: whether
   // orders are being taken at all, the member discount, and what delivery costs.
