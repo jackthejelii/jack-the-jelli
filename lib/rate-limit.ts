@@ -95,12 +95,26 @@ export function createSharedRateLimiter({
   max: number;
 }): (key: string) => Promise<boolean> {
   const fallback = createRateLimiter({ windowMs: 60_000, max });
+  let warnedFallback = false;
 
   return async function rateLimited(key: string): Promise<boolean> {
     const limiter = await rateLimitBinding(binding);
-    if (!limiter) return fallback(key);
+    if (!limiter) {
+      // Expected under `next dev`. In a production build it means the binding
+      // is missing, and the in-memory count does nothing on Workers: say so
+      // once per Worker copy instead of failing quietly.
+      if (!warnedFallback && process.env.NODE_ENV === "production") {
+        warnedFallback = true;
+        console.warn(
+          `rate limiter ${binding} has no binding; counting in memory`,
+        );
+      }
+      return fallback(key);
+    }
     try {
       const { success } = await limiter.limit({ key });
+      // TEMP diagnostic for the preview test; remove before production.
+      console.log(`[ratelimit-debug] ${binding} success=${success}`);
       return !success;
     } catch (error) {
       console.error(`rate limiter ${binding} failed`, error);
