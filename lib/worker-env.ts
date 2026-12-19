@@ -1,20 +1,25 @@
 /**
- * The Worker's `env`, for server code that needs a binding process.env can't
- * carry (it holds strings only): the rate limiters in lib/rate-limit.ts.
+ * A Worker binding, for server code that needs one process.env can't carry
+ * (it holds strings only): the rate limiters in lib/rate-limit.ts.
  *
- * worker/index.ts sets it at the start of every request. Kept on globalThis
- * under a registered symbol so it is found whichever copy of this module asks.
- * Has no imports, so the Worker entry pulls in nothing else by importing it.
- * Unset under `next dev` and `next build`, where there is no Worker.
+ * Read through `cloudflare:workers`, the way vinext documents for server
+ * components, route handlers and Server Actions. Those run in vinext's RSC
+ * environment, which does not see the `env` handed to worker/index.ts, so
+ * stashing that object for them does not work (tried on the preview: the
+ * limiters silently fell back to counting in memory).
+ *
+ * Imported lazily and ignored by the bundlers, because `cloudflare:workers`
+ * only exists inside workerd: under `next dev` and `next build` the import
+ * fails and this returns undefined, so callers fall back.
  */
-const WORKER_ENV = Symbol.for("jtj.workerEnv");
-
-export function setWorkerEnv(env: unknown) {
-  (globalThis as Record<symbol, unknown>)[WORKER_ENV] = env;
-}
-
-export function getWorkerBinding(name: string): unknown {
-  const env = (globalThis as Record<symbol, unknown>)[WORKER_ENV] as
-    Record<string, unknown> | undefined;
-  return env?.[name];
+export async function getWorkerBinding(name: string): Promise<unknown> {
+  try {
+    const workers = (await import(
+      /* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */
+      "cloudflare:workers"
+    )) as { env?: Record<string, unknown> };
+    return workers.env?.[name];
+  } catch {
+    return undefined;
+  }
 }

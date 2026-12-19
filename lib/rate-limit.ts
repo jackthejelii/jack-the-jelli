@@ -63,8 +63,11 @@ interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-function rateLimitBinding(name: string): RateLimitBinding | undefined {
-  const binding = getWorkerBinding(name) as RateLimitBinding | undefined;
+async function rateLimitBinding(
+  name: string,
+): Promise<RateLimitBinding | undefined> {
+  const binding = (await getWorkerBinding(name)) as
+    RateLimitBinding | undefined;
   return typeof binding?.limit === "function" ? binding : undefined;
 }
 
@@ -94,7 +97,7 @@ export function createSharedRateLimiter({
   const fallback = createRateLimiter({ windowMs: 60_000, max });
 
   return async function rateLimited(key: string): Promise<boolean> {
-    const limiter = rateLimitBinding(binding);
+    const limiter = await rateLimitBinding(binding);
     if (!limiter) return fallback(key);
     try {
       const { success } = await limiter.limit({ key });
