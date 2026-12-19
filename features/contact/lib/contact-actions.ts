@@ -2,7 +2,6 @@
 
 import { connectDB } from "@/lib/db";
 import { sendContactNotificationEmail } from "@/lib/email";
-import { clientKey, createRateLimiter } from "@/lib/rate-limit";
 import { Contact } from "@/models";
 import { collectValues, toFieldErrors } from "@/features/admin/lib/form-state";
 import { normalizeBdPhone } from "@/features/orders/lib/phone";
@@ -12,14 +11,6 @@ import {
   readContactFormData,
 } from "@/features/contact/lib/contact-schema";
 import type { ContactFormState } from "@/features/contact/lib/contact-state";
-
-/**
- * Tighter than checkout's 8 and /track's 12. Nobody legitimately sends four
- * messages in a minute, and the ceiling that matters is Resend's free tier:
- * 100 sends a day shared with account verification, so contact-form abuse
- * would silently stop new customers being able to create an account.
- */
-const contactLimiter = createRateLimiter({ windowMs: 60_000, max: 4 });
 
 /**
  * How quickly a submit is treated as automated. Generous on purpose: a person
@@ -44,17 +35,6 @@ export async function submitContactMessage(
   formData: FormData,
 ): Promise<ContactFormState> {
   const values = collectValues(formData, CONTACT_VALUE_FIELDS);
-
-  // After collectValues so a false positive still echoes the message back
-  // instead of wiping it, but before the parse and every database call — a
-  // throttled request must cost nothing beyond reading the FormData.
-  if (contactLimiter(await clientKey())) {
-    return {
-      ok: false,
-      values,
-      message: "Too many attempts. Please wait a minute and try again.",
-    };
-  }
 
   // Two cheap bot checks instead of a captcha, which would cost money and ask
   // a paying customer to do a chore. `website` is a real input hidden from

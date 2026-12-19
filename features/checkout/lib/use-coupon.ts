@@ -76,10 +76,8 @@ export function useCoupon() {
     if (!result.ok) {
       reject(code, result.message);
       // Only a code turned down counts towards the pause; a network failure
-      // is not the customer's doing. The server saying "too many" pauses now.
-      if ("limited" in result && result.limited) {
-        pause();
-      } else if ("refused" in result && result.refused) {
+      // is not the customer's doing.
+      if ("refused" in result && result.refused) {
         wrongInARow.current += 1;
         if (wrongInARow.current >= WRONG_CODES_BEFORE_PAUSE) pause();
       }
