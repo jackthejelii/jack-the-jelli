@@ -105,6 +105,9 @@ export default function OrderTable({
                 >
                   <AppLink
                     href={`/admin/orders/${encodeURIComponent(order.orderNumber)}`}
+                    // One dynamic render per visible row would burst past the
+                    // Workers Free CPU allowance; see AdminSidebar.
+                    prefetch={false}
                   >
                     View Details
                   </AppLink>

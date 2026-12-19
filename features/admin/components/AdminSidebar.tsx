@@ -70,6 +70,13 @@ function NavItems() {
           <AppLink
             key={item.href}
             href={item.href}
+            // No background prefetch. Every admin page is dynamic: a
+            // connection, a session check and a full render. After an admin
+            // Server Action revalidates, all seven links used to refetch at
+            // once. Those bursts used up the Workers Free plan's CPU allowance,
+            // so the request that mattered (often the action itself) was
+            // killed with a 503.
+            prefetch={false}
             className={`group flex items-center gap-4 py-3 pl-4 transition-all duration-300 ${
               isActive
                 ? "text-primary border-primary translate-x-1 border-l-2 font-semibold"

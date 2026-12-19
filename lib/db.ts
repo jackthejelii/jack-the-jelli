@@ -101,13 +101,43 @@ const SCOPED_OPTIONS = {
 
 const schemas = new Map<string, Schema>();
 
+/**
+ * Makes a request's connection compile each model on first use instead of
+ * all of them up front.
+ *
+ * Compiling all seven models cost about 1.2 ms of CPU per connection (about
+ * 0.2 ms each, measured in Node), and every request opens a new connection,
+ * so that was a real share of the Free plan's 10 ms limit. Most requests touch
+ * one or two models. `defineModel` already compiles its own model on demand.
+ * What's left is populate(): it looks a ref up by name alone, as
+ * `connection.model("Category")`, which throws MissingSchemaError for a model
+ * nothing has touched yet. So a lookup by name alone compiles the known schema
+ * first. Any other call goes through to Mongoose unchanged, with the same
+ * number of arguments, which Mongoose checks.
+ */
+function compileModelsOnDemand(connection: Connection): void {
+  const model = connection.model.bind(connection) as (
+    ...args: unknown[]
+  ) => unknown;
+  connection.model = ((...args: unknown[]) => {
+    const [name] = args;
+    if (
+      args.length === 1 &&
+      typeof name === "string" &&
+      !connection.models[name]
+    ) {
+      const schema = schemas.get(name);
+      if (schema) return model(name, schema);
+    }
+    return model(...args);
+  }) as Connection["model"];
+}
+
 async function connectScoped(scope: DbScope): Promise<Connection> {
   if (scope.connection) return scope.connection;
   scope.pending ??= (async () => {
     const connection = mongoose.createConnection(mongodbUri(), SCOPED_OPTIONS);
-    // Register every known schema up front so populate() refs resolve on
-    // this connection exactly as they do on the global one.
-    for (const [name, schema] of schemas) connection.model(name, schema);
+    compileModelsOnDemand(connection);
     await connection.asPromise();
     scope.connection = connection;
     return connection;
@@ -129,7 +159,7 @@ declare global {
 }
 
 async function connectGlobal(): Promise<Connection> {
-  // The Node counterpart of the loop in connectScoped. defineModel only
+  // The Node counterpart of compileModelsOnDemand. defineModel only
   // registers a model with mongoose the first time its proxy is touched, so a
   // request that populate()s a ref it never touched directly — the homepage's
   // getFeaturedProducts populating "Category" on a cold dev server — threw

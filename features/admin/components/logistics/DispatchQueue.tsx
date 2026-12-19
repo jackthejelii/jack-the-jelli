@@ -150,6 +150,8 @@ export default function DispatchQueue({
                 <TableCell>
                   <Link
                     href={`/admin/orders/${encodeURIComponent(row.orderNumber)}`}
+                    // No per-row background prefetch; see AdminSidebar.
+                    prefetch={false}
                     className="hover:text-primary font-medium underline-offset-4 hover:underline"
                   >
                     {row.orderNumber}
