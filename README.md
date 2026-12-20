@@ -159,9 +159,11 @@ comparePrice · tags`
   one document's array repeat a value — so two colours of the *same* product
   sharing a name or SKU are caught by a second `pre("validate")` hook instead.
 - `featured` is the admin-set flag behind the homepage strip: a checkbox on
-  both product forms, and a one-click column on the inventory table
-  (`setProductFeatured`, which writes that key alone rather than re-validating
-  the whole product). Read by `getFeaturedProducts`. Absent on documents
+  both product forms, and a star column on the inventory table whose clicks
+  are staged in the browser and sent together by an "Apply changes" bar
+  (`setProductsFeatured`, one `bulkWrite` of that key alone rather than
+  re-validating each product; one request per click used to trip the Worker's
+  CPU limit). Read by `getFeaturedProducts`. Absent on documents
   written before the field existed, which reads as `false` to the query, so
   there is nothing to backfill. From `FEATURED_DRIFT_MIN` (6) pieces up the
   strip loops and drifts on its own, pausing under the cursor or on focus;

@@ -22,8 +22,8 @@ import {
   createProductSchema,
   OBJECT_ID_PATTERN,
   PRODUCT_VALUE_FIELDS,
-  productFeaturedSchema,
   productIdSchema,
+  productsFeaturedSchema,
   readProductFormData,
   updateProductSchema,
 } from "@/features/admin/lib/product-schema";
@@ -390,7 +390,14 @@ export async function updateProduct(
 }
 
 /**
- * The Featured column on the inventory table.
+ * The Featured column on the inventory table, applied as one batch.
+ *
+ * The table stages star clicks in the browser and sends them all here when the
+ * admin presses Apply. One click per request used to mean one write plus one
+ * full re-render of the inventory page per star, and curating the strip — ten
+ * or twenty clicks in a minute — was enough to trip the Worker's CPU limit and
+ * 503 the whole site for a few minutes. Batched, it is one write and one
+ * re-render however many stars moved.
  *
  * Deliberately not a partial `updateProduct`: this is one reversible flag, and
  * routing it through the full product schema would mean a piece whose category
@@ -402,51 +409,55 @@ export async function updateProduct(
  * that was already marked puts it straight into the strip, instead of silently
  * dropping the mark while it sat in Draft.
  */
-export async function setProductFeatured(
-  _prevState: AdminFormState,
-  formData: FormData,
+export async function setProductsFeatured(
+  changes: { id: string; featured: boolean }[],
 ): Promise<AdminFormState> {
   await requireAdmin();
 
-  const featured = formData.get("featured");
-  const parsed = productFeaturedSchema.safeParse({
-    id: formData.get("id"),
-    // FormData yields null for a missing key, which `.optional()` would reject
-    // as a type error rather than read as "not featured".
-    featured: typeof featured === "string" ? featured : undefined,
-  });
+  const parsed = productsFeaturedSchema.safeParse(changes);
   if (!parsed.success) {
-    return { ok: false, message: "That product no longer exists." };
+    return { ok: false, message: "Those changes could not be read." };
   }
 
+  let matched: number;
   try {
     await connectDB();
-    const updated = await Product.findByIdAndUpdate(parsed.data.id, {
-      featured: parsed.data.featured,
-    });
-    if (!updated) {
-      return { ok: false, message: "That product no longer exists." };
-    }
+    const result = await Product.bulkWrite(
+      parsed.data.map(({ id, featured }) => ({
+        updateOne: { filter: { _id: id }, update: { $set: { featured } } },
+      })),
+      // Unordered: one product deleted in another tab shouldn't stop the rest.
+      { ordered: false },
+    );
+    matched = result.matchedCount;
   } catch (error) {
-    console.error("setProductFeatured failed", error);
+    console.error("setProductsFeatured failed", error);
     return {
       ok: false,
-      message: "Something went wrong while updating this product.",
+      message: "Something went wrong while saving the homepage selection.",
     };
   }
 
   revalidatePath("/admin/products");
-  revalidatePath(`/admin/products/${parsed.data.id}`);
+  for (const { id } of parsed.data) revalidatePath(`/admin/products/${id}`);
   revalidatePath("/");
   revalidateTag(FEATURED_PRODUCTS_TAG, "max");
   // Keeps /sitemap.xml honest: publishing, archiving or renaming a piece
   // changes what the crawler should be told about. See CATALOGUE_TAG.
   revalidateTag(CATALOGUE_TAG, "max");
+
+  // Still `ok`: everything that could be saved was, and the staged stars for
+  // the products that are gone have nothing left to retry against.
+  const missing = parsed.data.length - matched;
+  if (missing > 0) {
+    return {
+      ok: true,
+      message: `Saved ${matched} of ${parsed.data.length}. ${missing} no longer ${missing === 1 ? "exists" : "exist"}.`,
+    };
+  }
   return {
     ok: true,
-    message: parsed.data.featured
-      ? "Added to the homepage selection."
-      : "Removed from the homepage selection.",
+    message: `Homepage selection updated (${matched} ${matched === 1 ? "change" : "changes"}).`,
   };
 }
 
