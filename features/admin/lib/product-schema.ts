@@ -228,14 +228,21 @@ export const productIdSchema = z.object({
 });
 
 /**
- * The Featured column on the inventory table: an id plus the state being moved
- * to. The next state is sent explicitly rather than inferred as "flip it" so
- * two quick clicks, or a stale row, can't land on the opposite of what the
- * admin saw when they clicked.
+ * The inventory table's staged Featured changes, applied in one request. Each
+ * entry carries the state to move to rather than "flip it", so a stale row
+ * can't land on the opposite of what the admin saw when they clicked. Capped well
+ * past a page of rows so a hand-built request can't turn this into a bulk
+ * write of the whole catalogue in one go.
  */
-export const productFeaturedSchema = productIdSchema.extend({
-  featured: checkboxField,
-});
+export const productsFeaturedSchema = z
+  .array(
+    z.object({
+      id: z.string().trim().regex(OBJECT_ID_PATTERN, "Unknown product"),
+      featured: z.boolean(),
+    }),
+  )
+  .min(1)
+  .max(200);
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;

@@ -11,6 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Plus, Pencil } from "lucide-react";
 import ArchiveProductButton from "@/features/admin/components/ArchiveProductButton";
+import FeaturedChanges from "@/features/admin/components/FeaturedChanges";
 import FeaturedRowToggle from "@/features/admin/components/FeaturedRowToggle";
 import ProductFilters from "@/features/admin/components/ProductFilters";
 import ProductPagination from "@/features/admin/components/ProductPagination";
@@ -95,152 +96,154 @@ export default async function AdminInventory({
 
       <ProductFilters />
 
-      <div className="border-border bg-card flex-1 overflow-hidden border transition-shadow duration-500 hover:shadow-[0px_12px_32px_rgba(26,26,26,0.04)]">
-        <Table className="min-w-220">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Product</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>Stock Status</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-center">Featured</TableHead>
-              <TableHead className="text-center">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody className="text-base">
-            {products.length === 0 && (
+      <FeaturedChanges>
+        <div className="border-border bg-card flex-1 overflow-hidden border transition-shadow duration-500 hover:shadow-[0px_12px_32px_rgba(26,26,26,0.04)]">
+          <Table className="min-w-220">
+            <TableHeader>
               <TableRow>
-                <TableCell
-                  colSpan={8}
-                  className="text-muted-foreground py-16 text-center text-sm"
-                >
-                  {total === 0 && !params.q && !stock && !status
-                    ? "No products yet. Use “Add Item” to create the first one."
-                    : "No products match these filters."}
-                </TableCell>
+                <TableHead>Product</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>Stock Status</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-center">Featured</TableHead>
+                <TableHead className="text-center">Actions</TableHead>
               </TableRow>
-            )}
+            </TableHeader>
+            <TableBody className="text-base">
+              {products.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={8}
+                    className="text-muted-foreground py-16 text-center text-sm"
+                  >
+                    {total === 0 && !params.q && !stock && !status
+                      ? "No products yet. Use “Add Item” to create the first one."
+                      : "No products match these filters."}
+                  </TableCell>
+                </TableRow>
+              )}
 
-            {products.map((product) => (
-              <TableRow key={product.id} className="hover:bg-muted">
-                <TableCell className="py-8">
-                  <div className="flex items-center gap-4">
-                    <div className="bg-accent relative size-16 shrink-0 overflow-hidden rounded-none">
-                      <Image
-                        // The first colourway's first photograph — there is no
-                        // product-level image any more.
-                        src={
-                          product.variants[0]?.images[0]?.url ||
-                          "/image-placeholder.jpg"
-                        }
-                        alt={product.name}
-                        fill
-                        sizes="4rem"
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="font-heading text-foreground text-base">
-                        {product.name}
-                      </span>
-                      {product.variants.length > 1 && (
-                        <span className="flex items-center gap-1">
-                          {product.variants.map((colorway) => (
-                            <span
-                              key={colorway.id}
-                              title={`${colorway.color} — ${colorway.stock} in stock`}
-                              className="border-border size-3 shrink-0 border"
-                              style={{ backgroundColor: colorway.hex }}
-                            />
-                          ))}
+              {products.map((product) => (
+                <TableRow key={product.id} className="hover:bg-muted">
+                  <TableCell className="py-8">
+                    <div className="flex items-center gap-4">
+                      <div className="bg-accent relative size-16 shrink-0 overflow-hidden rounded-none">
+                        <Image
+                          // The first colourway's first photograph — there is no
+                          // product-level image any more.
+                          src={
+                            product.variants[0]?.images[0]?.url ||
+                            "/image-placeholder.jpg"
+                          }
+                          alt={product.name}
+                          fill
+                          sizes="4rem"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="font-heading text-foreground text-base">
+                          {product.name}
                         </span>
-                      )}
+                        {product.variants.length > 1 && (
+                          <span className="flex items-center gap-1">
+                            {product.variants.map((colorway) => (
+                              <span
+                                key={colorway.id}
+                                title={`${colorway.color} — ${colorway.stock} in stock`}
+                                className="border-border size-3 shrink-0 border"
+                                style={{ backgroundColor: colorway.hex }}
+                              />
+                            ))}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </TableCell>
-                <TableCell className="py-8">
-                  {/* One row per product, so a multi-colour piece shows its
+                  </TableCell>
+                  <TableCell className="py-8">
+                    {/* One row per product, so a multi-colour piece shows its
                       first SKU and says how many more there are rather than
                       pretending it has only one. */}
-                  <span className="text-foreground font-mono text-sm tracking-wide">
-                    {product.variants[0]?.sku ?? "—"}
-                  </span>
-                  {product.variants.length > 1 && (
-                    <span className="text-muted-foreground mt-1 block text-xs tracking-widest uppercase">
-                      +{product.variants.length - 1} more
+                    <span className="text-foreground font-mono text-sm tracking-wide">
+                      {product.variants[0]?.sku ?? "—"}
                     </span>
-                  )}
-                </TableCell>
-                <TableCell className="py-8">
-                  <span className="text-foreground text-sm">
-                    {product.categoryName}
-                  </span>
-                </TableCell>
-                <TableCell className="py-8">
-                  <span className="text-foreground text-sm">
-                    ৳{" "}
-                    {product.price.toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-                </TableCell>
-                <TableCell className="py-8">
-                  {/* Summed across colourways — a piece is out of stock only
+                    {product.variants.length > 1 && (
+                      <span className="text-muted-foreground mt-1 block text-xs tracking-widest uppercase">
+                        +{product.variants.length - 1} more
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="py-8">
+                    <span className="text-foreground text-sm">
+                      {product.categoryName}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-8">
+                    <span className="text-foreground text-sm">
+                      ৳{" "}
+                      {product.price.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-8">
+                    {/* Summed across colourways — a piece is out of stock only
                       when every colour is. The per-colour counts sit in the
                       swatch tooltips beside the name, and in the editor. */}
-                  <StockIndicator
-                    count={totalStock(product.variants)}
-                    threshold={lowStockThreshold}
-                  />
-                </TableCell>
-                <TableCell className="py-8">
-                  <span
-                    className={
-                      product.status === "Published"
-                        ? "text-foreground text-xs font-semibold tracking-widest uppercase"
-                        : product.status === "Archived"
-                          ? "text-muted-foreground/60 border-border border border-dashed px-2 py-1 text-xs font-semibold tracking-widest uppercase line-through"
-                          : "text-muted-foreground border-border border px-2 py-1 text-xs font-semibold tracking-widest uppercase"
-                    }
-                  >
-                    {product.status}
-                  </span>
-                </TableCell>
-                <TableCell className="py-8">
-                  <FeaturedRowToggle
-                    productId={product.id}
-                    productName={product.name}
-                    featured={product.featured}
-                  />
-                </TableCell>
-                <TableCell className="py-8">
-                  <div className="flex items-center justify-center gap-1">
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Edit ${product.name}`}
-                      className="text-muted-foreground hover:text-foreground rounded-none"
+                    <StockIndicator
+                      count={totalStock(product.variants)}
+                      threshold={lowStockThreshold}
+                    />
+                  </TableCell>
+                  <TableCell className="py-8">
+                    <span
+                      className={
+                        product.status === "Published"
+                          ? "text-foreground text-xs font-semibold tracking-widest uppercase"
+                          : product.status === "Archived"
+                            ? "text-muted-foreground/60 border-border border border-dashed px-2 py-1 text-xs font-semibold tracking-widest uppercase line-through"
+                            : "text-muted-foreground border-border border px-2 py-1 text-xs font-semibold tracking-widest uppercase"
+                      }
                     >
-                      <Link href={`/admin/products/${product.id}`}>
-                        <Pencil className="size-4" />
-                      </Link>
-                    </Button>
-                    <ArchiveProductButton
+                      {product.status}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-8">
+                    <FeaturedRowToggle
                       productId={product.id}
                       productName={product.name}
-                      status={product.status}
+                      featured={product.featured}
                     />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                  </TableCell>
+                  <TableCell className="py-8">
+                    <div className="flex items-center justify-center gap-1">
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Edit ${product.name}`}
+                        className="text-muted-foreground hover:text-foreground rounded-none"
+                      >
+                        <Link href={`/admin/products/${product.id}`}>
+                          <Pencil className="size-4" />
+                        </Link>
+                      </Button>
+                      <ArchiveProductButton
+                        productId={product.id}
+                        productName={product.name}
+                        status={product.status}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </FeaturedChanges>
 
       <ProductPagination
         page={currentPage}

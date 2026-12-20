@@ -1,12 +1,8 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { Loader2, Star } from "lucide-react";
-import { toast } from "sonner";
+import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { guardAction } from "@/features/admin/hooks/guardAction";
-import { emptyFormState } from "@/features/admin/lib/form-state";
-import { setProductFeatured } from "@/features/admin/lib/product-actions";
+import { useFeaturedChanges } from "@/features/admin/components/FeaturedChanges";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,10 +14,9 @@ import { cn } from "@/lib/utils";
  * products against each other, which is the one thing the edit page can't show
  * you.
  *
- * A real `<form action>` rather than a hand-rolled dispatch, so react-dom
- * supplies the transition that makes `pending` true — see the note in
- * CustomerRoleSelect about what happens without one. No confirmation step: it
- * is a single click to undo, and it changes nothing about the product itself.
+ * A click only stages the change; FeaturedChanges sends every staged star in
+ * one request when the admin presses Apply. A staged star is drawn with a
+ * dashed outline so it reads as "not saved yet" next to the saved ones.
  */
 export default function FeaturedRowToggle({
   productId,
@@ -33,52 +28,35 @@ export default function FeaturedRowToggle({
   productName: string;
   featured: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(
-    guardAction(setProductFeatured),
-    emptyFormState,
-  );
-
-  const next = !featured;
-  // Derived, not stored: while the action is in flight the star shows what was
-  // submitted, and the moment it settles the revalidated prop is the only
-  // source of truth again — so a refusal puts the star back with no effect and
-  // no second piece of state to keep in step.
-  const shown = pending ? next : featured;
-
-  useEffect(() => {
-    if (!state.message) return;
-    if (state.ok) toast.success(state.message);
-    else toast.error(state.message);
-  }, [state]);
+  const { shown, toggle, pending } = useFeaturedChanges();
+  const on = shown(productId, featured);
+  const staged = on !== featured;
 
   return (
-    <form action={formAction} className="flex justify-center">
-      <input type="hidden" name="id" value={productId} />
-      <input type="hidden" name="featured" value={next ? "true" : "false"} />
+    <div className="flex justify-center">
       <Button
-        type="submit"
+        type="button"
         variant="ghost"
         size="icon"
         disabled={pending}
-        aria-pressed={shown}
+        onClick={() => toggle(productId, featured)}
+        aria-pressed={on}
         aria-label={
-          shown
+          on
             ? `Remove ${productName} from the homepage selection`
             : `Feature ${productName} on the homepage`
         }
+        title={staged ? "Unsaved — press Apply changes" : undefined}
         className={cn(
           "rounded-none",
-          shown
+          staged && "border-foreground/40 border border-dashed",
+          on
             ? "text-foreground hover:text-muted-foreground"
             : "text-muted-foreground/40 hover:text-foreground",
         )}
       >
-        {pending ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Star className={cn("size-4", shown && "fill-current")} />
-        )}
+        <Star className={cn("size-4", on && "fill-current")} />
       </Button>
-    </form>
+    </div>
   );
 }
