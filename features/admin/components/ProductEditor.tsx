@@ -119,6 +119,8 @@ export default function ProductEditor({
       <header className="border-border border-b px-4 py-6 md:px-12 md:py-8">
         <Link
           href="/admin/products"
+          // No background prefetch; see AdminSidebar.
+          prefetch={false}
           className="group text-muted-foreground hover:text-foreground flex items-center gap-2 pb-4 transition-colors"
         >
           <ArrowLeft className="size-4" />
@@ -142,7 +144,9 @@ export default function ProductEditor({
               variant="ghost"
               className="rounded-none px-8 py-6 text-sm tracking-widest uppercase"
             >
-              <Link href="/admin/products">Cancel</Link>
+              <Link href="/admin/products" prefetch={false}>
+                Cancel
+              </Link>
             </Button>
             {/* Soft-delete only — see product-actions.ts. Archiving hides the
                 product from the default admin list; it never removes the row. */}
