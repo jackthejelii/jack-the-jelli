@@ -74,6 +74,8 @@ export default function NewProductForm({ categories }: NewProductFormProps) {
       <header className="border-border border-b pb-8">
         <Link
           href="/admin/products"
+          // No background prefetch; see AdminSidebar.
+          prefetch={false}
           className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-2 transition-colors"
         >
           <ArrowLeft className="size-4" />

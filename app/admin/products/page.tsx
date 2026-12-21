@@ -87,7 +87,7 @@ export default async function AdminInventory({
           variant="default"
           className="rounded-none px-8 py-6 text-sm tracking-widest uppercase"
         >
-          <Link href="/admin/products/new">
+          <Link href="/admin/products/new" prefetch={false}>
             <Plus className="size-4" />
             Add Item
           </Link>
@@ -227,7 +227,14 @@ export default async function AdminInventory({
                         aria-label={`Edit ${product.name}`}
                         className="text-muted-foreground hover:text-foreground rounded-none"
                       >
-                        <Link href={`/admin/products/${product.id}`}>
+                        {/* No background prefetch: a page of rows used to fire one
+                            full edit-page render per row at once, and those
+                            bursts ran past the Workers Free CPU limit (503s).
+                            See AdminSidebar. */}
+                        <Link
+                          href={`/admin/products/${product.id}`}
+                          prefetch={false}
+                        >
                           <Pencil className="size-4" />
                         </Link>
                       </Button>

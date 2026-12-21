@@ -45,6 +45,8 @@ export default function ProductPagination({
       <div className="flex items-center gap-2">
         <Link
           href={href(page - 1)}
+          // No background prefetch; see AdminSidebar.
+          prefetch={false}
           aria-label="Previous page"
           aria-disabled={page <= 1}
           className={cn(linkClass, page <= 1 && disabledClass)}
@@ -53,6 +55,7 @@ export default function ProductPagination({
         </Link>
         <Link
           href={href(page + 1)}
+          prefetch={false}
           aria-label="Next page"
           aria-disabled={page >= totalPages}
           className={cn(linkClass, page >= totalPages && disabledClass)}
