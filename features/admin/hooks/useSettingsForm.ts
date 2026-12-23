@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { guardAction } from "@/features/admin/hooks/guardAction";
@@ -32,17 +32,24 @@ export function useSettingsForm(
     guardAction(action),
     emptyFormState,
   );
-  const { isDirty, markDirty, clearDirty } = useDirtyGuard();
+  const { isDirty, markDirty, clearDirty } = useDirtyGuard(pending);
+
+  // Cleared during render, not in the effect below, so a saved form never
+  // commits as "not saving, still dirty" while the page is being reloaded.
+  const [handledState, setHandledState] = useState(state);
+  if (state !== handledState) {
+    setHandledState(state);
+    if (state.ok) clearDirty();
+  }
 
   useEffect(() => {
     if (!state.message) return;
     if (state.ok) {
       toast.success(state.message);
-      clearDirty();
       return;
     }
     toast.error(state.message);
-  }, [state, clearDirty]);
+  }, [state]);
 
   return { state, formAction, pending, isDirty, markDirty };
 }

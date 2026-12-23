@@ -1,7 +1,7 @@
 /**
  * The reporting window behind `/admin` and `/admin/logistics`, parsed out of
  * the URL the same way every other admin filter is (see OrderFilters,
- * ProductFilters): the page stays a Server Component and Mongo does the work.
+ * CustomerFilters): the page stays a Server Component and Mongo does the work.
  *
  * No server-only import here — the range picker is a Client Component and
  * needs the same option list the server validates against, or the two drift.

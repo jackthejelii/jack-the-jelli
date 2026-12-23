@@ -12,21 +12,22 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Clock, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { getSuggestions } from "@/features/products/lib/catalogue-search";
+import type { CategoryFilterOption } from "@/features/products/lib/categories";
 import {
   RECENT_SEARCHES_KEY,
   RECENT_SEARCHES_LIMIT,
+  SEARCH_MAX_LENGTH,
   SEARCH_MIN_CHARS,
-  SUGGEST_DEBOUNCE_MS,
   type SortOption,
 } from "@/features/products/lib/constants";
 import { collectionHref } from "@/features/products/lib/category-pages";
 import { formatPrice } from "@/features/products/lib/format";
 import { highlightMatch } from "@/features/products/lib/highlight";
-import { searchProductSuggestions } from "@/features/products/lib/product-actions";
 import type {
+  CatalogueProduct,
   CategorySuggestion,
   ProductSuggestion,
-  SuggestionsResult,
 } from "@/features/products/lib/types";
 
 /**
@@ -54,44 +55,40 @@ const listColours = (families: string[]) =>
 /**
  * The collection's search box, with a predictive panel underneath.
  *
- * Suggestions are a read that never touches the URL — the address bar still
- * only changes on submit or on picking a row, which is what the storefront
- * wanted in keeping search submit-triggered. Typing is debounced against a
- * Server Action, not pushed through the router.
+ * Suggestions come from the pieces already on the page, through the same
+ * search as the grid behind the panel, so they answer on every keystroke
+ * without a request. The address bar is CollectionGrid's business.
  *
  * Implements the WAI-ARIA combobox pattern by hand: neither cmdk nor a popover
  * primitive is installed, and one dropdown doesn't earn a dependency.
  */
 export default function CollectionSearch({
-  query: applied,
+  products,
+  categories,
+  sort,
+  value: search,
+  onChange,
+  onBlur,
   onSearch,
 }: {
-  /** The filters currently applied to the grid. */
-  query: { q?: string; category?: string; sort: SortOption };
-  /** Applies the query to the URL. Owned by CollectionFilters, alongside the
-   *  category and sort params. */
+  /** The pieces in the category being browsed; see getSuggestions. */
+  products: CatalogueProduct[];
+  categories: CategoryFilterOption[];
+  sort: SortOption;
+  /** What is typed, trailing spaces included. */
+  value: string;
+  onChange: (value: string) => void;
+  /** Focus left the widget, or is about to leave the page. */
+  onBlur: () => void;
+  /** The shopper committed to this search. */
   onSearch: (value: string) => void;
 }) {
   const router = useRouter();
   const listboxId = useId();
 
-  const currentQ = applied.q ?? "";
-  const [search, setSearch] = useState(currentQ);
   const [isOpen, setIsOpen] = useState(false);
   /** -1 means nothing is active, so Enter submits the raw query. */
   const [activeIndex, setActiveIndex] = useState(-1);
-
-  /**
-   * Every query this mount has asked about: the result, or `null` if the
-   * request failed. Keying by query does three jobs at once — backspacing to a
-   * seen query is instant with no round trip, Server Action replies (which are
-   * POSTs and can't be aborted) land in their own slot so an out-of-order one
-   * can't overwrite a newer answer, and a failure is remembered rather than
-   * retried on every render.
-   */
-  const [cache, setCache] = useState(
-    () => new Map<string, SuggestionsResult | null>(),
-  );
 
   /**
    * Past searches, read from localStorage on first focus rather than during
@@ -139,61 +136,34 @@ export default function CollectionSearch({
     );
   };
 
-  // Re-sync the box when the URL changes from elsewhere (back button, a reset
-  // link). Adjusting state during render rather than in an effect — an effect
-  // here would be a cascading render.
-  const [syncedQ, setSyncedQ] = useState(currentQ);
-  if (currentQ !== syncedQ) {
-    setSyncedQ(currentQ);
-    setSearch(currentQ);
-    setIsOpen(false);
-    setActiveIndex(-1);
-  }
-
   const query = search.trim();
-  // Submitting ANDs the query with whatever category is applied, so the panel
-  // has to search inside it too — otherwise "See all N results" would promise
-  // matches the grid then filters back out. Part of the cache key for the same
-  // reason: the same words mean different results under a different filter.
-  const category = applied.category ?? "";
-  const cacheKey = `${category} ${query}`;
+  const isIdle = query.length < SEARCH_MIN_CHARS;
 
-  // Anything that changes the rows invalidates whichever one was highlighted.
-  // Same render-phase adjustment as the URL re-sync above, rather than a
-  // setState in the fetch effect — that would be a cascading render.
-  const [activeKey, setActiveKey] = useState(cacheKey);
-  if (activeKey !== cacheKey) {
-    setActiveKey(cacheKey);
+  // Changing the text invalidates whichever row was highlighted. Text that
+  // changed from outside (Back, a "Clear" button) also closes the panel.
+  // Adjusted during render rather than in an effect, which would cascade.
+  const [typed, setTyped] = useState(search);
+  const [activeQuery, setActiveQuery] = useState(query);
+  if (typed !== search) {
+    setTyped(search);
+    setIsOpen(false);
+  }
+  if (activeQuery !== query) {
+    setActiveQuery(query);
     setActiveIndex(-1);
   }
 
-  // undefined = never asked; null = asked and the request failed.
-  const cached = cache.get(cacheKey);
-  const results = cached ?? null;
-  // Wanting an answer we don't have yet is the whole definition of loading —
-  // no separate flag to keep in step.
-  const isLoading = query.length >= SEARCH_MIN_CHARS && !cache.has(cacheKey);
+  const changeText = (value: string) => {
+    setTyped(value);
+    onChange(value);
+  };
 
-  useEffect(() => {
-    if (!isLoading) return;
-
-    const timer = setTimeout(() => {
-      searchProductSuggestions({ q: query, category })
-        .then((result) =>
-          setCache((prev) => new Map(prev).set(cacheKey, result)),
-        )
-        // A failed suggestion isn't worth an error state: the panel simply
-        // doesn't open and the box still submits, which is the path that
-        // renders errors properly.
-        .catch(() => setCache((prev) => new Map(prev).set(cacheKey, null)));
-    }, SUGGEST_DEBOUNCE_MS);
-
-    return () => clearTimeout(timer);
-    // `isLoading`, not `cache`: a reply landing for some *other* query leaves
-    // this false→false and so can't restart the debounce on the current one.
-  }, [query, category, cacheKey, isLoading]);
-
-  const isIdle = query.length < SEARCH_MIN_CHARS;
+  const results = useMemo(
+    () => getSuggestions(products, categories, search),
+    [products, categories, search],
+  );
+  // Only text past the length limit, which the box itself won't take, differs.
+  const isAnswered = !isIdle && results.q === query;
 
   const rows = useMemo<Row[]>(() => {
     // Nothing typed yet: the panel offers where the shopper has already been
@@ -206,14 +176,14 @@ export default function CollectionSearch({
       }));
     }
 
-    if (!results || results.q !== query) return [];
+    if (!isAnswered) return [];
 
     // Picking a category replaces the text search rather than stacking on top
     // of it — otherwise the grid would come back filtered by both.
     const categoryRows = results.categories.map((category): Row => ({
       kind: "category",
       key: `category-${category.slug}`,
-      href: collectionHref({ category: category.slug, sort: applied.sort }),
+      href: collectionHref({ category: category.slug, sort }),
       category,
     }));
 
@@ -237,10 +207,10 @@ export default function CollectionSearch({
         ? []
         : [{ kind: "browse" as const, key: "browse" }]),
     ];
-  }, [results, query, applied.sort, isIdle, recent]);
+  }, [results, isAnswered, sort, isIdle, recent]);
 
-  // The detail route is prerenderable (revalidate = 300), so warming it while
-  // the row is merely highlighted makes the eventual push feel instant.
+  // The detail route is prerenderable, so warming it while the row is merely
+  // highlighted makes the eventual push feel instant.
   useEffect(() => {
     const row = rows[activeIndex];
     if (row?.kind === "product") router.prefetch(row.href);
@@ -259,7 +229,7 @@ export default function CollectionSearch({
         onSearch(query);
         break;
       case "recent":
-        setSearch(row.query);
+        changeText(row.query);
         rememberSearch(row.query);
         onSearch(row.query);
         break;
@@ -267,10 +237,12 @@ export default function CollectionSearch({
         // Drops the query rather than the whole filter set — the category
         // select is its own control and clearing it from here would undo a
         // choice the shopper never asked to lose.
-        setSearch("");
+        changeText("");
         onSearch("");
         break;
       default:
+        // Saved first: writing the address after the push would cancel it.
+        onBlur();
         router.push(row.href);
     }
   };
@@ -283,7 +255,7 @@ export default function CollectionSearch({
   };
 
   const clearSearch = () => {
-    setSearch("");
+    changeText("");
     close();
     onSearch("");
   };
@@ -313,14 +285,10 @@ export default function CollectionSearch({
     }
   };
 
-  const showSkeleton = isLoading && !isIdle && rows.length === 0;
   // Distinct from "no rows": a fruitless query still renders the browse row,
   // so the message is what has to be keyed off the product count.
-  const showEmpty =
-    !isLoading && !isIdle && results?.q === query && !results.products.length;
-  // Nothing to show also covers a failed request: the box quietly falls back to
-  // plain submit-to-filter rather than hanging an empty frame under it.
-  const isPanelOpen = isOpen && (showSkeleton || showEmpty || rows.length > 0);
+  const showEmpty = isAnswered && !results.products.length;
+  const isPanelOpen = isOpen && rows.length > 0;
   const activeId = activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined;
 
   const rowClasses = (index: number) =>
@@ -335,6 +303,7 @@ export default function CollectionSearch({
         // Focus genuinely leaving the widget, not moving inside it.
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           close();
+          onBlur();
         }
       }}
     >
@@ -349,7 +318,7 @@ export default function CollectionSearch({
         <Input
           value={search}
           onChange={(e) => {
-            setSearch(e.target.value);
+            changeText(e.target.value);
             // Always open now: below the minimum length the panel has recent
             // searches to show, and `isPanelOpen` closes it when it has not.
             setIsOpen(true);
@@ -361,7 +330,7 @@ export default function CollectionSearch({
           onKeyDown={handleKeyDown}
           placeholder="Search collection..."
           aria-label="Search collection"
-          maxLength={100}
+          maxLength={SEARCH_MAX_LENGTH}
           role="combobox"
           aria-expanded={isPanelOpen}
           aria-controls={listboxId}
@@ -387,24 +356,12 @@ export default function CollectionSearch({
           id={listboxId}
           role="listbox"
           aria-label="Search suggestions"
-          aria-busy={isLoading || undefined}
           data-lenis-prevent
           /* max-h: a matched category can pull in a full six rows plus the
              footer, which ran off the bottom of the viewport at the top of the
              page. Scroll inside the panel rather than off the screen. */
           className="bg-popover border-border absolute top-full left-0 z-50 mt-1 max-h-[min(60vh,28rem)] w-full overflow-y-auto border sm:w-[max(100%,24rem)]"
         >
-          {showSkeleton &&
-            [0, 1, 2].map((i) => (
-              <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                <span className="chrome-skeleton size-10 shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <span className="chrome-skeleton block h-3.5 w-2/3" />
-                  <span className="chrome-skeleton block h-3 w-1/4" />
-                </div>
-              </div>
-            ))}
-
           {showEmpty && (
             <p className="text-on-surface-variant font-plain px-3 py-4 text-[14px]">
               {results.colorFamilies.length
@@ -613,7 +570,7 @@ export default function CollectionSearch({
       )}
 
       <p role="status" aria-live="polite" className="sr-only">
-        {isPanelOpen && !isIdle && !isLoading && results?.q === query
+        {isPanelOpen && isAnswered
           ? results.total === 0
             ? results.colorFamilies.length
               ? `No pieces in ${listColours(results.colorFamilies)}. Browse all pieces to start over.`

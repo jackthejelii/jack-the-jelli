@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CollectionGrid from "@/features/products/components/CollectionGrid";
-import CollectionHero from "@/features/products/components/CollectionHero";
+import { inCategory } from "@/features/products/lib/catalogue-search";
 import { getCategoryFilterOptions } from "@/features/products/lib/categories";
 import {
   categoryCopy,
@@ -11,9 +11,8 @@ import {
 import {
   CATALOGUE_TAG,
   CATEGORIES_TAG,
-  DEFAULT_SORT,
 } from "@/features/products/lib/constants";
-import { getPublicProducts } from "@/features/products/lib/products";
+import { getCatalogue } from "@/features/products/lib/products";
 import JsonLd from "@/features/seo/components/JsonLd";
 import { breadcrumbSchema } from "@/features/seo/lib/structured-data";
 
@@ -65,9 +64,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   if (!category) notFound();
 
   const { heading, intro } = categoryCopy(category.slug, category.name);
-  const { products, total, totalPages } = await getPublicProducts({
-    categorySlug: category.slug,
-  });
+  const catalogue = await getCatalogue();
 
   return (
     <>
@@ -78,19 +75,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           { name: heading, path: categoryPath(category.slug) },
         ])}
       />
-      <CollectionHero
-        categoryName={heading}
-        total={total}
-        intro={intro}
-        showBackLink
-      />
       <CollectionGrid
         key={category.slug}
-        products={products}
+        products={inCategory(catalogue, category.slug)}
         categories={categories}
-        total={total}
-        totalPages={totalPages}
-        query={{ category: category.slug, sort: DEFAULT_SORT }}
+        category={category.slug}
+        hero={{ categoryName: heading, intro, showBackLink: true }}
       />
     </>
   );

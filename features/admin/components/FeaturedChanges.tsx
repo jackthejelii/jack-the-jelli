@@ -71,13 +71,14 @@ export default function FeaturedChanges({
     });
   }, []);
 
-  // A reload or closing the tab would silently drop staged stars.
+  // A reload or closing the tab would silently drop staged stars. Not while
+  // they are being saved; see useDirtyGuard.
   useEffect(() => {
-    if (count === 0) return;
+    if (count === 0 || pending) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [count]);
+  }, [count, pending]);
 
   function apply() {
     const changes = Object.entries(staged).map(([id, featured]) => ({

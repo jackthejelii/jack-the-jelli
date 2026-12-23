@@ -61,11 +61,23 @@ export interface ProductDTO {
   featured: boolean;
   /**
    * Never empty. SKU, stock and photographs all live here — see
-   * models/Product.ts. The table derives its single-line summary (a thumbnail,
-   * a SKU, a stock count) from this rather than from product-level fields,
-   * which no longer exist.
+   * models/Product.ts.
    */
   variants: ProductVariantDTO[];
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * One row of the inventory table. The browser holds the whole catalogue to
+ * search and filter it, so this carries only what the table shows: no
+ * descriptions, and one thumbnail instead of every photograph.
+ */
+export interface ProductListItem extends Pick<
+  ProductDTO,
+  "id" | "name" | "categoryName" | "price" | "status" | "featured"
+> {
+  /** The first colourway's first photograph. */
+  imageUrl?: string;
+  variants: Omit<ProductVariantDTO, "images">[];
 }

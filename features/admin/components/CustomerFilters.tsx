@@ -1,7 +1,5 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -13,13 +11,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useListFilters } from "@/features/admin/hooks/useListFilters";
 import {
   ROLE_COPY,
   USER_ROLES,
   type UserRole,
 } from "@/features/admin/lib/roles";
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 /**
  * Search and role filtering live in the URL, so the customers page stays a
@@ -32,67 +29,31 @@ export default function CustomerFilters({
 }: {
   counts: Record<UserRole | "all", number>;
 }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
-
-  const currentQ = searchParams.get("q") ?? "";
-  const [search, setSearch] = useState(currentQ);
-
-  // Re-sync the box when the URL changes from elsewhere (back button, a reset
-  // link). Adjusted during render rather than in an effect, which would be a
-  // cascading render.
-  const [syncedQ, setSyncedQ] = useState(currentQ);
-  if (currentQ !== syncedQ) {
-    setSyncedQ(currentQ);
-    setSearch(currentQ);
-  }
-
-  useEffect(() => {
-    if (search.trim() === currentQ) return;
-
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (search.trim()) params.set("q", search.trim());
-      else params.delete("q");
-      params.delete("page");
-      startTransition(() => router.replace(`?${params.toString()}`));
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => clearTimeout(timer);
-  }, [search, currentQ, router, searchParams]);
-
-  const setRole = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "all") params.delete("role");
-    else params.set("role", value);
-    params.delete("page");
-    startTransition(() => router.replace(`?${params.toString()}`));
-  };
-
-  const current = searchParams.get("role") ?? "all";
+  const { search, changeSearch, submitSearch, filter, setFilter, isPending } =
+    useListFilters("role");
 
   return (
     <div
       className="flex flex-col gap-4 sm:flex-row sm:items-center"
       data-pending={isPending || undefined}
     >
-      <Field
-        className="border-primary flex-1 border-b p-2"
-        orientation="horizontal"
-      >
-        <Input
-          className="focus-visible:border-input focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-          value={search}
-          placeholder="Search by name, email or phone…"
-          aria-label="Search customers"
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <Search />
-      </Field>
+      <form role="search" className="flex-1" onSubmit={submitSearch}>
+        <Field className="border-primary border-b p-2" orientation="horizontal">
+          <Input
+            className="focus-visible:border-input focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            value={search}
+            placeholder="Enter to search name, email or phone…"
+            aria-label="Search customers"
+            onChange={(event) => changeSearch(event.target.value)}
+          />
+          <button type="submit" aria-label="Search" className="cursor-pointer">
+            <Search />
+          </button>
+        </Field>
+      </form>
 
       <Field className="border-primary w-48 border-b p-2">
-        <Select value={current} onValueChange={setRole}>
+        <Select value={filter} onValueChange={setFilter}>
           <SelectTrigger aria-label="Filter by role">
             <SelectValue placeholder="Role" />
           </SelectTrigger>

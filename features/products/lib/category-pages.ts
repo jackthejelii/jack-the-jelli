@@ -54,27 +54,44 @@ export function categoryCopy(slug: string, name: string): CategoryCopy {
   );
 }
 
+export const COLLECTION_PATH = "/collection";
+
+/** Titled by what is on screen; the layout adds the brand. */
+export function collectionTitle(q: string | undefined): string {
+  return q ? `“${q}” in The Collections` : "Handmade Wallets: Flame & Regular";
+}
+
 export function categoryPath(slug: string): string {
   return `/category/${slug}`;
 }
 
-/**
- * The address for a filter state. A category on its own has its own page;
- * search or a non-default sort needs /collection, which reads the query.
- */
-export function collectionHref({
-  q,
-  category,
-  sort,
-}: {
+interface CollectionFilterState {
   q?: string;
   category?: string;
   sort?: SortOption;
-}): string {
+}
+
+/** The /collection address for a filter state, whatever it holds. */
+export function filterHref({
+  q,
+  category,
+  sort,
+}: CollectionFilterState): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (category) params.set("category", category);
   if (sort && sort !== DEFAULT_SORT) params.set("sort", sort);
-  if (category && params.size === 1) return categoryPath(category);
-  return params.size ? `/collection?${params}` : "/collection";
+  return params.size ? `${COLLECTION_PATH}?${params}` : COLLECTION_PATH;
+}
+
+/**
+ * The address to send a shopper to for a filter state. A category on its own
+ * has its own page; search or a non-default sort needs /collection, which
+ * reads the query.
+ */
+export function collectionHref(filters: CollectionFilterState): string {
+  const { q, category, sort = DEFAULT_SORT } = filters;
+  return category && !q && sort === DEFAULT_SORT
+    ? categoryPath(category)
+    : filterHref(filters);
 }

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import CollectionGrid from "@/features/products/components/CollectionGrid";
-import CollectionHero from "@/features/products/components/CollectionHero";
+import { FilteredCollectionGrid } from "@/features/products/components/CollectionGrid";
+import { inCategory } from "@/features/products/lib/catalogue-search";
 import { getCategoryFilterOptions } from "@/features/products/lib/categories";
-import { toSortOption } from "@/features/products/lib/constants";
-import { getPublicProducts } from "@/features/products/lib/products";
+import { collectionTitle } from "@/features/products/lib/category-pages";
+import { getCatalogue } from "@/features/products/lib/products";
 import JsonLd from "@/features/seo/components/JsonLd";
 import { breadcrumbSchema } from "@/features/seo/lib/structured-data";
 import { firstParam } from "@/lib/search-params";
@@ -48,9 +48,7 @@ export async function generateMetadata({
   return {
     // Titled by what is on screen. A searched grid is a different page to the
     // shopper who bookmarked it, even though it canonicalises to the same URL.
-    title: search
-      ? `“${search}” in The Collections`
-      : "Handmade Wallets: Flame & Regular",
+    title: collectionTitle(search),
     description:
       "Browse flame and regular wallets, handmade in Bangladesh. Cash on delivery anywhere in the country.",
     alternates: { canonical: "/collection" },
@@ -60,18 +58,16 @@ export async function generateMetadata({
 export default async function CollectionPage({
   searchParams,
 }: CollectionPageProps) {
+  // The search and the sort are read from the address by the grid itself, on
+  // this render as well as in the browser.
   const params = await searchParams;
-
-  const sort = toSortOption(firstParam(params.sort));
-  const q = firstParam(params.q)?.trim() || undefined;
   const category = firstParam(params.category)?.trim() || undefined;
 
-  const [{ products, total, totalPages }, categories] = await Promise.all([
-    getPublicProducts({ q, categorySlug: category, sort }),
+  const [catalogue, categories] = await Promise.all([
+    getCatalogue(),
     getCategoryFilterOptions(),
   ]);
 
-  const query = { q, category, sort };
   // Only a category the filter list knows is named in the hero — a
   // hand-edited slug falls back to "The Collections", same as the select.
   const categoryName = categories.find((c) => c.slug === category)?.name;
@@ -84,16 +80,11 @@ export default async function CollectionPage({
           { name: "The Collections", path: "/collection" },
         ])}
       />
-      <CollectionHero categoryName={categoryName} total={total} />
-      {/* Remounts the grid on any filter change, so pages appended by
-          "Discover More" don't survive into a different result set. */}
-      <CollectionGrid
-        key={`${q ?? ""}-${category ?? ""}-${sort}`}
-        products={products}
+      <FilteredCollectionGrid
+        products={inCategory(catalogue, category)}
         categories={categories}
-        total={total}
-        totalPages={totalPages}
-        query={query}
+        category={category}
+        hero={{ categoryName }}
       />
     </>
   );

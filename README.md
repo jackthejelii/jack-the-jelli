@@ -259,7 +259,7 @@ Read them through `getMemberDiscountPercent()`, which returns 0 when it is off.
 | Route                                    | What it does                                                                                      |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `/`                                      | Hero, product section, featured strip                                                             |
-| `/collection`                            | Paged grid (9/page), category filter, sort (`newest`/`price-asc`/`price-desc`), predictive search |
+| `/collection`                            | Category filter; search and sort (`newest`/`price-asc`/`price-desc`) run live in the browser      |
 | `/collection/[slug]`                     | Product detail: gallery, specs, add-to-cart, related products                                     |
 | `/checkout`                              | Guest-first checkout (division / district / thana, COD)                                           |
 | `/checkout/success`                      | Receipt, gated by the signed receipt cookie                                                       |
@@ -560,7 +560,7 @@ DNS and account ownership — is `docs/archive/CLIENT-HANDOVER.md`.
   `admin/lib/roles.ts`.
 - **URL params and action arguments are untrusted at runtime** — TypeScript
   annotations are erased before the request lands. Coerce through helpers like
-  `toSortOption` / `toPageNumber` rather than casting.
+  `toSortOption` rather than casting.
 - **Delivery zones and fees are defined once** in `checkout/lib/delivery.ts` (64
   districts grouped by division; thana stays free text for the MVP). The checkout
   summary renders from it and `placeOrder` recomputes from it, so the number the

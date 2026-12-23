@@ -4,17 +4,18 @@ import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   initTracking,
+  takeSkippedPageView,
   trackContact,
   trackPageView,
 } from "@/features/tracking/lib/track";
 
 /**
  * Loads the Meta Pixel and GA4 once per document, sends one page view per
- * route (first render included), and reports clicks on the shop's phone
- * number and Instagram links. Mounted in the root layout inside Suspense
- * (useSearchParams); renders nothing. Every call below is a no-op on /admin,
- * on token-bearing pages, off the production host and without IDs — see
- * features/tracking/lib/track.ts.
+ * route (first render included, half-typed searches not), and reports clicks
+ * on the shop's phone number and Instagram links. Mounted in the root layout
+ * inside Suspense (useSearchParams); renders nothing. Every call below is a
+ * no-op on /admin, on token-bearing pages, off the production host and without
+ * IDs — see features/tracking/lib/track.ts.
  */
 export default function TrackingRoot() {
   const pathname = usePathname();
@@ -31,6 +32,7 @@ export default function TrackingRoot() {
     const key = `${pathname}?${search}`;
     if (lastTracked.current === key) return;
     lastTracked.current = key;
+    if (takeSkippedPageView(search ? key : pathname)) return;
     trackPageView();
   }, [pathname, search]);
 

@@ -10,16 +10,22 @@ interface ProductPaginationProps {
   params: Record<string, string | undefined>;
   /** Names what's being paged — the orders list reuses this component. */
   label?: string;
+  /**
+   * For a list the browser already holds in full: called instead of navigating,
+   * so changing page costs no request. Only a Client Component can pass it.
+   */
+  onPageChange?: (page: number) => void;
 }
 
-// Plain links: pagination needs no JS, and keeping it server-rendered means the
-// page number survives a refresh or a shared URL.
+// Plain links, so the page number survives a refresh or a shared URL and,
+// unless `onPageChange` is passed, pagination needs no JS.
 export default function ProductPagination({
   page,
   totalPages,
   total,
   params,
   label = "Product pages",
+  onPageChange,
 }: ProductPaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -33,6 +39,14 @@ export default function ProductPagination({
     return query ? `?${query}` : "?";
   };
 
+  // Link does not call this for ctrl or middle clicks, which open the href.
+  const onNavigate = (target: number) =>
+    onPageChange &&
+    ((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      onPageChange(target);
+    });
+
   const linkClass =
     "border-border hover:border-foreground flex size-10 items-center justify-center border text-sm transition-colors";
   const disabledClass = "text-muted-foreground/40 pointer-events-none";
@@ -45,6 +59,7 @@ export default function ProductPagination({
       <div className="flex items-center gap-2">
         <Link
           href={href(page - 1)}
+          onNavigate={onNavigate(page - 1)}
           // No background prefetch; see AdminSidebar.
           prefetch={false}
           aria-label="Previous page"
@@ -55,6 +70,7 @@ export default function ProductPagination({
         </Link>
         <Link
           href={href(page + 1)}
+          onNavigate={onNavigate(page + 1)}
           prefetch={false}
           aria-label="Next page"
           aria-disabled={page >= totalPages}

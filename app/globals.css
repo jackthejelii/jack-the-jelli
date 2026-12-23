@@ -719,13 +719,9 @@ body::-webkit-scrollbar {
 }
 
 /* Filtering feedback — features/products/components/CollectionGrid.tsx.
-   CollectionFilters already marks its row [data-pending] while a filter or
-   sort round-trip is in flight; this is what makes the results answer for it.
-   Written as :has() rather than threading the transition state down through
-   props: the pending flag belongs to the filter row that owns the transition,
-   and the grid only needs to react to it, not re-render on it.
-   The grid remounts on a new result set (see the key in collection/page.tsx),
-   so the cards' own entrance covers the arrival; this covers the departure. */
+   Search and sort answer in place and need none. CollectionFilters marks its
+   row [data-pending] while a change of category, or a search or sort leaving a
+   category page, is loading; this is what makes the results answer for it. */
 [data-collection]:has([data-pending]) [data-results] {
   opacity: 0.45;
 }

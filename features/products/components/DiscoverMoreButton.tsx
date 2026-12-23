@@ -1,15 +1,13 @@
-import { ArrowDownRight, Loader2 } from "lucide-react";
+import { ArrowDownRight } from "lucide-react";
 
 interface DiscoverMoreButtonProps {
   onClick: () => void;
-  isPending: boolean;
   hasMore: boolean;
   addedCount: number;
 }
 
 export default function DiscoverMoreButton({
   onClick,
-  isPending,
   hasMore,
   addedCount,
 }: DiscoverMoreButtonProps) {
@@ -20,14 +18,10 @@ export default function DiscoverMoreButton({
       <button
         type="button"
         onClick={onClick}
-        disabled={isPending}
-        aria-label={isPending ? "Loading more pieces" : "Discover more pieces"}
+        aria-label="Discover more pieces"
         className="chrome-cta chrome-label focus-visible:outline-ring h-14 w-56 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-px"
       >
-        {isPending && (
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-        )}
-        {isPending ? "Loading" : "Discover more"}
+        Discover more
         <ArrowDownRight
           className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
           strokeWidth={2}
@@ -35,11 +29,9 @@ export default function DiscoverMoreButton({
         />
       </button>
       <p role="status" aria-live="polite" className="sr-only">
-        {isPending
-          ? "Loading more pieces…"
-          : addedCount > 0
-            ? `${addedCount} more piece${addedCount === 1 ? "" : "s"} added.`
-            : ""}
+        {addedCount > 0
+          ? `${addedCount} more piece${addedCount === 1 ? "" : "s"} added.`
+          : ""}
       </p>
     </div>
   );
