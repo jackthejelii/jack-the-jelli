@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import CollectionFilters from "@/features/products/components/CollectionFilters";
 import DiscoverMoreButton from "@/features/products/components/DiscoverMoreButton";
 import ProductCard from "@/features/products/components/ProductCard";
 import ProductCardSkeleton from "@/features/products/components/ProductCardSkeleton";
 import type { CategoryFilterOption } from "@/features/products/lib/categories";
+import { collectionHref } from "@/features/products/lib/category-pages";
 import {
   PRODUCT_SKELETON_COUNT,
   type SortOption,
@@ -36,7 +37,6 @@ export default function CollectionGrid({
   const [loadMoreError, setLoadMoreError] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
-  const searchParams = useSearchParams();
   // Shared by the "Discover More" button and the retry link so a second click
   // while a request is in flight is a no-op rather than firing a duplicate page fetch.
   const isLoadingRef = useRef(false);
@@ -66,16 +66,13 @@ export default function CollectionGrid({
   };
 
   /**
-   * Drops params from the URL, which is where every filter on this page lives.
-   * Written here rather than reached for from CollectionFilters because the
-   * empty state renders in the grid, and threading a callback up through the
-   * filter row to come back down would be more wiring than a URLSearchParams.
+   * Drops filters by navigating: the URL is where they all live. Written here
+   * because the empty state renders in the grid, not the filter row.
    */
-  const clearParams = (...keys: string[]) => {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const key of keys) params.delete(key);
-    const next = params.toString();
-    startTransition(() => router.replace(next ? `?${next}` : "?"));
+  const clearParams = (...keys: ("q" | "category")[]) => {
+    const next = { ...query };
+    for (const key of keys) delete next[key];
+    startTransition(() => router.replace(collectionHref(next)));
   };
 
   // Genuinely nothing published, as opposed to nothing left after filtering —
@@ -93,7 +90,7 @@ export default function CollectionGrid({
       data-collection=""
     >
       <div className="px-2 md:px-3">
-        <CollectionFilters categories={categories} />
+        <CollectionFilters categories={categories} query={query} />
       </div>
 
       {products.length > 0 ? (

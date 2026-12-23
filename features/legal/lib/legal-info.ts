@@ -31,9 +31,10 @@ export const LEGAL_INFO = {
   /** TODO: confirm the handle. Stored without the `@`, which the UI adds. */
   instagram: "jackthejelli",
   // There is deliberately no `returnWindowDays` here any more. The shop's
-  // policy is that sales are final once an order has been delivered and paid
-  // for, and the remedy is refusal at the door before payment — see /returns,
-  // /terms and /shipping, which must always agree with each other.
+  // policy is that an exchange is possible only while the delivery person is
+  // still at the door. Once they have left, the sale is final: no exchanges,
+  // returns or refunds. See /returns, /terms and /shipping, which must always
+  // agree with each other.
   /** Confirmed: the courier window quoted at checkout and in the FAQ. */
   deliveryDaysMin: 5,
   /** Confirmed: the upper end of that same window. */
@@ -45,4 +46,4 @@ export const LEGAL_INFO = {
  * a build-time `new Date()` would silently re-date the documents on every
  * deploy, which is the opposite of what an effective date is for.
  */
-export const LEGAL_LAST_UPDATED = "18 December 2026";
+export const LEGAL_LAST_UPDATED = "23 December 2026";

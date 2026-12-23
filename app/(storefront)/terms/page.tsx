@@ -6,7 +6,7 @@ import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "The terms you agree to when you order from Jack The Jelli: ordering, cash on delivery, delivery across Bangladesh, inspecting your parcel at the door, and our all-sales-final policy.",
+    "Ordering, cash on delivery, delivery across Bangladesh, and exchanges only while the delivery person is at your door: the terms for buying from Jack The Jelli.",
   alternates: { canonical: "/terms" },
 };
 
@@ -16,10 +16,11 @@ export const metadata: Metadata = {
  * actually works: guest checkout, phone confirmation, cash on delivery, and
  * the delivery zones in features/checkout/lib/delivery.ts.
  *
- * The remedy this shop offers is refusal at the door, not a return window:
- * sales are final once the courier has delivered and the cash has changed
- * hands. /returns and /shipping say the same thing in the same words, and the
- * three must be changed together or the shop is publishing two policies.
+ * The remedy this shop offers is an exchange at the door, not a return window.
+ * An exchange is possible only while the delivery person is still there. Once
+ * they have left, there are no exchanges, returns or refunds. /returns and
+ * /shipping say the same thing in the same words, and the three must be changed
+ * together or the shop is publishing two policies.
  */
 export default async function TermsOfServicePage() {
   // Contact details are shop settings now — the owner can change the published
@@ -120,8 +121,8 @@ export default async function TermsOfServicePage() {
       <p>
         Tell us before an order ships and we will cancel it at no cost. Nothing
         has been paid at that point, so there is nothing to refund. Once the
-        parcel is with the courier, your remaining option is to decline it at
-        the door.
+        parcel is with the courier, your remaining option is to hand it back at
+        the door while the delivery person is still there.
       </p>
 
       <h2>Inspect your order before you pay</h2>
@@ -132,20 +133,21 @@ export default async function TermsOfServicePage() {
           Please open the parcel and inspect it before you hand over the cash or
           accept the delivery.
         </strong>{" "}
-        If it is damaged, faulty, or not the item you ordered, refuse it there
-        and then — it returns to us at no cost to you, and we will replace it or
-        cancel the order.
+        If it is damaged, faulty, or not the item you ordered, hand it back
+        then, while the delivery person is still there. It returns to us at no
+        cost to you, and we will exchange it or cancel the order.
       </p>
 
       <h2>All sales are final</h2>
       <p>
         <strong>
-          Once an order has been successfully delivered by the courier and
-          payment is completed, all sales are strictly final.
+          An exchange is possible only while the delivery person is still at
+          your door.
         </strong>{" "}
-        We do not offer returns, exchanges or refunds after successful delivery
-        and payment completion. That is why the inspection above matters: it is
-        the point at which a problem can still be put right.
+        Once they have left, all sales are strictly final. We do not offer
+        exchanges, returns or refunds after that point. That is why the
+        inspection above matters: it is the point at which a problem can still
+        be put right.
       </p>
       <p>
         Colour, finish and small surface markings vary a little between pieces

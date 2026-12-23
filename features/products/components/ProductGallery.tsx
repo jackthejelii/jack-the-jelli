@@ -61,11 +61,7 @@ export default function ProductGallery({ images, alt }: ProductGalleryProps) {
               <div className="border-border relative aspect-square overflow-hidden rounded-[14px] border bg-[#ececea] lg:mx-auto lg:max-w-[calc(100svh-14rem)]">
                 <ProductImage
                   src={image.url}
-                  alt={
-                    hasMultiple
-                      ? `${alt}, view ${i + 1} of ${images.length}`
-                      : alt
-                  }
+                  alt={i === 0 ? alt : `${alt}, photo ${i + 1}`}
                   // Only the visible slide loads up front — see the multi-image
                   // note in next/image's docs (priority is deprecated in 16).
                   loading={i === 0 ? "eager" : "lazy"}

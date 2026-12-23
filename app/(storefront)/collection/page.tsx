@@ -48,9 +48,11 @@ export async function generateMetadata({
   return {
     // Titled by what is on screen. A searched grid is a different page to the
     // shopper who bookmarked it, even though it canonicalises to the same URL.
-    title: search ? `“${search}” in The Collections` : "The Collections",
+    title: search
+      ? `“${search}” in The Collections`
+      : "Handmade Wallets: Flame & Regular",
     description:
-      "Every piece we make, in one place: the wallets people notice, ask about, and then go looking for themselves.",
+      "Browse flame and regular wallets, handmade in Bangladesh. Cash on delivery anywhere in the country.",
     alternates: { canonical: "/collection" },
   };
 }

@@ -29,6 +29,19 @@ if (!CLOUDINARY_CLOUD_NAME) {
 const nextConfig: NextConfig = {
   cacheComponents: true,
 
+  // Every user agent gets title, description and canonical in <head> rather
+  // than streamed into the body.
+  htmlLimitedBots: /.*/,
+
+  // Duplicate Moss Eclipse listings, retired in favour of Bio Melt.
+  async redirects() {
+    return ["moss-eclipse", "moss-eclipse-2"].map((slug) => ({
+      source: `/collection/${slug}`,
+      destination: "/collection/bio-melt",
+      permanent: true,
+    }));
+  },
+
   images: {
     // AVIF first, WebP as the fallback. Next only ships one format per request
     // — it picks the first entry the browser's Accept header allows — so the

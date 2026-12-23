@@ -7,6 +7,7 @@ import ColorSwatches from "@/features/products/components/ColorSwatches";
 import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
 import { formatTaka } from "@/features/products/lib/format";
+import { productAlt } from "@/features/products/lib/product-text";
 import { defaultVariant } from "@/features/products/lib/variants";
 import { Product } from "@/features/products/lib/types";
 import styles from "@/features/products/products.module.css";
@@ -83,7 +84,7 @@ export default function ProductCard({
           <PopoutImage>
             <ProductImage
               src={selected?.thumbnail || "/image-placeholder.jpg"}
-              alt={product.name}
+              alt={productAlt(product, selected?.color)}
               // Always below the fold where this variant is used.
               loading="lazy"
               sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 70vw"
@@ -122,15 +123,11 @@ export default function ProductCard({
               // what puts the placeholder back while the new colour loads.
               key={selected?.id}
               src={selected?.thumbnail || "/image-placeholder.jpg"}
-              alt={
-                selected?.color
-                  ? `${product.name} in ${selected.color}`
-                  : product.name
-              }
+              alt={productAlt(product, selected?.color)}
               // priority is deprecated in Next 16 — see ProductGallery.tsx.
               loading={priority ? "eager" : "lazy"}
               fetchPriority={priority ? "high" : "auto"}
-              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+              sizes="(min-width: 1024px) 25vw, 50vw"
               className="object-contain"
             />
           </PopoutImage>
@@ -195,10 +192,12 @@ function Caption({ product, href }: { product: Product; href?: string }) {
   const name = (
     <h3
       className={cn(
-        "chrome-display mt-1.5 truncate pb-px text-[17px] leading-none sm:text-[20px] md:text-[22px]",
-        // Four-up collection grid: sized so the longest names in the
-        // catalogue fit at 1024px instead of ending in an ellipsis.
-        href && "lg:text-[16px] xl:text-[20px] 2xl:text-[22px]",
+        // Capped at 10cqw of the caption column so a ten-letter word such as
+        // "Aftershock" fits; longer names wrap between words.
+        "chrome-display mt-1.5 pb-px text-[min(17px,10cqw)] leading-none sm:text-[min(20px,10cqw)] md:text-[min(22px,10cqw)]",
+        // Four-up collection grid.
+        href &&
+          "lg:text-[min(16px,10cqw)] xl:text-[min(20px,10cqw)] 2xl:text-[min(22px,10cqw)]",
       )}
     >
       <span>{product.name}</span>
@@ -210,13 +209,13 @@ function Caption({ product, href }: { product: Product; href?: string }) {
       data-product-caption=""
       // Stacked on a phone's two-up grid so the name gets the full width, and
       // again on the collection's four-up desktop grid (the default card, the
-      // one given an href), where a name beside the price truncated at ~150px.
+      // one given an href), where a name beside the price has only ~150px.
       className={cn(
         "flex flex-col gap-1.5 p-3 sm:flex-row sm:items-end sm:justify-between sm:gap-3 md:p-4",
         href && "lg:flex-col lg:items-stretch lg:justify-start lg:gap-1.5",
       )}
     >
-      <div className="w-full min-w-0">
+      <div className="@container w-full min-w-0">
         <p className="chrome-label text-white/55">
           <span>{product.category}</span>
         </p>

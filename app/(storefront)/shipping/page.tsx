@@ -3,7 +3,7 @@ import { getSettings } from "@/lib/settings";
 import LegalDocument from "@/features/legal/components/LegalDocument";
 
 export const metadata: Metadata = {
-  title: "Shipping Policy",
+  title: "Shipping & Delivery in Bangladesh",
   description:
     "Where Jack The Jelli delivers, how long it takes, what it costs, and what happens when nobody is home.",
   alternates: { canonical: "/shipping" },
@@ -104,15 +104,15 @@ export default async function ShippingPolicyPage() {
 
       <h2>If something arrives damaged</h2>
       <p>
-        <strong>Check the piece before the courier leaves.</strong> Payment
-        happens at your door, so that is the moment a problem can still be put
-        right: if the parcel arrives damaged, or is not what you ordered, refuse
-        it there and then and call us on {contactPhone}. It returns to us at no
-        cost to you and we will replace it or cancel the order.
+        <strong>Check the piece while the delivery person is still at your
+        door.</strong> That is the only time an exchange is possible. If the
+        parcel arrives damaged, or is not what you ordered, hand it back then
+        and call us on {contactPhone}. It returns to us at no cost to you and we
+        will exchange it or cancel the order.
       </p>
       <p>
-        Once an order has been delivered and paid for, the sale is final — see
-        the <a href="/returns">Returns Policy</a>.
+        Once the delivery person has left, the sale is final, with no exchanges,
+        returns or refunds. See the <a href="/returns">Returns Policy</a>.
       </p>
 
       <h2>Questions</h2>

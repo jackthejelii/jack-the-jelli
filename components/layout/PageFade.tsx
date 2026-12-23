@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
  * per segment and a double fade wherever they nest. One keyed wrapper covers
  * every path change exactly once.
  *
- * Search params are deliberately not part of the key: `/collection?category=…`
+ * Search params are deliberately not part of the key: `/collection?sort=…`
  * re-renders in place, and fading the grid on every filter click would read as
  * a flicker, not as care.
  *

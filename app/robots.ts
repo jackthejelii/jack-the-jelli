@@ -36,10 +36,8 @@ export default function robots(): MetadataRoute.Robots {
         "/checkout",
         // Route handler, not a page — it consumes a claim token and redirects.
         "/claim",
-        // Auth screens: thin, duplicated across the funnel, and worthless in a
-        // result page. A shopper reaches them from the nav, never from Google.
-        "/login",
-        "/register",
+        // Auth screens: thin and worthless in a result page. /login and
+        // /register are left crawlable so their noindex can be read.
         "/forgot-password",
         "/reset-password",
         "/verify-email",

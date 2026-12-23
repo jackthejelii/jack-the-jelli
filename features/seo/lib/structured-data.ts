@@ -1,5 +1,6 @@
 import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
 import type { ProductDetail } from "@/features/products/lib/types";
+import type { SiteSettings } from "@/lib/settings";
 import { SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site";
 
 /**
@@ -35,6 +36,26 @@ const WEBSITE_ID = absoluteUrl("/#website");
 const PRICE_CURRENCY = "BDT";
 
 /**
+ * The one-line address from settings, split when it reads "street, city 1234,
+ * Bangladesh". Anything else goes out whole as the street, so the markup never
+ * says something /shipping does not.
+ */
+function postalAddress(address: string): Schema {
+  const parts = /^(.+),\s*([^,]+?)\s+(\d{4}),\s*Bangladesh$/i.exec(address);
+  return {
+    "@type": "PostalAddress",
+    ...(parts
+      ? {
+          streetAddress: parts[1],
+          addressLocality: parts[2],
+          postalCode: parts[3],
+        }
+      : { streetAddress: address }),
+    addressCountry: "BD",
+  };
+}
+
+/**
  * The brand itself: what fills a knowledge panel, and what ties the Instagram
  * account to the domain.
  *
@@ -48,10 +69,11 @@ export function organizationSchema(contact: {
   contactEmail: string;
   contactPhone: string;
   instagram: string;
+  address: string;
 }): Schema {
   return {
     "@context": "https://schema.org",
-    "@type": "Organization",
+    "@type": "OnlineStore",
     "@id": ORGANIZATION_ID,
     name: SITE_NAME,
     legalName: LEGAL_INFO.legalName,
@@ -62,11 +84,7 @@ export function organizationSchema(contact: {
       "Handmade faux leather wallets and small goods, made in Bangladesh for daily carry.",
     email: contact.contactEmail,
     telephone: contact.contactPhone,
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: "Dhaka",
-      addressCountry: "BD",
-    },
+    address: postalAddress(contact.address),
     // The one profile the footer links. `sameAs` is how a search engine
     // establishes that the account and the domain are the same business.
     sameAs: [`https://instagram.com/${contact.instagram}`],
@@ -138,19 +156,13 @@ export function breadcrumbSchema(steps: BreadcrumbStep[]): Schema {
  * bought today — is exactly what an `Offer` carries. Google reads a multi-offer
  * product as a price range, which for identical prices renders as the price.
  *
- * Two recommended properties are deliberately absent, and both will show up as
- * warnings (not errors) in the Rich Results Test:
- *
- * - `priceValidUntil` — there is no expiry on these prices, and inventing a
- *   date twelve months out to silence a warning would be markup that states
- *   something the business has not decided.
- * - `hasMerchantReturnPolicy` / `shippingDetails` — worth adding, but only once
- *   the returns and shipping policies exist as published pages with confirmed
- *   numbers. Declaring a 7-day window and a delivery
- *   charge in markup before the site states them anywhere a customer can read
- *   is the wrong order to do it in.
+ * `priceValidUntil` is deliberately absent (a warning, not an error, in the
+ * Rich Results Test): these prices have no expiry to state.
  */
-export function productSchema(product: ProductDetail): Schema {
+export function productSchema(
+  product: ProductDetail,
+  settings: SiteSettings,
+): Schema {
   const url = absoluteUrl(`/collection/${product.slug}`);
 
   // One photograph per colourway, in the order the swatches appear. The whole
@@ -159,6 +171,41 @@ export function productSchema(product: ProductDetail): Schema {
   const images = product.variants
     .map((variant) => variant.images[0]?.url)
     .filter((image): image is string => Boolean(image));
+
+  // One countrywide rate capped at the higher fee. Google reads
+  // `addressRegion` for only a few countries, so a separate Dhaka entry would
+  // publish the lower fee for all of Bangladesh.
+  const fee = Math.max(settings.feeInsideDhaka, settings.feeOutsideDhaka);
+  const shippingDetails = {
+    "@type": "OfferShippingDetails",
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "BD" },
+    shippingRate: {
+      "@type": "MonetaryAmount",
+      ...(product.price >= settings.freeDeliveryThreshold
+        ? { value: 0 }
+        : { maxValue: fee }),
+      currency: PRICE_CURRENCY,
+    },
+    // The page quotes one door-to-door figure, so no handling time on top.
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      transitTime: {
+        "@type": "QuantitativeValue",
+        minValue: settings.deliveryDaysMin,
+        maxValue: settings.deliveryDaysMax,
+        unitCode: "DAY",
+      },
+    },
+  };
+
+  // Exchange is only possible while the courier is still at the door, so there
+  // is no return window to declare.
+  const hasMerchantReturnPolicy = {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "BD",
+    returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+    merchantReturnLink: absoluteUrl("/returns"),
+  };
 
   const offers = product.variants.map((variant) => ({
     "@type": "Offer",
@@ -177,6 +224,8 @@ export function productSchema(product: ProductDetail): Schema {
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
     seller: { "@id": ORGANIZATION_ID },
+    shippingDetails,
+    hasMerchantReturnPolicy,
   }));
 
   return {
@@ -195,7 +244,7 @@ export function productSchema(product: ProductDetail): Schema {
     // Only meaningful when there is exactly one colourway; with several, the
     // SKU that identifies the thing lives on each Offer above.
     ...(product.variants.length === 1 && product.variants[0]
-      ? { sku: product.variants[0].sku }
+      ? { sku: product.variants[0].sku, color: product.variants[0].color }
       : {}),
     offers,
   };

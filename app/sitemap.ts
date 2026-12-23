@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { getCategoryFilterOptions } from "@/features/products/lib/categories";
+import { categoryPath } from "@/features/products/lib/category-pages";
 import { getSitemapProducts } from "@/features/products/lib/products";
 import { absoluteUrl } from "@/lib/site";
 
@@ -16,14 +18,17 @@ import { absoluteUrl } from "@/lib/site";
  * changed at the moment it was generated is a sitemap whose dates get ignored
  * too.
  *
- * No explicit staleness config here. The one query behind it is cached for a
- * day and tagged (see getSitemapProducts), so the admin publishing a piece is
- * what refreshes this, not the clock.
+ * No explicit staleness config here. The queries behind it are cached and
+ * tagged (see getSitemapProducts and getCategoryFilterOptions), so an admin
+ * write is what refreshes this, not the clock.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const products = await getSitemapProducts();
+  const [products, categories] = await Promise.all([
+    getSitemapProducts(),
+    getCategoryFilterOptions(),
+  ]);
 
-  // The date the catalogue itself last moved — the two pages that list products
+  // The date the catalogue itself last moved — the pages that list products
   // are exactly as fresh as the newest product on them. `getSitemapProducts`
   // sorts by `updatedAt` descending, so the first entry is that date.
   const catalogueUpdatedAt = products[0]?.updatedAt;
@@ -41,6 +46,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.9,
     },
+    ...categories.map(({ slug }) => ({
+      url: absoluteUrl(categoryPath(slug)),
+      lastModified: catalogueUpdatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+    })),
     ...products.map(({ slug, updatedAt }) => ({
       url: absoluteUrl(`/collection/${slug}`),
       lastModified: updatedAt,

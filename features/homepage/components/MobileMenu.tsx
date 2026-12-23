@@ -21,7 +21,8 @@ import styles from "@/features/homepage/mobile-menu.module.css";
 
 const MAIN = [
   { href: "/collection", text: "Collection" },
-  { href: "/collection?category=flame-wallet", text: "Flame" },
+  { href: "/category/flame-wallet", text: "Flame" },
+  { href: "/category/regular-wallet", text: "Regular" },
   { href: "/track", text: "Track order" },
 ];
 
@@ -90,7 +91,7 @@ export default function MobileMenu() {
                 className={`${styles.bigLink} ${styles.item}`}
               >
                 <span
-                  className={`${styles.display} ${i === 0 ? styles.iridText : ""} text-[clamp(2rem,10.5vw,3.4rem)]`}
+                  className={`${styles.display} ${i === 0 ? styles.iridText : ""} text-[clamp(1.75rem,9vw,3.4rem)]`}
                 >
                   {l.text}
                 </span>
@@ -107,7 +108,7 @@ export default function MobileMenu() {
                   key={l.href}
                   href={l.href}
                   onClick={close}
-                  style={idx(i + 4)}
+                  style={idx(MAIN.length + i)}
                   className={`${styles.smallLink} ${styles.label} ${styles.item} text-white/80`}
                 >
                   {l.text}
@@ -120,7 +121,7 @@ export default function MobileMenu() {
             <AppLink
               href="/collection"
               onClick={close}
-              style={idx(7)}
+              style={idx(MAIN.length + INFO.length)}
               className={`${styles.cta} ${styles.label} ${styles.item}`}
             >
               Shop the drop

@@ -6,6 +6,7 @@ import { safeRedirectPath } from "@/features/auth/lib/redirect";
 
 export const metadata: Metadata = {
   title: "Log in",
+  robots: { index: false, follow: true },
 };
 
 interface LoginPageProps {

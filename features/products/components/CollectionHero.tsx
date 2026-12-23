@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ChromeField from "@/features/homepage/components/ChromeField";
 import styles from "@/features/products/products.module.css";
 
@@ -12,11 +13,16 @@ import styles from "@/features/products/products.module.css";
 export default function CollectionHero({
   categoryName,
   total,
+  intro = "Every piece we make, in one place. Handmade in Bangladesh, cash on delivery anywhere in the country.",
+  showBackLink = false,
 }: {
   /** Display name of the applied category filter, if any. */
   categoryName?: string;
   /** Pieces matching the current filters. */
   total: number;
+  intro?: string;
+  /** A visible way back to /collection, for the category pages. */
+  showBackLink?: boolean;
 }) {
   return (
     <section className="px-2 pt-28 md:px-3">
@@ -30,6 +36,14 @@ export default function CollectionHero({
               block beside it eats a fixed width, and "COLLECTIONS" is one
               long word that would otherwise break mid-word. */}
           <div className="@container min-w-0 flex-1">
+            {showBackLink && (
+              <Link
+                href="/collection"
+                className="chrome-label mb-3 inline-block text-white/75 underline-offset-4 hover:text-white hover:underline"
+              >
+                ← The Collections
+              </Link>
+            )}
             <h1 className="chrome-display text-[clamp(1.85rem,9.5cqi,6.5rem)]">
               {categoryName ?? "The Collections"}
             </h1>
@@ -40,8 +54,7 @@ export default function CollectionHero({
               {total} {total === 1 ? "piece" : "pieces"}
             </p>
             <p className="mt-2 text-[14px] leading-relaxed text-white/75">
-              Every piece we make, in one place. Handmade in Bangladesh, cash on
-              delivery anywhere in the country.
+              {intro}
             </p>
           </div>
         </div>
