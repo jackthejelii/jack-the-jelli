@@ -12,6 +12,11 @@ import {
   getPrebuildableProductSlugs,
   getPublicProductBySlug,
 } from "@/features/products/lib/products";
+import {
+  productAlt,
+  productSummary,
+  productTitle,
+} from "@/features/products/lib/product-text";
 import JsonLd from "@/features/seo/components/JsonLd";
 import {
   SOCIAL_CARD_HEIGHT,
@@ -61,14 +66,14 @@ export async function generateMetadata({
   }
 
   const description =
-    product.description ??
+    productSummary(product.description) ??
     `${product.name} from the ${product.category} collection. Built for daily carry, and for the odd second glance.`;
 
   // The first colourway's first photograph — what the page itself opens on.
   const card = toSocialCardUrl(product.variants[0]?.images[0]?.url);
 
   return {
-    title: product.name,
+    title: productTitle(product),
     description,
     // Relative, resolved against `metadataBase`. Products are reachable from
     // the grid, from search and from the related rail, and a shared link
@@ -95,7 +100,7 @@ export async function generateMetadata({
                 url: card,
                 width: SOCIAL_CARD_WIDTH,
                 height: SOCIAL_CARD_HEIGHT,
-                alt: product.name,
+                alt: productAlt(product, product.variants[0]?.color),
               },
             ],
           },
@@ -145,7 +150,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           runs no JavaScript, and it describes the piece as a whole — a swatch
           click changes which colour is on screen, not which product this is.
           The Offer for every colourway is already in the markup. */}
-      <JsonLd schema={productSchema(product)} />
+      <JsonLd schema={productSchema(product, settings)} />
       <JsonLd
         schema={breadcrumbSchema([
           { name: "Home", path: "/" },

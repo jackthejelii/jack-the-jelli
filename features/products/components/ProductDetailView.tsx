@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import AppLink from "@/components/layout/AppLink";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import MobileBuyBar from "@/features/products/components/MobileBuyBar";
 import ProductGallery from "@/features/products/components/ProductGallery";
 import ProductSpecList from "@/features/products/components/ProductSpecList";
 import { formatPrice } from "@/features/products/lib/format";
+import { productAlt } from "@/features/products/lib/product-text";
 import { trackViewContent } from "@/features/tracking/lib/track";
 import type {
   ProductDetail,
@@ -102,6 +103,14 @@ export default function ProductDetailView({
   const stockStatus = getStockStatus(selected?.stock ?? 0, lowStockThreshold);
   const soldOut = stockStatus === "out-of-stock";
 
+  // Caps the title so its longest word fits the column instead of splitting.
+  // The title face runs about 1.06em per character at most.
+  const longestWord = Math.max(
+    ...product.name.split(/\s+/).map((word) => word.length),
+    1,
+  );
+  const titleFit = `${(100 / (longestWord * 1.06)).toFixed(2)}cqw`;
+
   // The nearest colourway that can actually be bought, offered when the
   // selected one cannot. Sold out used to be the end of the page: a disabled
   // grey slab and nothing else, at the exact moment the shopper had already
@@ -145,11 +154,7 @@ export default function ProductDetailView({
           <ProductGallery
             key={selected?.id}
             images={images}
-            alt={
-              selected?.color
-                ? `${product.name} in ${selected.color}`
-                : product.name
-            }
+            alt={productAlt(product, selected?.color)}
           />
         </div>
 
@@ -161,19 +166,32 @@ export default function ProductDetailView({
             style={{ animationDelay: "var(--motion-stagger)" }}
           >
             <p className="chrome-label text-white/55">{product.category}</p>
-            <h1 className="chrome-display mt-3 text-[clamp(2.8rem,5.6vw,5.75rem)] break-words">
-              {product.name}
-            </h1>
+            <div className="@container mt-3">
+              <h1
+                className="chrome-display text-[length:min(clamp(2.8rem,5.6vw,5.75rem),var(--title-fit))] break-words"
+                style={{ "--title-fit": titleFit } as CSSProperties}
+              >
+                {product.name}
+              </h1>
+            </div>
             <p className="font-plain mt-5 text-[22px] leading-none tabular-nums">
               {formatPrice(product.price)}
             </p>
 
             {/* Must-read copy stays in Inter (font-plain), per the type split. */}
             {product.description && (
-              <div className="border-border mt-8 border-t pt-6">
-                <p className="font-plain text-[15px] leading-[1.65] text-white/70">
-                  {product.description}
-                </p>
+              <div className="border-border mt-8 flex flex-col gap-4 border-t pt-6">
+                {product.description
+                  .trim()
+                  .split(/\r?\n\s*\r?\n/)
+                  .map((paragraph, index) => (
+                    <p
+                      key={index}
+                      className="font-plain text-[15px] leading-[1.65] whitespace-pre-line text-white/70"
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
               </div>
             )}
 

@@ -39,7 +39,8 @@ const NAV = [
     label: "Shop",
     links: [
       { href: "/collection", text: "Collection" },
-      { href: "/collection?category=flame-wallet", text: "Flame" },
+      { href: "/category/flame-wallet", text: "Flame" },
+      { href: "/category/regular-wallet", text: "Regular" },
       { href: "/track", text: "Track order" },
     ],
   },
@@ -113,7 +114,7 @@ export default function Homepage() {
                 <MobileMenu />
                 <AppLink
                   href="/collection"
-                  className={`${styles.ctaBox} ${styles.label} hidden h-14 w-48 md:inline-flex`}
+                  className={`${styles.ctaBox} ${styles.ctaHeader} ${styles.label} h-14 w-48`}
                 >
                   Shop the drop
                   <ArrowUpRight
@@ -135,7 +136,7 @@ export default function Homepage() {
                     <span style={{ "--d": "150ms" } as React.CSSProperties}>
                       They’re jelly
                     </span>
-                  </span>
+                  </span>{" "}
                   <span className={styles.mask}>
                     <span style={{ "--d": "280ms" } as React.CSSProperties}>
                       of the gear
@@ -146,9 +147,25 @@ export default function Homepage() {
                   className={`${styles.fadeIn} mt-4 max-w-sm text-[14px] leading-relaxed text-white/70 md:text-[15px]`}
                   style={{ "--d": "900ms" } as React.CSSProperties}
                 >
-                  Handmade wallets that start conversations. Cash on delivery,
-                  anywhere in Bangladesh.
+                  Handmade faux leather wallets, made in Bangladesh, that start
+                  conversations. Cash on delivery, anywhere in the country.
                 </p>
+                {/* Phones only: the header's shop button is hidden there. */}
+                <div
+                  className={`${styles.fadeIn} mt-5 md:hidden`}
+                  style={{ "--d": "1000ms" } as React.CSSProperties}
+                >
+                  <AppLink
+                    href="/collection"
+                    className={`${styles.ctaBox} ${styles.label} h-14 w-48`}
+                  >
+                    Shop wallets
+                    <ArrowUpRight
+                      className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                      strokeWidth={2}
+                    />
+                  </AppLink>
+                </div>
               </div>
 
               <div
@@ -175,7 +192,7 @@ export default function Homepage() {
           </div>
           <AppLink
             href="/collection"
-            className={`${styles.label} ${styles.navLink} flex items-center gap-1 border-b border-white pb-1`}
+            className={`${styles.label} ${styles.navLink} flex shrink-0 items-center gap-1 border-b border-white pb-1 whitespace-nowrap`}
           >
             View all <ArrowUpRight className="h-3 w-3" />
           </AppLink>
@@ -190,13 +207,13 @@ export default function Homepage() {
         <div className="grid gap-2 md:grid-cols-2 md:gap-3">
           {[
             {
-              href: "/collection?category=flame-wallet",
+              href: "/category/flame-wallet",
               img: flameImage,
               title: "Flame",
               alt: "A black and brown croc-embossed Flame wallet held at a back jeans pocket, clipped to a chain",
             },
             {
-              href: "/collection",
+              href: "/category/regular-wallet",
               img: regularImage,
               title: "Regular",
               alt: "A grey Regular bifold wallet with an embossed logo, held at the hip against dark jeans",
@@ -280,7 +297,9 @@ export default function Homepage() {
           <div className={styles.heroShade} />
           <div className={styles.grain} />
           <div className="relative z-10 flex flex-col items-center">
-            <h2 className={`${styles.display} text-[clamp(3rem,10vw,10rem)]`}>
+            <h2
+              className={`${styles.display} text-[clamp(1.75rem,9vw,10rem)] md:text-[clamp(3rem,10vw,10rem)]`}
+            >
               Carry
               <br />
               something loud
@@ -314,6 +333,8 @@ export default function Homepage() {
               "Shop",
               [
                 ["/collection", "Collection"],
+                ["/category/flame-wallet", "Flame"],
+                ["/category/regular-wallet", "Regular"],
                 ["/track", "Track order"],
                 ["/my-orders", "My orders"],
               ],
@@ -352,7 +373,7 @@ export default function Homepage() {
           ))}
         </div>
         <div
-          className={`${styles.label} mt-16 flex justify-between border-t border-white/15 pt-5 text-white/40`}
+          className={`${styles.label} mt-16 flex justify-between border-t border-white/15 pt-5 text-white/60`}
         >
           <span>© {"2026"} Jack The Jelli</span>
           <span>They&rsquo;re jelly of the gear</span>

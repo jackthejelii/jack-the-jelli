@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Clock, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,7 +17,9 @@ import {
   RECENT_SEARCHES_LIMIT,
   SEARCH_MIN_CHARS,
   SUGGEST_DEBOUNCE_MS,
+  type SortOption,
 } from "@/features/products/lib/constants";
+import { collectionHref } from "@/features/products/lib/category-pages";
 import { formatPrice } from "@/features/products/lib/format";
 import { highlightMatch } from "@/features/products/lib/highlight";
 import { searchProductSuggestions } from "@/features/products/lib/product-actions";
@@ -61,17 +63,19 @@ const listColours = (families: string[]) =>
  * primitive is installed, and one dropdown doesn't earn a dependency.
  */
 export default function CollectionSearch({
+  query: applied,
   onSearch,
 }: {
+  /** The filters currently applied to the grid. */
+  query: { q?: string; category?: string; sort: SortOption };
   /** Applies the query to the URL. Owned by CollectionFilters, alongside the
    *  category and sort params. */
   onSearch: (value: string) => void;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const listboxId = useId();
 
-  const currentQ = searchParams.get("q") ?? "";
+  const currentQ = applied.q ?? "";
   const [search, setSearch] = useState(currentQ);
   const [isOpen, setIsOpen] = useState(false);
   /** -1 means nothing is active, so Enter submits the raw query. */
@@ -151,7 +155,7 @@ export default function CollectionSearch({
   // has to search inside it too — otherwise "See all N results" would promise
   // matches the grid then filters back out. Part of the cache key for the same
   // reason: the same words mean different results under a different filter.
-  const category = searchParams.get("category") ?? "";
+  const category = applied.category ?? "";
   const cacheKey = `${category} ${query}`;
 
   // Anything that changes the rows invalidates whichever one was highlighted.
@@ -204,19 +208,14 @@ export default function CollectionSearch({
 
     if (!results || results.q !== query) return [];
 
-    const categoryRows = results.categories.map((category): Row => {
-      const params = new URLSearchParams(searchParams.toString());
-      // Picking the category replaces the text search rather than stacking on
-      // top of it — otherwise the grid would come back filtered by both.
-      params.delete("q");
-      params.set("category", category.slug);
-      return {
-        kind: "category",
-        key: `category-${category.slug}`,
-        href: `?${params.toString()}`,
-        category,
-      };
-    });
+    // Picking a category replaces the text search rather than stacking on top
+    // of it — otherwise the grid would come back filtered by both.
+    const categoryRows = results.categories.map((category): Row => ({
+      kind: "category",
+      key: `category-${category.slug}`,
+      href: collectionHref({ category: category.slug, sort: applied.sort }),
+      category,
+    }));
 
     const productRows = results.products.map((product): Row => ({
       kind: "product",
@@ -238,7 +237,7 @@ export default function CollectionSearch({
         ? []
         : [{ kind: "browse" as const, key: "browse" }]),
     ];
-  }, [results, query, searchParams, isIdle, recent]);
+  }, [results, query, applied.sort, isIdle, recent]);
 
   // The detail route is prerenderable (revalidate = 300), so warming it while
   // the row is merely highlighted makes the eventual push feel instant.

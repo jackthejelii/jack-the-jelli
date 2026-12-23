@@ -51,6 +51,12 @@
   line-height: 1.35;
   text-transform: uppercase;
 }
+/* 10px is hard to read on phones. */
+@media (max-width: 47.99rem) {
+  .label {
+    font-size: 12px;
+  }
+}
 
 /* Nav column: the short white rule sitting over each group in the reference. */
 .navCol {
@@ -68,11 +74,16 @@
 }
 
 .navLink {
-  display: block;
   transition: opacity 160ms ease;
 }
 .navLink:hover {
   opacity: 0.55;
+}
+/* Column links need a 24px tap target. */
+.navCol .navLink {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
 }
 
 /* ---------------------------------------------------------------- Hero --- */
@@ -160,9 +171,7 @@
 }
 
 .ctaBox {
-  /* Hidden below md. Display lives here, not in a Tailwind `hidden` class,
-     because unlayered module CSS beats Tailwind's layered utilities. */
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   position: relative;
@@ -172,9 +181,11 @@
     background 200ms ease,
     color 200ms ease;
 }
-@media (min-width: 48rem) {
-  .ctaBox {
-    display: inline-flex;
+/* The header's button, hidden below md. Display lives here, not in a Tailwind
+   `hidden` class, because unlayered module CSS beats Tailwind's utilities. */
+@media (max-width: 47.99rem) {
+  .ctaHeader {
+    display: none;
   }
 }
 .ctaBox:hover {

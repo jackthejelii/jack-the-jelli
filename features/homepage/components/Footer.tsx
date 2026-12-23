@@ -17,6 +17,8 @@ const COLUMNS = [
     title: "Shop",
     links: [
       { href: "/collection", label: "Collection" },
+      { href: "/category/flame-wallet", label: "Flame" },
+      { href: "/category/regular-wallet", label: "Regular" },
       { href: "/track", label: "Track order" },
       { href: "/my-orders", label: "My orders" },
     ],
@@ -69,7 +71,7 @@ export default async function Footer() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="text-foreground/60 ease-editorial block transition-opacity duration-(--motion-quick) hover:opacity-55"
+                  className="text-foreground/60 ease-editorial flex min-h-6 items-center transition-opacity duration-(--motion-quick) hover:opacity-55"
                 >
                   {link.label}
                 </Link>
@@ -78,7 +80,7 @@ export default async function Footer() {
           ))}
         </div>
 
-        <div className="chrome-label border-border text-foreground/40 mt-16 flex justify-between border-t pt-5">
+        <div className="chrome-label border-border text-foreground/60 mt-16 flex justify-between border-t pt-5">
           <span>© 2026 Jack The Jelli</span>
           <span>They&rsquo;re jelly of the gear</span>
         </div>

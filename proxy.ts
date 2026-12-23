@@ -1,12 +1,21 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import {
+  categoryPath,
+  hasCategoryCopy,
+} from "@/features/products/lib/category-pages";
 
 // §3.4: cookie-presence redirect only — no DB queries, no token verification,
 // no role checks. Real enforcement (including the admin role check) lives in
 // Server Components and Server Actions, since a role can't be read here
 // without a database call.
 export function proxy(request: NextRequest) {
+  // /collection is public: it is matched only to move old category links.
+  if (request.nextUrl.pathname === "/collection") {
+    return redirectCategory(request);
+  }
+
   const sessionCookie = getSessionCookie(request);
   if (sessionCookie) return;
 
@@ -25,10 +34,35 @@ export function proxy(request: NextRequest) {
   return NextResponse.redirect(loginUrl);
 }
 
+/**
+ * Here rather than in next.config redirects(), which always copy the request's
+ * query onto the destination. A search, sort or page keeps the old address;
+ * tracking params (utm_*, fbclid) travel along.
+ */
+function redirectCategory(request: NextRequest) {
+  const url = new URL(request.url);
+  const slug = url.searchParams.get("category") ?? "";
+  if (
+    !hasCategoryCopy(slug) ||
+    ["q", "sort", "page"].some((key) => url.searchParams.has(key))
+  ) {
+    return NextResponse.next();
+  }
+
+  url.pathname = categoryPath(slug);
+  url.searchParams.delete("category");
+  return NextResponse.redirect(url, 308);
+}
+
 // /checkout is deliberately absent: checkout is guest-first. Requiring an
 // account there would be fatal, because Better Auth requires email
 // verification before sign-in — a new customer literally could not finish an
 // order in one sitting.
 export const config = {
-  matcher: ["/account/:path*", "/my-orders/:path*", "/admin/:path*"],
+  matcher: [
+    "/account/:path*",
+    "/my-orders/:path*",
+    "/admin/:path*",
+    { source: "/collection", has: [{ type: "query", key: "category" }] },
+  ],
 };

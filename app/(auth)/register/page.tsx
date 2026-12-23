@@ -9,6 +9,7 @@ import { getMemberDiscountPercent, getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: "Create Account",
+  robots: { index: false, follow: true },
 };
 
 interface RegisterPageProps {

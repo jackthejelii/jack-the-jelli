@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { cloudinarySources } from "@/features/products/lib/cloudinary-srcset";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,18 +13,16 @@ import { cn } from "@/lib/utils";
  * placeholder the rest of the site uses for loading behind it, so the space is
  * always occupied by something that says "a photograph belongs here".
  *
- * Nothing in this codebase resizes or recompresses a product photograph, and
- * nothing should — so these arrive as full-size Cloudinary originals and the
- * gap between layout and paint is real, not a bug to optimise away. It is a
- * placeholder's job to cover it.
+ * The stored photograph is never altered; the browser is served a smaller
+ * delivery copy of it (see cloudinary-srcset.ts). A plain <img> rather than
+ * next/image, because vinext gives a remote `fill` image no srcSet at all.
  *
  * Deliberately not `placeholder="blur"`: that needs a `blurDataURL` per image,
  * which for remote sources means either generating one at upload time (a
  * processing step this project does not do) or a second request per photo.
  *
  * **Requires a positioned ancestor** — it renders the placeholder as an
- * absolutely positioned sibling, and every caller already wraps its image in a
- * `relative aspect-square` frame for `fill` anyway.
+ * absolutely positioned sibling. The image itself fills that ancestor too.
  */
 export default function ProductImage({
   src,
@@ -81,21 +79,22 @@ export default function ProductImage({
           className="skeleton-sweep bg-muted absolute inset-0"
         />
       )}
-      <Image
-        src={src}
-        alt={alt}
-        fill
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
         ref={attach}
+        alt={alt}
         loading={loading}
         fetchPriority={fetchPriority}
+        decoding="async"
         sizes={sizes}
+        {...cloudinarySources(src)}
         onLoad={() => setLoaded(true)}
         // A broken image clears the placeholder too. Sweeping forever over a
         // photograph that is never going to arrive tells the shopper to keep
         // waiting; letting the alt text through tells them the truth.
         onError={() => setLoaded(true)}
         className={cn(
-          "ease-editorial transition-opacity duration-(--motion-reveal)",
+          "ease-editorial absolute inset-0 size-full transition-opacity duration-(--motion-reveal)",
           hidden ? "opacity-0" : "opacity-100",
           className,
         )}

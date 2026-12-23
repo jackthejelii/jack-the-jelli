@@ -48,4 +48,4 @@ export const PAYMENT_COPY =
   "Cash to the courier when it arrives. Nothing before.";
 
 export const RETURNS_COPY =
-  "Exchanges within 14 days, unused and in its original packaging.";
+  "Only while the delivery person is at your door. After that, no exchanges or returns.";

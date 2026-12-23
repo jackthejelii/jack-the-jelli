@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   Select,
   SelectContent,
@@ -10,9 +10,9 @@ import {
 } from "@/components/ui/select";
 import CollectionSearch from "@/features/products/components/CollectionSearch";
 import type { CategoryFilterOption } from "@/features/products/lib/categories";
+import { collectionHref } from "@/features/products/lib/category-pages";
 import {
   SORT_OPTIONS,
-  toSortOption,
   type SortOption,
 } from "@/features/products/lib/constants";
 
@@ -42,27 +42,29 @@ const filterItemClasses =
  */
 export default function CollectionFilters({
   categories,
+  query,
 }: {
   categories: CategoryFilterOption[];
+  /** The filters the server applied. A prop, not useSearchParams, so the
+   *  cached category pages prerender. */
+  query: { q?: string; category?: string; sort: SortOption };
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  // Both params are hand-editable, so neither is trusted: an unknown value
-  // falls back to the same default the server picked, instead of leaving the
-  // trigger showing a blank label for a filter that isn't actually applied.
-  const categoryParam = searchParams.get("category");
-  const category = categories.some((c) => c.slug === categoryParam)
-    ? (categoryParam as string)
+  // The category is hand-editable, so an unknown slug reads as "all" instead
+  // of leaving a blank trigger.
+  const category = categories.some((c) => c.slug === query.category)
+    ? (query.category as string)
     : "all";
-  const sort = toSortOption(searchParams.get("sort"));
+  const sort = query.sort;
 
-  const setParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "all" || !value) params.delete(key);
-    else params.set(key, value);
-    startTransition(() => router.replace(`?${params.toString()}`));
+  const setParam = (key: "q" | "category" | "sort", value: string) => {
+    const next = {
+      ...query,
+      [key]: value === "all" || !value ? undefined : value,
+    };
+    startTransition(() => router.replace(collectionHref(next)));
   };
 
   const activeCategoryName = categories.find((c) => c.slug === category)?.name;
@@ -77,7 +79,10 @@ export default function CollectionFilters({
       <div className="chrome-rule col-span-2 min-w-0 sm:col-span-1">
         <p className="chrome-label text-white/55">Search</p>
         <div className="mt-2">
-          <CollectionSearch onSearch={(value) => setParam("q", value)} />
+          <CollectionSearch
+            query={query}
+            onSearch={(value) => setParam("q", value)}
+          />
         </div>
       </div>
 

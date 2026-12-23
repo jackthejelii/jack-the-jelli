@@ -2,6 +2,7 @@ import AppLink from "@/components/layout/AppLink";
 import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
 import { formatTaka } from "@/features/products/lib/format";
+import { productAlt } from "@/features/products/lib/product-text";
 import {
   getFeaturedProducts,
   getPublicProducts,
@@ -30,8 +31,8 @@ export default async function HomeDrop() {
   return (
     <ul className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
       {products.map((product) => {
-        const thumb =
-          product.variants.find((v) => v.thumbnail)?.thumbnail ?? null;
+        const shown = product.variants.find((v) => v.thumbnail);
+        const thumb = shown?.thumbnail ?? null;
         const soldOut = product.variants.every((v) => v.stock <= 0);
         return (
           <li key={product.id}>
@@ -45,7 +46,7 @@ export default async function HomeDrop() {
                   <PopoutImage>
                     <ProductImage
                       src={thumb}
-                      alt={product.name}
+                      alt={productAlt(product, shown?.color)}
                       sizes="(max-width: 1024px) 50vw, 25vw"
                       className="object-contain"
                     />
@@ -64,7 +65,7 @@ export default async function HomeDrop() {
                   <p className={`${styles.label} text-white/45`}>
                     {product.category}
                   </p>
-                  <p className="mt-1 truncate text-[14px] font-semibold tracking-tight uppercase">
+                  <p className="mt-1 text-[14px] leading-tight font-semibold tracking-tight uppercase">
                     {product.name}
                   </p>
                 </div>

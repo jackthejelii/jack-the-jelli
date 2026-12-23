@@ -33,11 +33,11 @@ export default function RelatedProducts({ products }: { products: Product[] }) {
         opts={{ align: "start", slidesToScroll: "auto" }}
         aria-label="Similar products"
       >
-        <div className="flex items-end justify-between gap-6 px-2 md:px-3">
-          <div>
+        <div className="flex items-end justify-between gap-4 px-2 sm:gap-6 md:px-3">
+          <div className="min-w-0">
             <h2
               id="related-products-heading"
-              className="chrome-display text-[clamp(2.4rem,6.5vw,5.5rem)]"
+              className="chrome-display text-[clamp(min(2.4rem,10vw),6.5vw,5.5rem)]"
             >
               Pieces at this level
             </h2>

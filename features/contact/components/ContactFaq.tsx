@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { getSettings } from "@/lib/settings";
 
 /**
  * The four questions a first-time cash-on-delivery buyer actually asks before
@@ -6,44 +7,46 @@ import { Plus } from "lucide-react";
  *
  * Every answer is checked against something real: payment terms from the
  * product itself, the 64 districts from `features/checkout/lib/delivery.ts`,
- * the all-sales-final policy from /returns and /terms, and tracking from the
- * shipped `/track` route. The delivery window is the one figure that lives
- * nowhere in code, so it is the owner's stated 5 to 7 business days and must
- * be changed here if the courier arrangement changes.
+ * the exchange policy from /returns, /shipping and /terms, and tracking from
+ * the shipped `/track` route. The delivery window comes from shop settings
+ * (`getSettings()`, a cached read), the same figures checkout quotes.
  *
  * Native <details>. An accordion is one of the few widgets the platform
  * already ships correctly, so this needs no client JavaScript and works
  * keyboard-first for free.
+ *
+ * Server component. Only app/(storefront)/contact/page.tsx renders it.
  */
-const QUESTIONS = [
-  {
-    question: "How long does delivery take?",
-    answer:
-      "5 to 7 business days. We call to confirm every order before it is prepared, so keep the phone you ordered with to hand.",
-  },
-  {
-    question: "How do I pay?",
-    answer:
-      "Cash on delivery, always. You pay the courier when the order reaches you, so nothing leaves your hands before the piece does.",
-  },
-  {
-    question: "Do you deliver outside Dhaka?",
-    answer:
-      "Yes, to all 64 districts. The delivery fee is set by the district you choose at checkout, and you see it before you confirm.",
-  },
-  {
-    question: "Can I return something?",
-    answer:
-      "Please check the piece at your door before you pay — if anything is wrong, refuse the delivery and it comes back to us at no cost to you. Once an order has been delivered and paid for, the sale is final.",
-  },
-  {
-    question: "Where is my order?",
-    answer:
-      "Track it with your order number and the phone number you ordered with. You do not need an account for this.",
-  },
-];
+export default async function ContactFaq() {
+  const { deliveryDaysMin, deliveryDaysMax } = await getSettings();
 
-export default function ContactFaq() {
+  const QUESTIONS = [
+    {
+      question: "How long does delivery take?",
+      answer: `${deliveryDaysMin} to ${deliveryDaysMax} business days. We call to confirm every order before it is prepared, so keep the phone you ordered with to hand.`,
+    },
+    {
+      question: "How do I pay?",
+      answer:
+        "Cash on delivery, always. You pay the courier when the order reaches you, so nothing leaves your hands before the piece does.",
+    },
+    {
+      question: "Do you deliver outside Dhaka?",
+      answer:
+        "Yes, to all 64 districts. The delivery fee is set by the district you choose at checkout, and you see it before you confirm.",
+    },
+    {
+      question: "Can I exchange or return something?",
+      answer:
+        "Check the piece while the delivery person is still at your door. If anything is wrong, hand it back then and we will exchange it or cancel the order at no cost to you. Once the delivery person has left, the sale is final: no exchanges, returns or refunds.",
+    },
+    {
+      question: "Where is my order?",
+      answer:
+        "Track it with your order number and the phone number you ordered with. You do not need an account for this.",
+    },
+  ];
+
   return (
     <section
       aria-labelledby="faq-heading"
