@@ -1,7 +1,5 @@
 "use client";
 
-import { useTransition } from "react";
-import { useRouter } from "next/navigation";
 import {
   Select,
   SelectContent,
@@ -10,11 +8,12 @@ import {
 } from "@/components/ui/select";
 import CollectionSearch from "@/features/products/components/CollectionSearch";
 import type { CategoryFilterOption } from "@/features/products/lib/categories";
-import { collectionHref } from "@/features/products/lib/category-pages";
 import {
   SORT_OPTIONS,
+  toSortOption,
   type SortOption,
 } from "@/features/products/lib/constants";
+import type { CatalogueProduct } from "@/features/products/lib/types";
 
 const sortLabels: Record<SortOption, string> = {
   newest: "Newest",
@@ -35,37 +34,41 @@ const filterItemClasses =
   "chrome-label rounded-none py-2.5 pl-2.5 focus:bg-white/10";
 
 /**
- * Filtering lives in the URL so the page can stay a Server Component and do
- * the work in Mongo. The URL is still only written on submit or on picking a
- * suggestion — never per keystroke; CollectionSearch's predictive panel is a
- * read that leaves the address bar alone.
+ * The search box and the two selects. CollectionGrid owns what they hold and
+ * decides whether a change is answered on the page or by a navigation.
  */
 export default function CollectionFilters({
+  products,
   categories,
-  query,
+  category: appliedCategory,
+  sort,
+  search,
+  isPending,
+  onSearchChange,
+  onSearchBlur,
+  onApply,
 }: {
+  /** The pieces the search box suggests from. */
+  products: CatalogueProduct[];
   categories: CategoryFilterOption[];
-  /** The filters the server applied. A prop, not useSearchParams, so the
-   *  cached category pages prerender. */
-  query: { q?: string; category?: string; sort: SortOption };
+  category?: string;
+  sort: SortOption;
+  /** The box's text, exactly as typed. */
+  search: string;
+  isPending: boolean;
+  onSearchChange: (value: string) => void;
+  onSearchBlur: () => void;
+  onApply: (change: {
+    q?: string;
+    category?: string;
+    sort?: SortOption;
+  }) => void;
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-
   // The category is hand-editable, so an unknown slug reads as "all" instead
   // of leaving a blank trigger.
-  const category = categories.some((c) => c.slug === query.category)
-    ? (query.category as string)
+  const category = categories.some((c) => c.slug === appliedCategory)
+    ? (appliedCategory as string)
     : "all";
-  const sort = query.sort;
-
-  const setParam = (key: "q" | "category" | "sort", value: string) => {
-    const next = {
-      ...query,
-      [key]: value === "all" || !value ? undefined : value,
-    };
-    startTransition(() => router.replace(collectionHref(next)));
-  };
 
   const activeCategoryName = categories.find((c) => c.slug === category)?.name;
 
@@ -80,8 +83,13 @@ export default function CollectionFilters({
         <p className="chrome-label text-white/55">Search</p>
         <div className="mt-2">
           <CollectionSearch
-            query={query}
-            onSearch={(value) => setParam("q", value)}
+            products={products}
+            categories={categories}
+            sort={sort}
+            value={search}
+            onChange={onSearchChange}
+            onBlur={onSearchBlur}
+            onSearch={(q) => onApply({ q })}
           />
         </div>
       </div>
@@ -90,7 +98,9 @@ export default function CollectionFilters({
         <p className="chrome-label text-white/55">Category</p>
         <Select
           value={category}
-          onValueChange={(value) => setParam("category", value)}
+          onValueChange={(value) =>
+            onApply({ category: value === "all" ? undefined : value })
+          }
         >
           <SelectTrigger
             className={`${filterTriggerClasses} mt-2`}
@@ -124,7 +134,10 @@ export default function CollectionFilters({
 
       <div className="chrome-rule min-w-0">
         <p className="chrome-label text-white/55">Sort</p>
-        <Select value={sort} onValueChange={(value) => setParam("sort", value)}>
+        <Select
+          value={sort}
+          onValueChange={(value) => onApply({ sort: toSortOption(value) })}
+        >
           <SelectTrigger
             className={`${filterTriggerClasses} mt-2`}
             aria-label="Sort products"

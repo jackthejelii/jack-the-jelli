@@ -166,9 +166,29 @@ function currentReferrer(): string {
   return pageReferrer ?? trimmedDocumentReferrer();
 }
 
+/** An address change that is not a page view; see skipPageView. */
+let skippedHref: string | null = null;
+
+/**
+ * Tells TrackingRoot that the next change, to this same-site address, is not a
+ * page view. The collection's search saves half-typed text to the address so
+ * that refresh and Back keep it; only a submitted search is counted.
+ */
+export function skipPageView(href: string): void {
+  skippedHref = href;
+}
+
+/** Whether this address was skipped. Forgets it either way. */
+export function takeSkippedPageView(href: string): boolean {
+  const isSkipped = skippedHref === href;
+  skippedHref = null;
+  return isSkipped;
+}
+
 /**
  * One Meta PageView and one GA4 page_view for the current URL. Called by
- * TrackingRoot on first render and on every client-side navigation.
+ * TrackingRoot on first render and on every client-side navigation, and by the
+ * collection when a search is submitted that the address already holds.
  */
 export function trackPageView(): void {
   if (!isTrackingHost()) return;

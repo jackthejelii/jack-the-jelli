@@ -31,6 +31,18 @@ export interface Product {
 }
 
 /**
+ * A card plus the text the collection's search reads (catalogue-search.ts).
+ * Shipped to the browser for every published piece, so keep it short.
+ */
+export interface CatalogueProduct extends Product {
+  /** Absent when the category was deleted out from under the product. */
+  categorySlug?: string;
+  description?: string;
+  /** Material and tags. */
+  keywords?: string;
+}
+
+/**
  * One row in the predictive search panel. Deliberately not `Product`: a
  * suggestion row draws a thumb, a name and a price and nothing else, so it
  * carries neither `id`, `variants` nor `category`.
@@ -56,10 +68,7 @@ export interface CategorySuggestion {
 }
 
 export interface SuggestionsResult {
-  /**
-   * The normalised query the server actually ran, echoed back — it's what
-   * separates "searched, found nothing" from "not searched yet" on the client.
-   */
+  /** The query that was actually run: trimmed, and cut at the length limit. */
   q: string;
   products: ProductSuggestion[];
   categories: CategorySuggestion[];

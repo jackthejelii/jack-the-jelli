@@ -3,12 +3,10 @@
 // instead of keeping duplicated copies in sync by hand.
 
 /**
- * Large enough that the whole catalogue normally arrives in one go, so a
- * shopper scrolls instead of pressing "Discover more" (which still appears if
- * the catalogue outgrows this). Cheap because only the first row of photos
- * loads eagerly — ProductCard lazy-loads the rest as they near the viewport.
- * Once the catalogue is well past this, switch to auto-loading on scroll for
- * the first few pages, with the page number kept in the URL.
+ * Cards shown before "Discover more", which reveals this many again. Large
+ * enough that a shopper normally just scrolls. The browser already holds every
+ * piece, so this only limits how much is drawn at once; ProductCard lazy-loads
+ * photos past the first row as they near the viewport.
  */
 export const PRODUCTS_PER_PAGE = 48;
 
@@ -55,19 +53,14 @@ export const SUGGESTION_LIMIT = 6;
 /** Categories are a hint above the product rows, not a second list to scan. */
 export const CATEGORY_SUGGESTION_LIMIT = 2;
 
-/**
- * A single letter matches most of the catalogue, so the panel stays shut until
- * the query is worth a round trip.
- */
+/** A single letter matches most of the catalogue, so the panel stays shut. */
 export const SEARCH_MIN_CHARS = 2;
 
 /**
  * Words one query may carry before the rest are ignored.
  *
- * Each token becomes its own `$or` branch inside an `$and`, so an uncapped
- * query lets a hand-crafted request build an arbitrarily large filter out of a
- * 100-character string. Six is well past any real search of a wallet
- * catalogue — "black croc bifold wallet" is four.
+ * Every word is tested against every piece on each keystroke. Six is well past
+ * any real search of a wallet catalogue — "black croc bifold wallet" is four.
  */
 export const SEARCH_MAX_TOKENS = 6;
 
@@ -75,7 +68,7 @@ export const SEARCH_MAX_TOKENS = 6;
  * The query split into the words search will actually match on.
  *
  * Lives here, beside the other Mongoose-free constants, because three places
- * need to agree on it: the filter builder, the panel's match-reason lookup,
+ * need to agree on it: the search itself, the panel's match-reason lookup,
  * and the highlighter that bolds the hit inside a row. If the highlighter
  * tokenised differently it would bold text the query never matched.
  *
@@ -111,30 +104,17 @@ export const RECENT_SEARCHES_LIMIT = 5;
  */
 export const RECENT_SEARCHES_KEY = "jtj:recent-searches";
 
-/**
- * Shorter than the admin tables' 300ms: this opens a panel in place rather than
- * pushing a URL, so it can afford to feel immediate.
- */
-export const SUGGEST_DEBOUNCE_MS = 180;
+/** Longest query the search box takes and the panel answers. */
+export const SEARCH_MAX_LENGTH = 100;
 
-/**
- * URL search params and Server Action arguments are untrusted at runtime — the
- * TypeScript annotations on both are erased before the request arrives. Every
- * entry point coerces through these rather than casting.
- */
+/** How long typing has to stop before the search is saved to the address bar. */
+export const SEARCH_SETTLE_MS = 1000;
+
+/** URL search params are untrusted, so they are coerced rather than cast. */
 export function toSortOption(value: unknown): SortOption {
   return SORT_OPTIONS.includes(value as SortOption)
     ? (value as SortOption)
     : DEFAULT_SORT;
-}
-
-/** Coerces anything to a positive integer page, falling back to the first. */
-export function toPageNumber(value: unknown): number {
-  const page =
-    typeof value === "number"
-      ? value
-      : Number.parseInt(String(value ?? ""), 10);
-  return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
 /**

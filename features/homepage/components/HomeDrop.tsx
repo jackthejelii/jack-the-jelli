@@ -4,20 +4,20 @@ import ProductImage from "@/features/products/components/ProductImage";
 import { formatTaka } from "@/features/products/lib/format";
 import { productAlt } from "@/features/products/lib/product-text";
 import {
+  getCatalogue,
   getFeaturedProducts,
-  getPublicProducts,
 } from "@/features/products/lib/products";
 import styles from "@/features/homepage/homepage.module.css";
 
 /**
  * Real products from the live catalogue, read through the same query helpers
  * the storefront uses (read-only). Featured pieces first; if nothing is
- * flagged, the first page of the published catalogue instead.
+ * flagged, the newest published pieces instead.
  */
 export default async function HomeDrop() {
   let products = await getFeaturedProducts(8);
   if (products.length === 0) {
-    products = (await getPublicProducts({})).products.slice(0, 8);
+    products = (await getCatalogue()).slice(0, 8);
   }
 
   if (products.length === 0) {
