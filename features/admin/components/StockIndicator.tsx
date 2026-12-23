@@ -7,10 +7,10 @@ interface StockIndicatorProps {
   count: number;
   /**
    * "How low is low", from the shop's settings. Required rather than defaulted
-   * so this badge and the `$expr` stock filter in features/admin/lib/products.ts
-   * are always answering with the same number — a row selected by the Low stock
-   * filter that then renders as In stock is the exact confusion a default here
-   * would eventually cause.
+   * so this badge and the stock filter in ProductTable are always answering
+   * with the same number — a row selected by the Low stock filter that then
+   * renders as In stock is the exact confusion a default here would
+   * eventually cause.
    */
   threshold: number;
 }
