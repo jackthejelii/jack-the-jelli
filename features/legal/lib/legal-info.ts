@@ -11,7 +11,7 @@ export const LEGAL_INFO = {
   /** Confirmed: no separate registered entity — the trading name is the name. */
   legalName: "Jack The Jelli",
   /** Confirmed: the business address customers can write to. */
-  address: "Shekhertek 9, Mohammadpur, Dhaka 1207, Bangladesh",
+  address: "9 Shekhertek Main Road, Mohammadpur, Dhaka 1207, Bangladesh",
   /**
    * The address customers are shown. It receives: the root `@` MX points at
    * Resend's inbound endpoint, and `app/api/email/inbound` forwards each
