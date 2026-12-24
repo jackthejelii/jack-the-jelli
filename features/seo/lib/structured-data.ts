@@ -1,3 +1,4 @@
+import { canPreorder, preorderPrice } from "@/features/checkout/lib/preorder";
 import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
 import type { ProductDetail } from "@/features/products/lib/types";
 import type { SiteSettings } from "@/lib/settings";
@@ -176,7 +177,7 @@ export function productSchema(
   // `addressRegion` for only a few countries, so a separate Dhaka entry would
   // publish the lower fee for all of Bangladesh.
   const fee = Math.max(settings.feeInsideDhaka, settings.feeOutsideDhaka);
-  const shippingDetails = {
+  const shippingRate = {
     "@type": "OfferShippingDetails",
     shippingDestination: { "@type": "DefinedRegion", addressCountry: "BD" },
     shippingRate: {
@@ -186,6 +187,9 @@ export function productSchema(
         : { maxValue: fee }),
       currency: PRICE_CURRENCY,
     },
+  };
+  const shippingDetails = {
+    ...shippingRate,
     // The page quotes one door-to-door figure, so no handling time on top.
     deliveryTime: {
       "@type": "ShippingDeliveryTime",
@@ -207,26 +211,32 @@ export function productSchema(
     merchantReturnLink: absoluteUrl("/returns"),
   };
 
-  const offers = product.variants.map((variant) => ({
-    "@type": "Offer",
-    url,
-    sku: variant.sku,
-    // Named per colour so a price range reads as "which one", not "which shop".
-    name: `${product.name} — ${variant.color}`,
-    price: product.price,
-    priceCurrency: PRICE_CURRENCY,
-    itemCondition: "https://schema.org/NewCondition",
-    // Derived from real stock, and the same number the page prints. A product
-    // whose every colour is gone therefore advertises itself as out of stock
-    // rather than quietly claiming availability it doesn't have.
-    availability:
-      variant.stock > 0
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
-    seller: { "@id": ORGANIZATION_ID },
-    shippingDetails,
-    hasMerchantReturnPolicy,
-  }));
+  const offers = product.variants.map((variant) => {
+    const preorder = canPreorder(product, variant);
+    return {
+      "@type": "Offer",
+      url,
+      sku: variant.sku,
+      // Named per colour so a price range reads as "which one", not "which shop".
+      name: `${product.name} — ${variant.color}`,
+      price: preorder ? preorderPrice(product.price) : product.price,
+      priceCurrency: PRICE_CURRENCY,
+      itemCondition: "https://schema.org/NewCondition",
+      // Derived from real stock, and the same number the page prints. A product
+      // whose every colour is gone therefore advertises itself as out of stock
+      // rather than quietly claiming availability it doesn't have.
+      availability:
+        variant.stock > 0
+          ? "https://schema.org/InStock"
+          : preorder
+            ? "https://schema.org/PreOrder"
+            : "https://schema.org/OutOfStock",
+      seller: { "@id": ORGANIZATION_ID },
+      // The normal delivery days don't apply to a pre-order.
+      shippingDetails: preorder ? shippingRate : shippingDetails,
+      hasMerchantReturnPolicy,
+    };
+  });
 
   return {
     "@context": "https://schema.org",

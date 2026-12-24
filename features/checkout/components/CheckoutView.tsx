@@ -19,6 +19,7 @@ import { revalidateCart } from "@/features/cart/lib/cart-actions";
 import { useCartRevalidation } from "@/features/cart/hooks/useCartRevalidation";
 import {
   ensureIdempotencyKey,
+  newIdempotencyKey,
   useCartHydrated,
   useCartStore,
 } from "@/features/cart/lib/cartStore";
@@ -50,8 +51,11 @@ import {
 } from "@/features/checkout/lib/delivery";
 import { pickDiscount } from "@/features/checkout/lib/discount";
 import { placeOrder } from "@/features/checkout/lib/order-actions";
+import { PREORDER_DISCOUNT_PERCENT } from "@/features/checkout/lib/preorder";
+import type { PreorderPiece } from "@/features/checkout/lib/preorder-piece";
 import { useCoupon } from "@/features/checkout/lib/use-coupon";
 import { useKeepCartOnSignIn } from "@/features/checkout/lib/use-keep-cart-on-sign-in";
+import { usePreorderLine } from "@/features/checkout/lib/use-preorder-line";
 import { readAttribution } from "@/features/tracking/lib/attribution";
 import { trackInitiateCheckout } from "@/features/tracking/lib/track";
 
@@ -90,12 +94,16 @@ export interface CheckoutDefaults {
  * input of `(productId, qty)` pairs — the same shape the images field uses in
  * the admin product form. Nothing else about the cart is sent, and nothing
  * sent about it is trusted.
+ *
+ * With `preorder` set, that one piece stands in for the cart: it has its own
+ * quantity and idempotency key, and the cart store is never read or changed.
  */
 export default function CheckoutView({
   defaults,
-  rates,
-  memberPercent,
+  rates: pageRates,
+  memberPercent: pageMemberPercent,
   isMember,
+  preorder,
 }: {
   defaults: CheckoutDefaults;
   /**
@@ -109,6 +117,8 @@ export default function CheckoutView({
   memberPercent: number;
   /** Whether a session exists, which is all it takes to get it. */
   isMember: boolean;
+  /** The sold-out colourway being pre-ordered, instead of the cart. */
+  preorder?: PreorderPiece;
 }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -116,11 +126,20 @@ export default function CheckoutView({
   const couponInputRef = useRef<HTMLInputElement>(null);
   const discountNoticeRef = useRef<HTMLParagraphElement>(null);
   const coupon = useCoupon();
+  // From a refused order: newer than the page's own figures, which are cached.
+  const [quote, setQuote] = useState<PlaceOrderState["quote"]>();
+  const rates = quote?.rates ?? pageRates;
+  const memberPercent = quote?.memberPercent ?? pageMemberPercent;
 
-  const hydrated = useCartHydrated();
+  const cartHydrated = useCartHydrated();
   const items = useCartStore((state) => state.items);
-  const withdrawn = useCartStore((state) => state.withdrawn);
-  const idempotencyKey = useCartStore((state) => state.idempotencyKey);
+  const cartWithdrawn = useCartStore((state) => state.withdrawn);
+  const cartKey = useCartStore((state) => state.idempotencyKey);
+  const preorderLine = usePreorderLine(preorder?.variantId);
+
+  const hydrated = Boolean(preorder) || cartHydrated;
+  const withdrawn = preorder ? [] : cartWithdrawn;
+  const idempotencyKey = preorder ? preorderLine.key : cartKey;
   const [district, setDistrict] = useState("");
 
   // Campaign tags saved from the visitor's arrival link, sent with the order
@@ -136,10 +155,14 @@ export default function CheckoutView({
 
   // Re-price and re-check stock once the persisted cart is available, so a
   // week-old cart doesn't quote last month's numbers on the final screen.
-  useCartRevalidation(hydrated);
+  useCartRevalidation(hydrated && !preorder);
   useKeepCartOnSignIn();
 
-  const lines = hydrated ? items : [];
+  const lines = preorder
+    ? [{ ...preorder, qty: preorderLine.qty }]
+    : hydrated
+      ? items
+      : [];
 
   // A line revalidateCart clamped to zero is kept in the cart so it can be
   // shown as sold out, but it must never be submitted: the schema requires
@@ -155,6 +178,7 @@ export default function CheckoutView({
   const discount = pickDiscount(subtotal, {
     memberPercent: ownMemberPercent,
     coupon: coupon.applied,
+    preorderPercent: preorder ? PREORDER_DISCOUNT_PERCENT : 0,
   });
 
   const shownTotal =
@@ -180,7 +204,10 @@ export default function CheckoutView({
       // have happened by now, mint it here rather than let the schema refuse
       // the order as "Could not identify this order".
       if (!formData.get("idempotencyKey")) {
-        formData.set("idempotencyKey", ensureIdempotencyKey());
+        formData.set(
+          "idempotencyKey",
+          preorder ? newIdempotencyKey() : ensureIdempotencyKey(),
+        );
       }
 
       // A code typed but never applied is checked now, the same way Apply
@@ -202,6 +229,8 @@ export default function CheckoutView({
       const next = await placeOrder(previous, formData);
       // A redirect to the success page can resolve with nothing.
       if (!next) return previous;
+      if (next.quote) setQuote(next.quote);
+      if (next.keySpent) preorderLine.renewKey();
 
       if (next.couponRefused) {
         // The code is gone for good, so it leaves the box too. The summary
@@ -211,9 +240,9 @@ export default function CheckoutView({
         // Its percent may be what changed. Checked before this resolves, so
         // the button can't be pressed again on the old figure.
         await coupon.check(current.code);
-      } else if (next.totalChanged) {
-        // Reprice the cart for the same reason. The delivery fee comes with
-        // the refresh below.
+      } else if (next.totalChanged && !preorder) {
+        // Reprice the cart for the same reason. A pre-order's price and the
+        // delivery fee come with the refresh below.
         await revalidateCart(
           sellable.map(({ productId, variantId }) => ({
             productId,
@@ -246,6 +275,8 @@ export default function CheckoutView({
       discountNoticeRef.current?.scrollIntoView({ block: "center" });
       // The member percent, session and delivery rates come from the server.
       startRefresh(() => router.refresh());
+    } else if (state.preorderRefused || state.keySpent) {
+      discountNoticeRef.current?.scrollIntoView({ block: "center" });
     }
   }, [state, router]);
 
@@ -341,15 +372,10 @@ export default function CheckoutView({
     const draft: CheckoutDraft = readTypedValues(new FormData(form));
     // A value still equal to what the account prefilled is not the
     // customer's own, so it stays out: whoever is signed in next gets theirs.
-    for (const name of TYPED_FIELDS) {
-      const field = form.elements.namedItem(name);
-      if (
-        (field instanceof HTMLInputElement ||
-          field instanceof HTMLTextAreaElement) &&
-        field.value === field.defaultValue
-      ) {
-        delete draft[name];
-      }
+    // Compared with the account, not with the input's default: after a refused
+    // order that default is what the customer typed.
+    for (const name of ["fullName", "email", "phone"] as const) {
+      if (draft[name] === defaults[name]) delete draft[name];
     }
     // The form only carries a code that is in use; keep any other one too.
     draft.couponCode = coupon.applied?.code ?? normalizeCouponCode(coupon.text);
@@ -456,6 +482,7 @@ export default function CheckoutView({
         {/* Rotated by the store on every cart mutation, held steady across
             network retries — this is what makes a double-click one order. */}
         <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+        {preorder && <input type="hidden" name="isPreorder" value="1" />}
         <input type="hidden" name="attribution" value={attribution} />
         {/* Sent only when the code is the discount being used: a member whose own
             discount is as good keeps the code for another day. */}
@@ -470,10 +497,14 @@ export default function CheckoutView({
 
         <header className="mb-12 md:mb-16">
           <h1 className="chrome-display text-[clamp(min(11vw,3rem),9vw,8rem)]">
-            Check<span className="chrome-irid-text">out</span>
+            {preorder ? "Pre-" : "Check"}
+            <span className="chrome-irid-text">
+              {preorder ? "order" : "out"}
+            </span>
           </h1>
           <p className="font-plain text-on-surface-variant mt-5 max-w-md text-[15px] leading-relaxed">
-            Please provide your details below to complete your order.
+            Please provide your details below to complete your{" "}
+            {preorder ? "pre-order" : "order"}.
           </p>
         </header>
 
@@ -496,6 +527,8 @@ export default function CheckoutView({
               !state.unavailable &&
               !state.discountChanged &&
               !state.totalChanged &&
+              !state.preorderRefused &&
+              !state.keySpent &&
               !state.couponRefused && (
                 <p
                   role="alert"
@@ -516,6 +549,7 @@ export default function CheckoutView({
               memberPercent={memberPercent}
               isMember={isMember}
               discount={discount}
+              preorderPercent={preorder ? PREORDER_DISCOUNT_PERCENT : 0}
               onOpenAccount={openAccount}
             />
 
@@ -677,17 +711,31 @@ export default function CheckoutView({
               district={district}
               pending={pending}
               unavailable={blockers}
-              blocked={soldOut.length > 0 || refreshing}
+              blocked={
+                soldOut.length > 0 ||
+                refreshing ||
+                Boolean(state.preorderRefused)
+              }
               notice={state.unavailable ? state.message : undefined}
               discountNotice={
                 state.couponRefused ||
                 state.discountChanged ||
-                state.totalChanged
+                state.totalChanged ||
+                state.preorderRefused ||
+                state.keySpent
                   ? state.message
                   : undefined
               }
               discountNoticeRef={discountNoticeRef}
               rates={rates}
+              preorder={
+                preorder && {
+                  piece: preorder,
+                  qty: preorderLine.qty,
+                  setQty: preorderLine.setQty,
+                  available: state.preorderRefused?.available ?? 0,
+                }
+              }
             />
           </div>
         </div>
@@ -701,7 +749,9 @@ export default function CheckoutView({
         memberPercent={memberPercent}
         defaultName={account.name}
         defaultEmail={account.email}
-        googleCallbackURL="/checkout"
+        googleCallbackURL={
+          preorder ? `/checkout/pre-order/${preorder.variantId}` : "/checkout"
+        }
         loginNotice={googleRefusal}
         onBeforeRedirect={saveDraft}
         onAwaitingCode={saveDraft}

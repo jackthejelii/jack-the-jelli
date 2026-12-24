@@ -3,11 +3,16 @@ import { connectDB } from "@/lib/db";
 import { Order, type IOrder } from "@/models";
 import { normalizeBdPhone } from "@/features/orders/lib/phone";
 import { ORDER_NUMBER_PATTERN } from "@/features/orders/lib/order-number";
-import { ADMIN_VISIBLE_STATUSES } from "@/features/orders/lib/order-status";
+import { preorderDue } from "@/features/checkout/lib/preorder";
+import {
+  ADMIN_VISIBLE_STATUSES,
+  ORDER_STATUS_TONE,
+} from "@/features/orders/lib/order-status";
 import type {
   OrderAttributionDTO,
   OrderDTO,
   OrderSummaryDTO,
+  PreorderDTO,
 } from "@/features/orders/lib/order-types";
 
 // Server-only: pulls in Mongoose. Everything here returns plain, serializable
@@ -25,6 +30,19 @@ const VISIBLE = { status: { $in: ADMIN_VISIBLE_STATUSES } };
 
 function iso(date: Date | undefined): string | undefined {
   return date?.toISOString();
+}
+
+export function toPreorderDTO(
+  order: Pick<IOrder, "isPreorder" | "promisedDeliveryAt" | "status">,
+): PreorderDTO | undefined {
+  if (!order.isPreorder || !order.promisedDeliveryAt) return undefined;
+  return {
+    promisedAt: order.promisedDeliveryAt.toISOString(),
+    due:
+      ORDER_STATUS_TONE[order.status] === "live"
+        ? preorderDue(order.promisedDeliveryAt, new Date())
+        : "later",
+  };
 }
 
 export function toAttributionDTO(
@@ -85,6 +103,7 @@ export function toOrderDTO(order: LeanOrder): OrderDTO {
           code: order.discount.code,
         }
       : undefined,
+    preorder: toPreorderDTO(order),
     deliveryFee: order.deliveryFee,
     totalAmount: order.totalAmount,
     status: order.status,
@@ -115,6 +134,7 @@ export function toOrderSummaryDTO(order: LeanOrder): OrderSummaryDTO {
     customerEmail: order.guestEmail,
     customerDeleted: Boolean(order.customerDeletedAt),
     itemCount: order.items.reduce((total, item) => total + item.qty, 0),
+    preorder: toPreorderDTO(order),
     totalAmount: order.totalAmount,
     status: order.status,
     paymentStatus: order.paymentStatus,

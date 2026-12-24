@@ -1,3 +1,4 @@
+import type { DiscountKind } from "@/features/checkout/lib/discount";
 import { formatTaka } from "@/features/products/lib/format";
 
 // What a coupon code may look like. Client-safe: the admin form, the checkout
@@ -48,19 +49,25 @@ const COUPON_REFUSAL_PHRASES: Record<CouponRefusalReason, string> = {
  */
 export interface CouponRefusal {
   reason: CouponRefusalReason;
-  /** The member discount that takes over, or 0 when there is none. */
+  /** The discount that takes over, or 0 when there is none. */
   discountPercent: number;
   total: number;
+  /** A pre-order falls back to its own discount, and its button differs. */
+  isPreorder?: boolean;
+  /** Which discount takes over. Absent when none does. */
+  discountKind?: DiscountKind;
 }
 
 export function couponRefusalMessage({
   reason,
   discountPercent,
+  discountKind,
   total,
+  isPreorder,
 }: CouponRefusal): string {
   const outcome =
     discountPercent > 0
-      ? `so we've applied your ${discountPercent}% member discount instead`
+      ? `so we've applied your ${discountPercent}% ${discountKind === "preorder" ? "pre-order" : "member"} discount instead`
       : "so it has been removed";
-  return `Your code ${COUPON_REFUSAL_PHRASES[reason]}, ${outcome}. New total ${formatTaka(total)}. Press Complete order to place it.`;
+  return `Your code ${COUPON_REFUSAL_PHRASES[reason]}, ${outcome}. New total ${formatTaka(total)}. Press ${isPreorder ? "Place pre-order" : "Complete order"} to place it.`;
 }

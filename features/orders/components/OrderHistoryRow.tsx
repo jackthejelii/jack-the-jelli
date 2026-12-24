@@ -53,6 +53,13 @@ export default function OrderHistoryRow({ order }: { order: OrderSummaryDTO }) {
             {formatOrderDate(order.createdAt)} · {order.itemCount}{" "}
             {order.itemCount === 1 ? "piece" : "pieces"}
           </p>
+          {order.preorder && (
+            <p className="text-foreground mt-1.5 text-[13px]">
+              Pre-order
+              {ORDER_STATUS_TONE[order.status] === "live" &&
+                `, delivered by ${formatOrderDate(order.preorder.promisedAt)}`}
+            </p>
+          )}
         </div>
 
         {/* justify-between until there's room to gather status and total on the

@@ -4,6 +4,7 @@ import type {
 } from "@/features/orders/lib/order-status";
 import type { DeliveryZone } from "@/features/checkout/lib/delivery";
 import type { AppliedDiscount } from "@/features/checkout/lib/discount";
+import type { PreorderDue } from "@/features/checkout/lib/preorder";
 
 /**
  * Serializable order shapes for client components.
@@ -14,6 +15,14 @@ import type { AppliedDiscount } from "@/features/checkout/lib/discount";
  * import, so a client component can pull the types without the driver
  * following them in.
  */
+
+/** Present on pre-orders only; its absence is what a normal order looks like. */
+export interface PreorderDTO {
+  /** ISO string: the day we promised delivery by. */
+  promisedAt: string;
+  /** "later" once the order is delivered, cancelled or returned. */
+  due: PreorderDue;
+}
 
 export interface OrderItemDTO {
   /** Provenance only. Nothing on an order screen renders from the live product. */
@@ -84,6 +93,7 @@ export interface OrderDTO {
   subtotal: number;
   /** Absent when none applied, and on orders older than discounts. */
   discount?: AppliedDiscount;
+  preorder?: PreorderDTO;
   deliveryFee: number;
   totalAmount: number;
   status: OrderStatus;
@@ -122,6 +132,7 @@ export interface OrderSummaryDTO {
   /** See OrderDTO — the name and phone above are the snapshot, not the account. */
   customerDeleted: boolean;
   itemCount: number;
+  preorder?: PreorderDTO;
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;

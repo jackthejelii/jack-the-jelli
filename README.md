@@ -241,7 +241,7 @@ one does not.
 
 ### `Settings`
 
-One document, read only through `getSettings()` in `lib/settings.ts`, which
+One document, read through `getSettings()` in `lib/settings.ts` (or `getLiveSettings()`, uncached, for `placeOrder` and the admin settings form), which
 merges it over the defaults. Two fields set the member discount:
 `memberDiscountEnabled` (default on) and `memberDiscountPercent` (default 5).
 Read them through `getMemberDiscountPercent()`, which returns 0 when it is off.
@@ -262,6 +262,7 @@ Read them through `getMemberDiscountPercent()`, which returns 0 when it is off.
 | `/collection`                            | Category filter; search and sort (`newest`/`price-asc`/`price-desc`) run live in the browser      |
 | `/collection/[slug]`                     | Product detail: gallery, specs, add-to-cart, related products                                     |
 | `/checkout`                              | Guest-first checkout (division / district / thana, COD)                                           |
+| `/checkout/pre-order/[variantId]`        | Checkout for one sold-out colourway, apart from the cart                                          |
 | `/checkout/success`                      | Receipt, gated by the signed receipt cookie                                                       |
 | `/track`                                 | Public order lookup by order number + phone                                                       |
 | `/my-orders`, `/my-orders/[orderNumber]` | Signed-in order history                                                                           |
@@ -280,6 +281,7 @@ Read them through `getMemberDiscountPercent()`, which returns 0 when it is off.
 | `/admin`                                      | **Sales Overview** — KPIs, orders over time, zone/district/status charts    |
 | `/admin/orders`                               | **Order Manager** — filter by status, search, paginate, release stale drafts |
 | `/admin/orders/[id]`                          | Order detail: status controls, payment settle, customer panel, history       |
+| `/admin/pre-orders`                           | Open pre-orders by product and colour, most units first                      |
 | `/admin/products`                             | Product list with filters and pagination                                     |
 | `/admin/products/new`, `/admin/products/[id]` | Create/edit product, Cloudinary uploader, category manager                   |
 | `/admin/coupons`                              | Discount codes: create, edit, switch on/off, expiry, use limit, uses so far  |
@@ -339,6 +341,26 @@ Order numbers look like `JJ-250805-K3M9`: a 30-character alphabet with every
 visually or aurally ambiguous character removed (no `0 O 1 I L U`), because they
 get read aloud on the confirmation call. Random rather than a counter — a counter
 leaks daily order volume. Uniqueness comes from the unique index plus 5 retries.
+
+### Pre-orders — `features/checkout/lib/preorder.ts`
+
+A colourway with 0 stock is sold as a pre-order unless the product's
+`preordersEnabled` is `false` (missing means on). The percent off and the
+delivery promise are both constants in that one file.
+
+- **Its own order.** `/checkout/pre-order/[variantId]` renders the normal
+  checkout form for one colourway, with its own quantity and idempotency key
+  (`use-preorder-line.ts`). The cart is never read or changed.
+- **`placeOrder` decides.** It checks the switch and that stock really is 0,
+  then checks again right before the order becomes Pending. If stock came back,
+  the Draft is voided and the customer is offered the piece normally.
+- **It never takes stock**, so `stockCommittedAt` is never set and nothing gives
+  units back on cancel, void or sweep. The exception is a piece that shipped:
+  "Mark returned" and Delete can then put it on the shelf.
+- `isPreorder` and `promisedDeliveryAt` are saved on the order. An order without
+  them is a normal one.
+- Open pre-orders (Pending or Confirmed) are counted live on `/admin/pre-orders`
+  and beside each stock field. Restocking does not assign units to them.
 
 ### Discounts — `features/checkout/lib/discount.ts`
 

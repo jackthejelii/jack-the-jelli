@@ -152,7 +152,7 @@ const expectedTotalField = z
   .optional()
   .catch(undefined);
 
-export const checkoutSchema = z.object({
+const checkoutFields = z.object({
   fullName: z
     .string()
     .trim()
@@ -210,6 +210,12 @@ export const checkoutSchema = z.object({
     .optional()
     .transform((value) => (value && value.length > 0 ? value : undefined)),
   items: itemsField,
+  // Says which checkout this came from, nothing more: placeOrder decides
+  // whether the piece can really be pre-ordered.
+  isPreorder: z
+    .string()
+    .optional()
+    .transform((value) => value === "1"),
   // Minted in the browser and unique on the order, so a double-submit resolves
   // to one row. Length-checked only — its value is opaque to the server.
   idempotencyKey: z
@@ -222,6 +228,11 @@ export const checkoutSchema = z.object({
   expectedDiscountPercent: expectedDiscountPercentField,
   expectedTotal: expectedTotalField,
 });
+
+export const checkoutSchema = checkoutFields.refine(
+  (order) => !order.isPreorder || order.items.length === 1,
+  { path: ["items"], message: "A pre-order is for one colour at a time" },
+);
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
@@ -241,6 +252,7 @@ export function readCheckoutFormData(formData: FormData) {
     street: get("street") ?? "",
     notes: get("notes"),
     items: get("items") ?? "[]",
+    isPreorder: get("isPreorder"),
     idempotencyKey: get("idempotencyKey") ?? "",
     attribution: get("attribution"),
     couponCode: get("couponCode"),

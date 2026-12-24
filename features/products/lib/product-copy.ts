@@ -3,6 +3,21 @@
 
 import { formatTaka } from "@/features/products/lib/format";
 
+/** The fee half of the delivery line, which a pre-order shares. */
+function feeCopy(fees: { feeInsideDhaka: number; feeOutsideDhaka: number }) {
+  return `${formatTaka(fees.feeInsideDhaka)} in Dhaka, ${formatTaka(
+    fees.feeOutsideDhaka,
+  )} elsewhere in Bangladesh.`;
+}
+
+/** The normal delivery days don't apply to a pre-order. */
+export function preorderShippingCopy(fees: {
+  feeInsideDhaka: number;
+  feeOutsideDhaka: number;
+}): string {
+  return `${feeCopy(fees)} Pre-orders are delivered within one month.`;
+}
+
 /**
  * The delivery line carries the actual charge, not just a duration.
  *
@@ -33,9 +48,7 @@ export function shippingCopy({
   deliveryDaysMin: number;
   deliveryDaysMax: number;
 }): string {
-  return `${formatTaka(feeInsideDhaka)} in Dhaka, ${formatTaka(
-    feeOutsideDhaka,
-  )} elsewhere in Bangladesh. Delivered in ${deliveryDaysMin} to ${deliveryDaysMax} working days.`;
+  return `${feeCopy({ feeInsideDhaka, feeOutsideDhaka })} Delivered in ${deliveryDaysMin} to ${deliveryDaysMax} working days.`;
 }
 
 /**

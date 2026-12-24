@@ -154,7 +154,16 @@ export interface IOrder {
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
-  /** Set when the guarded $inc decrements succeeded. */
+  /**
+   * A pre-order: one colourway that was out of stock. It took no units, so
+   * cancelling or voiding it must never give any back. Absent on normal orders.
+   */
+  isPreorder?: boolean;
+  /** Pre-orders only: the day we promised delivery by, fixed at placement. */
+  promisedDeliveryAt?: Date;
+  /**
+   * Set when the guarded $inc decrements succeeded. Never set on a pre-order.
+   */
   stockCommittedAt?: Date;
   /** Set exactly once, by whichever cancel wins the race. */
   stockRestoredAt?: Date;
@@ -286,6 +295,9 @@ const orderSchema = new Schema<IOrder>(
       default: "pending",
       required: true,
     },
+    // No defaults: a normal order carries neither field.
+    isPreorder: { type: Boolean },
+    promisedDeliveryAt: { type: Date },
     stockCommittedAt: { type: Date },
     stockRestoredAt: { type: Date, default: null },
     placedAt: { type: Date },

@@ -50,12 +50,15 @@ export default function OrderStatusControls({
   status,
   paymentStatus,
   unitCount,
+  isPreorder,
 }: {
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   /** Units on the order — what a restocking return would give back. */
   unitCount: number;
+  /** Took no stock, so cancelling it returns none. */
+  isPreorder: boolean;
 }) {
   const terminal = isTerminal(status);
   const nextStatuses = ALLOWED_NEXT[status];
@@ -71,7 +74,9 @@ export default function OrderStatusControls({
           <p className="text-muted-foreground/60 text-xs">
             {status === "Returned"
               ? "This order came back and is closed. Payment can still be settled below."
-              : "Cancelled orders are final. Their stock has already been returned."}
+              : isPreorder
+                ? "Cancelled orders are final. This was a pre-order, so stock did not change."
+                : "Cancelled orders are final. Their stock has already been returned."}
           </p>
         </div>
       ) : (
@@ -144,7 +149,11 @@ export default function OrderStatusControls({
               orderNumber={orderNumber}
               action={cancelOrder}
               title="Cancel this order?"
-              description="Every piece on it goes back to stock, and this can't be undone."
+              description={
+                isPreorder
+                  ? "A pre-order took no stock, so stock does not change. If the piece came back to you, use Mark returned instead. This can't be undone."
+                  : "Every piece on it goes back to stock, and this can't be undone."
+              }
               confirmLabel="Cancel order"
               pendingLabel="Cancelling…"
               notePlaceholder="Customer unreachable"

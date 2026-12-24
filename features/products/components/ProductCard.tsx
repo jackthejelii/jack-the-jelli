@@ -6,6 +6,10 @@ import AddToCartButton from "@/features/products/components/AddToCartButton";
 import ColorSwatches from "@/features/products/components/ColorSwatches";
 import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
+import {
+  canPreorder,
+  PREORDER_DISCOUNT_PERCENT,
+} from "@/features/checkout/lib/preorder";
 import { formatTaka } from "@/features/products/lib/format";
 import { productAlt } from "@/features/products/lib/product-text";
 import { defaultVariant } from "@/features/products/lib/variants";
@@ -61,7 +65,10 @@ export default function ProductCard({
    */
 
   // Sold out is about the colour on screen, same as the detail page.
-  const soldOut = (selected?.stock ?? 0) <= 0;
+  const stockTag =
+    (selected?.stock ?? 0) > 0 ? null : (
+      <StockTag preorder={!!selected && canPreorder(product, selected)} />
+    );
 
   if (variant === "quiet") {
     // No swatch row: this whole tile is one link, and nesting a radiogroup
@@ -91,7 +98,7 @@ export default function ProductCard({
               className="object-contain"
             />
           </PopoutImage>
-          {soldOut && <SoldOutTag />}
+          {stockTag}
         </div>
 
         <Caption product={product} />
@@ -131,7 +138,7 @@ export default function ProductCard({
               className="object-contain"
             />
           </PopoutImage>
-          {soldOut && <SoldOutTag />}
+          {stockTag}
         </div>
       </AppLink>
 
@@ -143,6 +150,7 @@ export default function ProductCard({
           variants={product.variants}
           selectedId={selected?.id ?? ""}
           onSelect={setSelectedId}
+          preordersEnabled={product.preordersEnabled}
           size="sm"
         />
 
@@ -174,10 +182,10 @@ export default function ProductCard({
 }
 
 /** Small black tag over the light well, as on the homepage drop. */
-function SoldOutTag() {
+function StockTag({ preorder }: { preorder: boolean }) {
   return (
     <span className="chrome-label absolute top-2.5 right-2.5 bg-black px-1.5 py-0.5 text-white">
-      Sold out
+      {preorder ? `Pre-order ${PREORDER_DISCOUNT_PERCENT}% off` : "Sold out"}
     </span>
   );
 }

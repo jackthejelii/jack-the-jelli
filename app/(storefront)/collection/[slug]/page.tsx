@@ -4,11 +4,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetailView from "@/features/products/components/ProductDetailView";
 import { getSettings } from "@/lib/settings";
-import { shippingCopy } from "@/features/products/lib/product-copy";
+import {
+  preorderShippingCopy,
+  shippingCopy,
+} from "@/features/products/lib/product-copy";
 import RelatedProductsSection from "@/features/products/components/RelatedProductsSection";
 import RelatedProductsSkeleton from "@/features/products/components/RelatedProductsSkeleton";
 import { CATALOGUE_TAG, productTag } from "@/features/products/lib/constants";
 import {
+  findPublicProduct,
   getPrebuildableProductSlugs,
   getPublicProductBySlug,
 } from "@/features/products/lib/products";
@@ -56,7 +60,6 @@ export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  // Deduped with the page body below by React `cache` — one query, not two.
   const product = await getPublicProductBySlug(slug);
 
   if (!product) {
@@ -131,7 +134,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
   cacheLife("days");
 
   const { slug } = await params;
-  const product = await getPublicProductBySlug(slug);
+  // The uncached lookup: this page's entry already stores the result, so going
+  // through getPublicProductBySlug would only write it to KV a second time.
+  const product = await findPublicProduct(slug);
 
   if (!product) notFound();
 
@@ -165,6 +170,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         product={product}
         lowStockThreshold={settings.lowStockThreshold}
         shippingCopy={shippingCopy(settings)}
+        preorderShippingCopy={preorderShippingCopy(settings)}
       />
       {/* Streams in after the piece itself — the suggestions never hold up
           first paint. */}

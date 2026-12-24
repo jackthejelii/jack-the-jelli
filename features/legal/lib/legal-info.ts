@@ -46,4 +46,4 @@ export const LEGAL_INFO = {
  * a build-time `new Date()` would silently re-date the documents on every
  * deploy, which is the opposite of what an effective date is for.
  */
-export const LEGAL_LAST_UPDATED = "23 December 2026";
+export const LEGAL_LAST_UPDATED = "24 December 2026";

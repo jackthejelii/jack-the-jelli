@@ -2,7 +2,7 @@
 // checkout form previews with it, placeOrder charges with it, and
 // models/Order.ts enumerates from it, so the three cannot disagree.
 
-export const DISCOUNT_KINDS = ["coupon", "member"] as const;
+export const DISCOUNT_KINDS = ["coupon", "member", "preorder"] as const;
 
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
 
@@ -33,24 +33,30 @@ export function discountAmount(subtotal: number, percent: number): number {
 }
 
 /**
- * The one discount an order gets: the bigger percent, never both. A tie goes
- * to the member discount, so a coupon use isn't spent on nothing. For the same
- * reason a discount that rounds to 0 taka is no discount.
+ * The one discount an order gets: the biggest percent, never a sum. A coupon
+ * loses every tie, so a use of it isn't spent on nothing, and a pre-order's own
+ * discount wins one. For the same reason a discount that rounds to 0 taka is no
+ * discount.
  */
 export function pickDiscount(
   subtotal: number,
   input: {
     memberPercent: number;
     coupon?: { code: string; percent: number } | null;
+    /** Set for a pre-order only. */
+    preorderPercent?: number;
   },
 ): AppliedDiscount | null {
   const memberPercent = usablePercent(input.memberPercent);
   const couponPercent = usablePercent(input.coupon?.percent ?? 0);
 
-  const percent = Math.max(memberPercent, couponPercent);
+  const preorderPercent = usablePercent(input.preorderPercent ?? 0);
+
+  const percent = Math.max(memberPercent, couponPercent, preorderPercent);
   const amount = discountAmount(subtotal, percent);
   if (amount === 0) return null;
 
+  if (preorderPercent === percent) return { kind: "preorder", percent, amount };
   return input.coupon && couponPercent > memberPercent
     ? { kind: "coupon", percent, amount, code: input.coupon.code }
     : { kind: "member", percent, amount };
@@ -62,6 +68,7 @@ export function discountLabel(d: {
   code?: string;
 }): string {
   if (d.kind === "member") return `Member discount (${d.percent}%)`;
+  if (d.kind === "preorder") return `Pre-order discount (${d.percent}%)`;
   return d.code
     ? `Discount ${d.code} (${d.percent}%)`
     : `Discount (${d.percent}%)`;

@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import CategorySelect from "@/features/admin/components/CategorySelect";
 import FeaturedToggle from "@/features/admin/components/FeaturedToggle";
+import PreordersToggle from "@/features/admin/components/PreordersToggle";
 import type { CategoryOption } from "@/features/admin/lib/category-schema";
 import type { ProductDTO } from "@/features/admin/lib/types";
 import {
@@ -94,6 +95,18 @@ export default function ProductDetailsForm({
           // on the rejected submit, so its absence is a deliberate "unticked"
           // — fall back to the saved product only when nothing was submitted.
           defaultChecked={values ? values.featured === "on" : product.featured}
+          onDirty={onDirty}
+        />
+      </section>
+
+      <section>
+        <h3 className="border-border font-heading text-foreground mb-8 border-b pb-4 text-2xl">
+          Pre-orders
+        </h3>
+        <PreordersToggle
+          defaultChecked={
+            values ? values.preordersEnabled === "on" : product.preordersEnabled
+          }
           onDirty={onDirty}
         />
       </section>

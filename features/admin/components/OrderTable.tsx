@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import CustomerDeletedBadge from "@/features/admin/components/CustomerDeletedBadge";
 import FulfillmentBadge from "@/features/admin/components/FulfillmentBadge";
+import PreorderBadge from "@/features/admin/components/PreorderBadge";
 import { formatBdPhone } from "@/features/orders/lib/phone";
 import { formatPrice } from "@/features/products/lib/format";
 import type { OrderSummaryDTO } from "@/features/orders/lib/order-types";
@@ -76,6 +77,11 @@ export default function OrderTable({
                 <div className="text-muted-foreground mt-1 text-xs">
                   {formatOrderDate(order.createdAt, { month: "short" })}
                 </div>
+                {order.preorder && (
+                  <div className="mt-2">
+                    <PreorderBadge preorder={order.preorder} />
+                  </div>
+                )}
               </TableCell>
               <TableCell className="py-8">
                 <div className="text-foreground">{order.customerName}</div>

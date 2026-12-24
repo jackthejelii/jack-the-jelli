@@ -12,7 +12,10 @@ import {
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ACTION_FAILED_MESSAGE } from "@/features/admin/hooks/guardAction";
+import {
+  ACTION_FAILED_MESSAGE,
+  showWarning,
+} from "@/features/admin/hooks/guardAction";
 import { setProductsFeatured } from "@/features/admin/lib/product-actions";
 
 /**
@@ -103,6 +106,7 @@ export default function FeaturedChanges({
       // stars never flash back to their old state in between.
       startTransition(() => setStaged({}));
       toast.success(result.message);
+      showWarning(result.warning);
     });
   }
 

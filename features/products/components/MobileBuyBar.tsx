@@ -4,6 +4,7 @@ import AddToCartButton, {
   type AddToCartColorway,
   type AddToCartProduct,
 } from "@/features/products/components/AddToCartButton";
+import { canPreorder, preorderPrice } from "@/features/checkout/lib/preorder";
 import { formatPrice } from "@/features/products/lib/format";
 
 /**
@@ -34,7 +35,8 @@ export default function MobileBuyBar({
   colorway: AddToCartColorway;
   price: number;
 }) {
-  const soldOut = colorway.stock <= 0;
+  const preorder = canPreorder(product, colorway);
+  const soldOut = colorway.stock <= 0 && !preorder;
 
   return (
     <div
@@ -55,7 +57,7 @@ export default function MobileBuyBar({
       <div className="flex items-center justify-between gap-4 px-4 py-3">
         <div className="min-w-0">
           <p className="font-plain text-foreground text-[17px] leading-tight tabular-nums">
-            {formatPrice(price)}
+            {formatPrice(preorder ? preorderPrice(price) : price)}
           </p>
           {/* truncate, so a long colourway name pushes the button off the row
               rather than wrapping the bar to two lines mid-scroll. */}

@@ -15,14 +15,14 @@ function appliedMessage(
   coupon: { code: string; percent: number },
   discount: AppliedDiscount | null,
 ): string {
-  if (discount?.kind !== "member") {
+  if (!discount || discount.kind === "coupon") {
     return `Code applied: ${coupon.percent}% off.`;
   }
   const comparison =
     discount.percent === coupon.percent
       ? "takes the same amount off"
       : "takes more off";
-  return `Your ${discount.percent}% member discount ${comparison}, so we used that instead. Your code has not been used up.`;
+  return `Your ${discount.percent}% ${discount.kind === "preorder" ? "pre-order" : "member"} discount ${comparison}, so we used that instead. Your code has not been used up.`;
 }
 
 /**

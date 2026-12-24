@@ -9,6 +9,7 @@
  * `fetch` covers every page, Server Action and route handler.
  */
 import vinext from "vinext/server/fetch-handler";
+import { trackCacheRefusals } from "../lib/cache-refusals";
 import { closeDbScope, createDbScope, runInDbScope } from "../lib/db";
 
 /** The slice of Workers' ExecutionContext this file relies on. */
@@ -80,10 +81,8 @@ export default {
 
       let response: Response;
       try {
-        response = await handler.fetch(
-          request,
-          env,
-          trackWaitUntil(ctx, background),
+        response = await trackCacheRefusals(() =>
+          handler.fetch(request, env, trackWaitUntil(ctx, background)),
         );
       } catch (error) {
         closeWhenDone(Promise.resolve());

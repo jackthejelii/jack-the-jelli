@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { getSession } from "@/lib/auth-guard";
+import { formatOrderDate } from "@/lib/datetime";
 import { firstParam } from "@/lib/search-params";
 import { getMemberDiscountPercent, getSettings } from "@/lib/settings";
 import { hasReceiptFor } from "@/features/checkout/lib/receipt";
@@ -96,7 +97,12 @@ export default async function CheckoutSuccessPage({
     <div className="pt-28 pb-32 md:pt-32">
       {/* The cart is only emptied here — a rejected order has to leave it
           intact so the customer can fix a line and retry. */}
-      <ClearCartOnMount orderNumber={order.orderNumber} />
+      <ClearCartOnMount
+        orderNumber={order.orderNumber}
+        preorderVariantId={
+          order.preorder ? order.items[0]?.variantId : undefined
+        }
+      />
       {/* Browser Purchase for the Pixel and GA4 — once per order, only soon
           after placement. Product IDs, prices, colours and the discount only:
           nothing about the customer is passed down. */}
@@ -127,7 +133,7 @@ export default async function CheckoutSuccessPage({
           <div className={styles.shade} />
           <div className="chrome-grain" />
 
-          <div className="relative z-10 flex flex-col items-center">
+          <div className="relative z-10 flex w-full flex-col items-center">
             <h1 className="chrome-display text-[clamp(3.2rem,11vw,10rem)] [text-shadow:0_2px_24px_rgba(0,0,0,0.35)]">
               <span className={styles.mask}>
                 <span style={{ "--d": "120ms" } as React.CSSProperties}>
@@ -144,8 +150,9 @@ export default async function CheckoutSuccessPage({
               className={`${styles.fadeIn} font-plain mt-6 max-w-md text-[15px] leading-relaxed text-white/85`}
               style={{ "--d": "600ms" } as React.CSSProperties}
             >
-              Your acquisition has been secured. We are preparing your piece
-              with the utmost care.
+              {order.preorder
+                ? `Your pre-order is in. We will deliver it by ${formatOrderDate(order.preorder.promisedAt)}.`
+                : "Your acquisition has been secured. We are preparing your piece with the utmost care."}
             </p>
 
             {/* The one number worth writing down, on a solid plate so it

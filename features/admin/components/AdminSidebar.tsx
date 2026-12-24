@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   Menu,
   LayoutDashboard,
+  CalendarClock,
   ClipboardList,
   Package,
   TicketPercent,
@@ -20,6 +21,7 @@ import Logo from "@/components/layout/Logo";
 const navItems = [
   { label: "Sales Overview", href: "/admin", icon: LayoutDashboard },
   { label: "Order Manager", href: "/admin/orders", icon: ClipboardList },
+  { label: "Pre-orders", href: "/admin/pre-orders", icon: CalendarClock },
   { label: "Products Control", href: "/admin/products", icon: Package },
   { label: "Coupons", href: "/admin/coupons", icon: TicketPercent },
   { label: "Logistics", href: "/admin/logistics", icon: Truck },
@@ -72,7 +74,7 @@ function NavItems() {
             href={item.href}
             // No background prefetch. Every admin page is dynamic: a
             // connection, a session check and a full render. After an admin
-            // Server Action revalidates, all seven links used to refetch at
+            // Server Action revalidates, all of these links used to refetch at
             // once. Those bursts used up the Workers Free plan's CPU allowance,
             // so the request that mattered (often the action itself) was
             // killed with a 503.

@@ -18,6 +18,7 @@ import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { deleteOrder } from "@/features/admin/lib/order-actions";
 import type { OrderStatus } from "@/features/admin/lib/types";
+import { hasShipped } from "@/features/orders/lib/order-status";
 
 /** Statuses where the goods are normally still on our shelf. */
 const STILL_IN_HAND: readonly OrderStatus[] = ["Pending", "Confirmed"];
@@ -33,6 +34,7 @@ export default function DeleteOrderDialog({
   status,
   unitCount,
   stockReturned,
+  isPreorder,
 }: {
   orderNumber: string;
   status: OrderStatus;
@@ -40,6 +42,7 @@ export default function DeleteOrderDialog({
   unitCount: number;
   /** A cancel or restocking return already gave the units back. */
   stockReturned: boolean;
+  isPreorder: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
     guardAction(deleteOrder),
@@ -79,6 +82,10 @@ export default function DeleteOrderDialog({
           {stockReturned ? (
             <p className="text-muted-foreground text-sm">
               This order&apos;s stock has already been returned.
+            </p>
+          ) : isPreorder && !hasShipped(status) ? (
+            <p className="text-muted-foreground text-sm">
+              This pre-order took no stock, so there is none to return.
             </p>
           ) : (
             <label className="border-border flex cursor-pointer items-start gap-3 border p-3">

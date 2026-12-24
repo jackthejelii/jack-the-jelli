@@ -75,6 +75,16 @@ export default async function ShippingPolicyPage() {
         spoken to you.
       </p>
 
+      <h2>Pre-orders</h2>
+      <p>
+        When a colour is out of stock you may be able to pre-order it. We
+        deliver a pre-order within one month of the day you place it. You see
+        the date before you order, and it is on your confirmation. The{" "}
+        {deliveryDaysMin} to {deliveryDaysMax} business days above do not apply
+        to pre-orders. We still call to confirm, and you still pay in cash at
+        the door.
+      </p>
+
       <h2>How you pay</h2>
       <p>
         <strong>Cash on delivery, always.</strong> You pay the courier in cash
@@ -104,11 +114,13 @@ export default async function ShippingPolicyPage() {
 
       <h2>If something arrives damaged</h2>
       <p>
-        <strong>Check the piece while the delivery person is still at your
-        door.</strong> That is the only time an exchange is possible. If the
-        parcel arrives damaged, or is not what you ordered, hand it back then
-        and call us on {contactPhone}. It returns to us at no cost to you and we
-        will exchange it or cancel the order.
+        <strong>
+          Check the piece while the delivery person is still at your door.
+        </strong>{" "}
+        That is the only time an exchange is possible. If the parcel arrives
+        damaged, or is not what you ordered, hand it back then and call us on{" "}
+        {contactPhone}. It returns to us at no cost to you and we will exchange
+        it or cancel the order.
       </p>
       <p>
         Once the delivery person has left, the sale is final, with no exchanges,

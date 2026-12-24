@@ -109,6 +109,11 @@ export default async function ReturnsPolicyPage() {
         can still decline it when it arrives. Telling us in advance saves
         everyone the journey.
       </p>
+      <p>
+        This includes pre-orders: you can cancel one at no cost at any time
+        before it is dispatched. When it arrives, the same rules apply as for
+        any other order.
+      </p>
 
       <h2>If something goes wrong anyway</h2>
       <p>
