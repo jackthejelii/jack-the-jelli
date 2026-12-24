@@ -11,6 +11,7 @@ import OrderHistoryPanel from "@/features/admin/components/OrderHistoryPanel";
 import OrderItemsPanel from "@/features/admin/components/OrderItemsPanel";
 import OrderPanel from "@/features/admin/components/OrderPanel";
 import OrderStatusControls from "@/features/admin/components/OrderStatusControls";
+import PreorderBadge from "@/features/admin/components/PreorderBadge";
 import { getOrderByNumber } from "@/features/admin/lib/orders";
 import { ORDER_STATUS_COPY } from "@/features/orders/lib/order-status";
 
@@ -64,6 +65,7 @@ export default async function AdminOrderDetailPage({
             Placed {formatOrderDateTime(order.placedAt ?? order.createdAt)} ·{" "}
             {ORDER_STATUS_COPY[order.status].description}
           </p>
+          {order.preorder && <PreorderBadge preorder={order.preorder} />}
         </div>
 
         {order.status === "Pending" && (
@@ -91,6 +93,7 @@ export default async function AdminOrderDetailPage({
               status={order.status}
               paymentStatus={order.paymentStatus}
               unitCount={unitCount}
+              isPreorder={Boolean(order.preorder)}
             />
           </OrderPanel>
 
@@ -108,6 +111,7 @@ export default async function AdminOrderDetailPage({
               status={order.status}
               unitCount={unitCount}
               stockReturned={order.stockReturned}
+              isPreorder={Boolean(order.preorder)}
             />
           </OrderPanel>
         </div>

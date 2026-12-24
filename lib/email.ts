@@ -6,6 +6,7 @@ import {
 import { formatPrice } from "@/features/products/lib/format";
 import { LEGAL_INFO } from "@/features/legal/lib/legal-info";
 import { VERIFICATION_CODE_MINUTES } from "@/features/auth/lib/verification-code";
+import { formatOrderDate } from "@/lib/datetime";
 import { getSettings } from "@/lib/settings";
 
 /**
@@ -342,6 +343,8 @@ export interface OrderConfirmationParams {
   discount?: AppliedDiscount;
   deliveryFee: number;
   totalAmount: number;
+  /** Pre-orders only: the day we promised delivery by. */
+  promisedDeliveryAt?: Date;
 }
 
 /**
@@ -356,6 +359,7 @@ function renderOrderSummary({
   discount,
   deliveryFee,
   totalAmount,
+  promisedDeliveryAt,
 }: Omit<OrderConfirmationParams, "to" | "customerName">) {
   const cell = `padding:8px 0;font-family:${SANS};font-size:14px;`;
   const rows = items
@@ -392,6 +396,7 @@ function renderOrderSummary({
         ${totalRow("Subtotal", formatPrice(subtotal))}${discountRow}
         ${totalRow("Delivery", deliveryFee === 0 ? "Free" : formatPrice(deliveryFee))}
         ${totalRow("Total due on delivery", formatPrice(totalAmount), true)}
+        ${promisedDeliveryAt ? totalRow("Delivered by", formatOrderDate(promisedDeliveryAt), true) : ""}
       </table>
     </div>
   `;
@@ -411,6 +416,7 @@ export async function sendOrderConfirmationEmail({
   discount,
   deliveryFee,
   totalAmount,
+  promisedDeliveryAt,
 }: OrderConfirmationParams) {
   const baseUrl = process.env.BETTER_AUTH_URL ?? "";
 
@@ -420,9 +426,11 @@ export async function sendOrderConfirmationEmail({
     // gets its own address. Falls back to EMAIL_FROM when unset, which keeps
     // this working on an environment that has not added the variable yet.
     from: process.env.EMAIL_FROM_ORDERS,
-    subject: `Order ${orderNumber} received — Jack The Jelli`,
-    heading: "We have your order",
-    bodyText: `Thank you, ${customerName}. We'll call you shortly on the number you gave to confirm this order before it's prepared. Payment is cash on delivery.`,
+    subject: `${promisedDeliveryAt ? "Pre-order" : "Order"} ${orderNumber} received — Jack The Jelli`,
+    heading: promisedDeliveryAt
+      ? "We have your pre-order"
+      : "We have your order",
+    bodyText: `Thank you, ${customerName}. We'll call you shortly on the number you gave to confirm this order before it's prepared.${promisedDeliveryAt ? ` We will deliver it by ${formatOrderDate(promisedDeliveryAt)}.` : ""} Payment is cash on delivery.`,
     summaryHtml: renderOrderSummary({
       orderNumber,
       items,
@@ -430,6 +438,7 @@ export async function sendOrderConfirmationEmail({
       discount,
       deliveryFee,
       totalAmount,
+      promisedDeliveryAt,
     }),
     action: baseUrl
       ? {

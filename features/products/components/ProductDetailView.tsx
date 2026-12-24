@@ -6,6 +6,12 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getStockStatus } from "@/features/products/lib/stock";
 import { defaultVariant } from "@/features/products/lib/variants";
+import PromisedDate from "@/features/checkout/components/PromisedDate";
+import {
+  canPreorder,
+  PREORDER_DISCOUNT_PERCENT,
+  preorderPrice,
+} from "@/features/checkout/lib/preorder";
 import AddToCartButton from "@/features/products/components/AddToCartButton";
 import ColorSwatches from "@/features/products/components/ColorSwatches";
 import MobileBuyBar from "@/features/products/components/MobileBuyBar";
@@ -61,6 +67,7 @@ export default function ProductDetailView({
   product,
   lowStockThreshold,
   shippingCopy,
+  preorderShippingCopy,
 }: {
   product: ProductDetail;
   /**
@@ -71,6 +78,8 @@ export default function ProductDetailView({
   lowStockThreshold: number;
   /** The delivery sentence for the spec list, built from live settings. */
   shippingCopy: string;
+  /** The same sentence for a colour that is on pre-order. */
+  preorderShippingCopy: string;
 }) {
   // Opens on the first colourway with stock — see defaultVariant.
   const [selectedId, setSelectedId] = useState(
@@ -102,6 +111,7 @@ export default function ProductDetailView({
 
   const stockStatus = getStockStatus(selected?.stock ?? 0, lowStockThreshold);
   const soldOut = stockStatus === "out-of-stock";
+  const preorder = !!selected && canPreorder(product, selected);
 
   // Caps the title so its longest word fits the column instead of splitting.
   // The title face runs about 1.06em per character at most.
@@ -175,7 +185,17 @@ export default function ProductDetailView({
               </h1>
             </div>
             <p className="font-plain mt-5 text-[22px] leading-none tabular-nums">
-              {formatPrice(product.price)}
+              {preorder ? (
+                <>
+                  {formatPrice(preorderPrice(product.price))}{" "}
+                  <s className="ml-2 text-[16px] text-white/50">
+                    <span className="sr-only">Usual price </span>
+                    {formatPrice(product.price)}
+                  </s>
+                </>
+              ) : (
+                formatPrice(product.price)
+              )}
             </p>
 
             {/* Must-read copy stays in Inter (font-plain), per the type split. */}
@@ -208,6 +228,7 @@ export default function ProductDetailView({
                   variants={product.variants}
                   selectedId={selected?.id ?? ""}
                   onSelect={setSelectedId}
+                  preordersEnabled={product.preordersEnabled}
                   showNames
                   className="mt-4"
                 />
@@ -244,8 +265,16 @@ export default function ProductDetailView({
                 />
                 {/* About the selected colour, not the piece: a sold-out black
                     says nothing about the tan sitting next to it. */}
-                {stockLabel(selected?.stock ?? 0, lowStockThreshold)}
+                {preorder
+                  ? "Out of stock, open for pre-order"
+                  : stockLabel(selected?.stock ?? 0, lowStockThreshold)}
               </p>
+              {preorder && (
+                <p className="font-plain text-foreground text-[15px] leading-[1.6]">
+                  {PREORDER_DISCOUNT_PERCENT}% off when you pre-order.{" "}
+                  <PromisedDate />.
+                </p>
+              )}
               {selected && (
                 <AddToCartButton
                   product={product}
@@ -280,7 +309,7 @@ export default function ProductDetailView({
             <ProductSpecList
               material={product.material}
               dimensions={product.dimensions}
-              shippingCopy={shippingCopy}
+              shippingCopy={preorder ? preorderShippingCopy : shippingCopy}
             />
           </div>
         </div>

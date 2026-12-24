@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import ProductEditor from "@/features/admin/components/ProductEditor";
 import { getCategoryOptions } from "@/features/admin/lib/categories";
+import { getOpenPreorderUnits } from "@/features/admin/lib/preorders";
 import { getProductById } from "@/features/admin/lib/products";
 
 interface EditProductPageProps {
@@ -20,12 +21,19 @@ export default async function EditProductPage({
 
   const { id } = await params;
 
-  const [product, categories] = await Promise.all([
+  const [product, categories, openPreorders] = await Promise.all([
     getProductById(id),
     getCategoryOptions(),
+    getOpenPreorderUnits(id),
   ]);
 
   if (!product) notFound();
 
-  return <ProductEditor product={product} categories={categories} />;
+  return (
+    <ProductEditor
+      product={product}
+      categories={categories}
+      openPreorders={openPreorders}
+    />
+  );
 }

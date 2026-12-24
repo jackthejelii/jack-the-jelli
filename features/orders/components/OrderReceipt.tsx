@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { discountLabel } from "@/features/checkout/lib/discount";
+import { formatOrderDate } from "@/lib/datetime";
+import { ORDER_STATUS_TONE } from "@/features/orders/lib/order-status";
 import { formatPrice } from "@/features/products/lib/format";
 import { formatBdPhone } from "@/features/orders/lib/phone";
 import type { OrderDTO } from "@/features/orders/lib/order-types";
@@ -18,6 +20,17 @@ export default function OrderReceipt({ order }: { order: OrderDTO }) {
 
   return (
     <div className="chrome-panel font-plain overflow-hidden">
+      {order.preorder && (
+        <div className="border-border flex items-baseline justify-between gap-4 border-b px-5 py-4 md:px-6">
+          <p className="chrome-label text-foreground">Pre-order</p>
+          {/* A date still to come only makes sense while it is on its way. */}
+          {ORDER_STATUS_TONE[order.status] === "live" && (
+            <p className="text-foreground text-right text-[14px]">
+              Delivered by {formatOrderDate(order.preorder.promisedAt)}
+            </p>
+          )}
+        </div>
+      )}
       <ul className="divide-border divide-y">
         {order.items.map((item) => (
           <li

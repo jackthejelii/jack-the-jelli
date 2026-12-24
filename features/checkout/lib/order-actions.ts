@@ -8,7 +8,7 @@ import { getSession } from "@/lib/auth-guard";
 import { connectDB } from "@/lib/db";
 import {
   getMemberDiscountPercent,
-  getSettings,
+  getLiveSettings,
   toDeliveryRates,
 } from "@/lib/settings";
 import { sendOrderConfirmationEmail } from "@/lib/email";
@@ -49,6 +49,11 @@ import {
   pickDiscount,
   type AppliedDiscount,
 } from "@/features/checkout/lib/discount";
+import {
+  canPreorder,
+  PREORDER_DISCOUNT_PERCENT,
+  promisedDeliveryDate,
+} from "@/features/checkout/lib/preorder";
 import { appendReceipt } from "@/features/checkout/lib/receipt";
 import {
   buildPurchaseContext,
@@ -68,12 +73,47 @@ type PurchasableProduct = {
   slug: string;
   price: number;
   status: string;
+  /** Missing means on — see models/Product.ts. */
+  preordersEnabled?: boolean;
   /** SKU, stock and photographs all live per colourway — see models/Product.ts. */
   variants: IProductVariant[];
 };
 
 const RETRY_MESSAGE =
   "Something went wrong while placing your order. Nothing has been charged — please try again.";
+
+/**
+ * Why this colourway can't be pre-ordered, or null when it can. Stock is
+ * checked first: a piece that came back should be sold, not promised.
+ */
+function refusePreorder(
+  product: Pick<PurchasableProduct, "status" | "preordersEnabled"> | null,
+  variant: { stock: number } | undefined,
+): Pick<CheckoutFormState, "preorderRefused" | "message"> | null {
+  const onSale = product?.status === "Published" ? product : null;
+  if (onSale && variant && variant.stock > 0) {
+    return {
+      preorderRefused: { available: variant.stock },
+      message:
+        "Good news: this piece is back in stock, so your pre-order was not placed. You can buy it now and get it sooner.",
+    };
+  }
+  if (
+    onSale &&
+    variant &&
+    canPreorder(
+      { preordersEnabled: onSale.preordersEnabled !== false },
+      variant,
+    )
+  ) {
+    return null;
+  }
+  return {
+    preorderRefused: { available: 0 },
+    message:
+      "Pre-orders for this piece have closed, so nothing was placed. Please choose another colour or piece.",
+  };
+}
 
 /** Put an abandoned order's units back on the shelf. */
 async function returnStock(lines: IOrderItem[]) {
@@ -162,6 +202,13 @@ async function voidDraft(
  *   8. roll back and void the Draft if any line lost its race, or
  *   9. flip the Draft to Pending
  *
+ * A pre-order takes the same steps with one line and no stock. Step 3 asks
+ * whether it can be pre-ordered instead of whether it can be filled, and steps
+ * 7 and 8 become that same question again: the piece must still be out of
+ * stock, or the Draft is voided. `stockCommittedAt` is never set and nothing is
+ * ever added to `decremented`, which is what keeps every rollback from giving
+ * back units it never took.
+ *
  * An error after step 5 (a dropped connection, say) also voids the Draft and
  * returns what it took, or the customer's retry would be told the order is
  * still being placed until the admin's sweep. Only a crash leaves one behind.
@@ -181,11 +228,15 @@ export async function placeOrder(
   // The shop's own settings, read once and used for three things below: whether
   // orders are being taken at all, the member discount, and what delivery costs.
   //
-  // A cached read, so this is not a database round trip per checkout — see
-  // getSettings(). It also cannot throw, which is why it is safe to have it
-  // this early, ahead of the try/catch: a settings failure falls back to the
-  // rates this codebase shipped with rather than refusing the order.
-  const settings = await getSettings();
+  // Read live, not from the cache: closing the shop has to stop orders at once,
+  // even when the cached copy couldn't be expired. It also cannot throw, which
+  // is why it is safe to have it this early, ahead of the try/catch: a failure
+  // falls back to the cached copy rather than refusing the order.
+  const settings = await getLiveSettings();
+  const quote = {
+    rates: toDeliveryRates(settings),
+    memberPercent: getMemberDiscountPercent(settings),
+  };
 
   // Refused server-side, not merely hidden in the UI. /checkout stops
   // rendering the form while the shop is closed, but the form is a public HTTP
@@ -222,6 +273,7 @@ export async function placeOrder(
     street,
     notes,
     items,
+    isPreorder,
     idempotencyKey,
     attribution,
     couponCode,
@@ -250,6 +302,8 @@ export async function placeOrder(
     discount?: AppliedDiscount;
     deliveryFee: number;
     totalAmount: number;
+    /** Pre-orders only. */
+    promisedDeliveryAt?: Date;
   } | null = null;
   /** Set when a decrement leaves a colourway at zero. */
   let soldOutChanged = false;
@@ -292,6 +346,16 @@ export async function placeOrder(
         // that really was placed and was cancelled afterwards. It can't be
         // replayed, and its key can't be reused, so the customer is told to
         // touch the cart, which rotates the key and frees them to re-order.
+        // A pre-order has no cart to touch, so its page swaps the key itself.
+        if (isPreorder) {
+          return {
+            ok: false,
+            values,
+            keySpent: true,
+            message:
+              "That pre-order was cancelled, so it can't be reopened. Press Place pre-order again to place a new one.",
+          };
+        }
         return {
           ok: false,
           values,
@@ -312,7 +376,7 @@ export async function placeOrder(
           ),
         },
       })
-        .select("name slug price status variants")
+        .select("name slug price status preordersEnabled variants")
         .lean<PurchasableProduct[]>();
 
       const byId = new Map(
@@ -328,8 +392,18 @@ export async function placeOrder(
 
       // Checked before anything is written: an order that can't be filled
       // should never create a row at all.
+      if (isPreorder) {
+        // The schema allows a pre-order exactly one line.
+        const product = byId.get(items[0].productId);
+        const refusal = refusePreorder(
+          product ?? null,
+          findVariant(product, items[0].variantId),
+        );
+        if (refusal) return { ok: false, values, ...refusal };
+      }
+
       const unavailable: UnavailableLine[] = [];
-      for (const line of items) {
+      for (const line of isPreorder ? [] : items) {
         const product = byId.get(line.productId);
         const variant = findVariant(product, line.variantId);
 
@@ -411,6 +485,7 @@ export async function placeOrder(
       // an account is never required.
       const session = await getSession();
       const memberPercent = session ? getMemberDiscountPercent(settings) : 0;
+      const preorderPercent = isPreorder ? PREORDER_DISCOUNT_PERCENT : 0;
 
       const deliveryZone = getDeliveryZone(district);
       // Priced from the shop's settings, read server-side at the top of this
@@ -430,16 +505,22 @@ export async function placeOrder(
       // member discount when they have one. Nothing is placed: that total is
       // higher than the one they saw, so it takes a second press.
       const refuseCoupon = (reason: CouponRefusalReason): PlaceOrderState => {
-        const fallback = pickDiscount(subtotal, { memberPercent });
+        const fallback = pickDiscount(subtotal, {
+          memberPercent,
+          preorderPercent,
+        });
         const couponRefused: CouponRefusal = {
           reason,
           discountPercent: fallback?.percent ?? 0,
+          discountKind: fallback?.kind,
+          isPreorder,
           total: subtotal - (fallback?.amount ?? 0) + deliveryFee,
         };
         return {
           ok: false,
           values,
           couponRefused,
+          quote,
           message: couponRefusalMessage(couponRefused),
         };
       };
@@ -448,7 +529,11 @@ export async function placeOrder(
       if (lookup && !lookup.ok) return refuseCoupon(lookup.reason);
       const coupon = lookup?.ok ? lookup.coupon : null;
 
-      const discount = pickDiscount(subtotal, { memberPercent, coupon });
+      const discount = pickDiscount(subtotal, {
+        memberPercent,
+        coupon,
+        preorderPercent,
+      });
       // A bigger discount than the one on screen is fine; a smaller one would
       // charge more than the customer agreed to.
       if ((discount?.percent ?? 0) < (expectedDiscountPercent ?? 0)) {
@@ -456,11 +541,12 @@ export async function placeOrder(
           ok: false,
           values,
           discountChanged: true,
+          quote,
           message:
             "Your discount has changed since you opened this page, so nothing was placed. Check the new total, then place your order again.",
         };
       }
-      // Null when the member discount won, so the code is neither recorded
+      // Null when another discount won, so the code is neither recorded
       // nor used up.
       const appliedCoupon = discount?.kind === "coupon" ? coupon : null;
       const orderDiscount: IOrderDiscount | undefined = discount
@@ -481,6 +567,7 @@ export async function placeOrder(
           ok: false,
           values,
           totalChanged: true,
+          quote,
           message:
             "A price has changed since you opened this page, so nothing was placed. Check the new total, then place your order again.",
         };
@@ -496,6 +583,9 @@ export async function placeOrder(
       const contactEmail = email ?? session?.user.email ?? undefined;
 
       const claimedAt = new Date();
+      const promisedDeliveryAt = isPreorder
+        ? promisedDeliveryDate(claimedAt)
+        : undefined;
       let draftId: Types.ObjectId | null = null;
       let orderNumber = "";
 
@@ -526,6 +616,7 @@ export async function placeOrder(
             deliveryFee,
             totalAmount,
             attribution,
+            ...(isPreorder && { isPreorder, promisedDeliveryAt }),
             status: "Draft",
             paymentStatus: "pending",
             statusHistory: [{ status: "Draft", at: claimedAt }],
@@ -576,6 +667,31 @@ export async function placeOrder(
         return refuseCoupon("used_up");
       }
 
+      // A pre-order is only for a piece that is out of stock. Asked again on a
+      // fresh read, in case it was restocked while the order was being worked
+      // out. No stock has moved, so there is nothing to roll back.
+      if (isPreorder) {
+        const [line] = orderItems;
+        const current = await Product.findOne(
+          { _id: line.product },
+          {
+            status: 1,
+            preordersEnabled: 1,
+            variants: { $elemMatch: { _id: line.variantId } },
+          },
+        ).lean<PurchasableProduct | null>();
+        const refusal = refusePreorder(current, current?.variants?.[0]);
+        if (refusal) {
+          await voidDraft(draftId, {
+            idempotencyKey,
+            orderNumber,
+            note: "No longer available to pre-order at placement",
+          });
+          openDraft = null;
+          return { ok: false, values, ...refusal };
+        }
+      }
+
       // Stock is not reserved at add-to-cart, so this is the first and only
       // moment it moves. The filter does the checking: matching the colourway
       // and `stock: {$gte: qty}` in one $elemMatch makes the read-and-write a
@@ -584,7 +700,8 @@ export async function placeOrder(
       // decrementing the black bifold can never touch the tan one.
       let lost: UnavailableLine | null = null;
 
-      for (const line of orderItems) {
+      // A pre-order takes no stock, so it never enters this loop.
+      for (const line of isPreorder ? [] : orderItems) {
         // findOneAndUpdate rather than updateOne only so the write hands back
         // what it left behind: same filter, same $inc, still one atomic
         // operation. The projection trims the answer to this one colourway.
@@ -674,7 +791,7 @@ export async function placeOrder(
         {
           $set: {
             status: "Pending",
-            stockCommittedAt: committedAt,
+            ...(!isPreorder && { stockCommittedAt: committedAt }),
             placedAt: committedAt,
           },
           $push: { statusHistory: { status: "Pending", at: committedAt } },
@@ -691,6 +808,7 @@ export async function placeOrder(
         discount: discount ?? undefined,
         deliveryFee,
         totalAmount,
+        promisedDeliveryAt,
       };
     }
   } catch (error) {
@@ -772,6 +890,7 @@ export async function placeOrder(
         discount: summary.discount,
         deliveryFee: summary.deliveryFee,
         totalAmount: summary.totalAmount,
+        promisedDeliveryAt: summary.promisedDeliveryAt,
       });
     } catch (error) {
       console.error("Order confirmation email failed", error);
@@ -780,10 +899,14 @@ export async function placeOrder(
 
   revalidatePath("/admin/orders");
   revalidateTag(ORDERS_TAG, "max");
-  revalidatePath("/collection");
-  // Every piece in the order now shows a lower count. By product id rather
-  // than by path: one tag covers the page under any slug it has had.
-  expireProductPages((summary?.items ?? []).map((line) => line.product));
+  // A pre-order moves no stock, so no storefront page has changed and none is
+  // expired: each of these is a KV write.
+  if (!isPreorder) {
+    revalidatePath("/collection");
+    // Every piece in the order now shows a lower count. By product id rather
+    // than by path: one tag covers the page under any slug it has had.
+    expireProductPages((summary?.items ?? []).map((line) => line.product));
+  }
   // Only when a colourway sold out: every other order leaves the cached grids
   // showing exactly what they showed before (see revalidateSoldOutBadges).
   if (soldOutChanged) revalidateSoldOutBadges();

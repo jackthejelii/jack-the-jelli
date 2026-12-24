@@ -59,6 +59,7 @@ function toPublicProduct(product: LeanProduct): PublicProduct {
       stock: variant.stock,
       thumbnail: variant.images?.[0]?.url,
     })),
+    preordersEnabled: product.preordersEnabled !== false,
   };
 }
 
@@ -88,6 +89,7 @@ function toProductDetail(product: LeanProduct): ProductDetail {
         publicId: image.publicId,
       })),
     })),
+    preordersEnabled: product.preordersEnabled !== false,
   };
 }
 
@@ -231,13 +233,13 @@ export async function getRelatedProducts({
  * Looks up a single product for the storefront detail page. Returns null for
  * anything not Published, so a Draft or Archived slug 404s instead of leaking.
  *
- * Cached rather than wrapped in React's `cache`. The old wrapper existed
- * because both `generateMetadata` and the page body call this, and Next
- * dedupes `fetch` but not arbitrary async functions — two identical round
- * trips per product view otherwise. `use cache` subsumes that: it dedupes
- * within a render *and* across requests, which React's `cache` never did.
+ * For `generateMetadata` only. The page body calls `findPublicProduct` below
+ * instead: its own cache entry already holds the result, and on a cold page
+ * both callers would miss here and each write the same entry to KV, which
+ * allows 1,000 writes a day. React's `cache` can't merge the two, because its
+ * scope is isolated inside `use cache`.
  *
- * It is also what makes the route prerenderable at all. Mongoose stamps
+ * Caching is also what makes the route prerenderable at all. Mongoose stamps
  * `new Date()` internally, and reading the clock in a Server Component before
  * any uncached data is not allowed under Cache Components — `generateMetadata`
  * is a separate entry point, so the page's own `use cache` does not cover it.
@@ -260,6 +262,16 @@ export async function getPublicProductBySlug(
   cacheTag(CATALOGUE_TAG);
   cacheLife("days");
 
+  return findPublicProduct(slug);
+}
+
+/**
+ * The uncached lookup behind `getPublicProductBySlug`. Call it only from inside
+ * a `"use cache"` function: it tags the caller's entry with the product's id.
+ */
+export async function findPublicProduct(
+  slug: string,
+): Promise<ProductDetail | null> {
   const normalised = slug.trim().toLowerCase();
   if (!normalised) return null;
 

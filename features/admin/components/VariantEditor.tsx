@@ -134,12 +134,15 @@ function seedRows(
  */
 export default function VariantEditor({
   initialVariants = [],
+  openPreorders = {},
   echoedValue,
   error,
   onDirty,
   ref,
 }: {
   initialVariants?: ProductVariantDTO[];
+  /** Open pre-order units, by variant id. A new product has none. */
+  openPreorders?: Record<string, number>;
   /** The `variants` JSON echoed back by a failed submit, if there was one. */
   echoedValue?: string;
   /** Every variant issue lands on one key — see toFieldErrors. */
@@ -398,8 +401,22 @@ export default function VariantEditor({
                 onChange={(event) =>
                   patchRow(row.key, { stock: event.target.value })
                 }
+                aria-describedby={
+                  openPreorders[row.id]
+                    ? `variant-preorders-${row.key}`
+                    : undefined
+                }
                 className="border-b-border h-12 rounded-none border-t-0 border-r-0 border-b border-l-0"
               />
+              {openPreorders[row.id] > 0 && (
+                <p
+                  id={`variant-preorders-${row.key}`}
+                  className="text-sm text-amber-700"
+                >
+                  {openPreorders[row.id]} on open pre-order. Fill those first,
+                  then enter only the units left.
+                </p>
+              )}
             </Field>
           </div>
 

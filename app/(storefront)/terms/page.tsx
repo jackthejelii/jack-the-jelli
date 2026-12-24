@@ -93,6 +93,15 @@ export default async function TermsOfServicePage() {
         is the one that applies to it.
       </p>
 
+      <h2>Pre-orders</h2>
+      <p>
+        A pre-order is an order for a piece that is out of stock. It covers one
+        colour and is placed separately from other items. The pre-order discount
+        follows the rule above: only one discount applies, and you get the
+        larger. We aim to deliver by the date shown on your order. If we cannot,
+        we will call you, and you can wait or cancel at no cost.
+      </p>
+
       <h2>Payment</h2>
       <p>
         <strong>We accept cash on delivery only.</strong> You pay the courier,

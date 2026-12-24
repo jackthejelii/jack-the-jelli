@@ -3,7 +3,10 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ACTION_FAILED_MESSAGE } from "@/features/admin/hooks/guardAction";
+import {
+  ACTION_FAILED_MESSAGE,
+  showWarning,
+} from "@/features/admin/hooks/guardAction";
 import { releaseStaleDrafts } from "@/features/admin/lib/order-actions";
 
 /**
@@ -32,6 +35,7 @@ export default function ReleaseDraftsButton({ count }: { count: number }) {
             if (result.ok) {
               setDone(true);
               toast.success(result.message ?? "Released.");
+              showWarning(result.warning);
             } else {
               toast.error(result.message ?? "Could not release the drafts.");
             }

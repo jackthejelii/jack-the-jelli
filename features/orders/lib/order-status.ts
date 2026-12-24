@@ -97,6 +97,15 @@ export function isTerminal(status: OrderStatus): boolean {
   return ALLOWED_NEXT[status].length === 0;
 }
 
+/**
+ * Whether an order's pieces have left us at least once. A pre-order takes no
+ * stock, so its pieces can only be put on the shelf after they have been made,
+ * sent and brought back.
+ */
+export function hasShipped(status: OrderStatus): boolean {
+  return ["Shipped", "Delivered", "Returned"].includes(status);
+}
+
 interface StatusCopy {
   /** Customer-facing name. "Pending" means nothing to a buyer. */
   label: string;

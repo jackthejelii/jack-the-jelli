@@ -15,7 +15,13 @@ export interface AdminFormState {
   values?: Record<string, string>;
   /** Form-level message (unexpected failure, or a summary). */
   message?: string;
+  /** Saved, but the operator has something left to do. Shown by guardAction. */
+  warning?: string;
 }
+
+/** The save worked, but Workers KV refused to expire the shop's cached pages. */
+export const STALE_SHOP_WARNING =
+  "Saved, but customers may still see the old version: today's Cloudflare storage limit is used up. After 6:00 AM, open Settings and save any tab to refresh the shop.";
 
 export const emptyFormState: AdminFormState = { ok: false };
 

@@ -62,6 +62,11 @@ export interface IProduct {
    * text field.
    */
   featured: boolean;
+  /**
+   * Whether a sold-out colourway can be pre-ordered. Missing means yes, so
+   * always read it as `!== false`.
+   */
+  preordersEnabled?: boolean;
   /** Never empty — see IProductVariant. The first entry is the default colour. */
   variants: IProductVariant[];
   /** Schema-only (D3a): no form control yet, kept so adding one needs no migration. */
@@ -128,6 +133,7 @@ const productSchema = new Schema<IProduct>(
     // Absent on every document written before this field existed, which reads
     // as false to a `featured: true` query — so no backfill is needed.
     featured: { type: Boolean, default: false },
+    preordersEnabled: { type: Boolean, default: true },
     variants: {
       type: [productVariantSchema],
       // `default: undefined` rather than the implicit `[]`, so an omitted

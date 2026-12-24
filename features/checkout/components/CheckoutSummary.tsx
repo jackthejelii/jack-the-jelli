@@ -2,7 +2,8 @@
 
 import type { RefObject } from "react";
 import Image from "next/image";
-import { ArrowUpRight, Loader2, Truck } from "lucide-react";
+import { ArrowUpRight, Loader2, Minus, Plus, Truck } from "lucide-react";
+import { MAX_LINE_QTY } from "@/features/cart/lib/limits";
 import { lineKey, type UnavailableLine } from "@/features/cart/lib/types";
 import {
   lineLabel,
@@ -10,7 +11,9 @@ import {
   useCartStore,
   type CartItem,
 } from "@/features/cart/lib/cartStore";
+import BuyInStockButton from "@/features/checkout/components/BuyInStockButton";
 import CouponBox from "@/features/checkout/components/CouponBox";
+import PromisedDate from "@/features/checkout/components/PromisedDate";
 import {
   amountToFreeDelivery,
   getDeliveryFee,
@@ -22,6 +25,7 @@ import {
   discountLabel,
   type AppliedDiscount,
 } from "@/features/checkout/lib/discount";
+import type { PreorderPiece } from "@/features/checkout/lib/preorder-piece";
 import type { CouponControls } from "@/features/checkout/lib/use-coupon";
 import { formatPrice } from "@/features/products/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,6 +56,7 @@ export default function CheckoutSummary({
   discountNotice,
   discountNoticeRef,
   rates,
+  preorder,
 }: {
   items: CartItem[];
   /** Products only, before the discount. */
@@ -77,6 +82,14 @@ export default function CheckoutSummary({
   discountNoticeRef: RefObject<HTMLParagraphElement | null>;
   /** The shop's live rates, from the server. Quoted here, enforced in placeOrder. */
   rates: DeliveryRates;
+  /** Set when this is a pre-order: one piece, with its quantity chosen here. */
+  preorder?: {
+    piece: PreorderPiece;
+    qty: number;
+    setQty: (qty: number) => void;
+    /** Units back in stock, when that is why the last attempt was refused. */
+    available: number;
+  };
 }) {
   const setQty = useCartStore((state) => state.setQty);
   const removeItem = useCartStore((state) => state.removeItem);
@@ -88,7 +101,11 @@ export default function CheckoutSummary({
 
   // Until the persisted cart is read back the subtotal is a false ৳0, so the
   // money rows show a placeholder instead of a figure that is about to change.
-  const loading = !useCartHydrated();
+  // A pre-order doesn't come from the cart, so it has nothing to wait for.
+  const cartHydrated = useCartHydrated();
+  const loading = !preorder && !cartHydrated;
+  /** The pre-order was refused because it can be bought normally now. */
+  const backInStock = Boolean(preorder && preorder.available > 0);
 
   const money = (amount: number) => (unpriced ? "…" : formatPrice(amount));
   const moneyOrSkeleton = (amount: number, className: string) =>
@@ -146,13 +163,24 @@ export default function CheckoutSummary({
                   {line.color}
                 </p>
               )}
-              <p
-                className={`mt-1 text-[11px] font-semibold tracking-widest uppercase ${
-                  line.qty > 0 ? "text-on-surface-variant" : "text-destructive"
-                }`}
-              >
-                {line.qty > 0 ? `Qty ${line.qty}` : "Sold out"}
-              </p>
+              {preorder ? (
+                <QuantityStepper
+                  qty={preorder.qty}
+                  setQty={preorder.setQty}
+                  disabled={pending}
+                  label={lineLabel(line)}
+                />
+              ) : (
+                <p
+                  className={`mt-1 text-[11px] font-semibold tracking-widest uppercase ${
+                    line.qty > 0
+                      ? "text-on-surface-variant"
+                      : "text-destructive"
+                  }`}
+                >
+                  {line.qty > 0 ? `Qty ${line.qty}` : "Sold out"}
+                </p>
+              )}
             </div>
             <p className="text-foreground shrink-0 text-[14px] tabular-nums">
               {line.qty > 0 ? money(line.price * line.qty) : "—"}
@@ -160,6 +188,12 @@ export default function CheckoutSummary({
           </li>
         ))}
       </ul>
+
+      {preorder && (
+        <p className="mt-5 rounded-[10px] border border-[#f2c94c]/40 bg-[#f2c94c]/[0.07] px-4 py-3 text-[14px] leading-relaxed text-[#f5d77a]">
+          Pre-order. <PromisedDate />.
+        </p>
+      )}
 
       {unavailable && unavailable.length > 0 && (
         <div
@@ -247,6 +281,7 @@ export default function CheckoutSummary({
           <Skeleton aria-hidden="true" className="h-3.5 w-48" />
         ) : (
           shortfall > 0 &&
+          !preorder &&
           !unpriced && (
             <p className="text-on-surface-variant text-[12px] leading-relaxed">
               Add {formatPrice(shortfall)} more for free delivery.
@@ -292,38 +327,96 @@ export default function CheckoutSummary({
         <p
           ref={discountNoticeRef}
           role="alert"
-          className="border-destructive/50 bg-destructive/10 text-destructive mt-6 border px-4 py-3 text-[14px] leading-relaxed"
+          className={
+            backInStock
+              ? "mt-6 rounded-[10px] border border-[#f2c94c]/40 bg-[#f2c94c]/[0.07] px-4 py-3 text-[14px] leading-relaxed text-[#f5d77a]"
+              : "border-destructive/50 bg-destructive/10 text-destructive mt-6 border px-4 py-3 text-[14px] leading-relaxed"
+          }
         >
           {discountNotice}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending || blocked || unpriced || sellable.length === 0}
-        className="chrome-cta focus-visible:outline-ring mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        {pending ? (
-          <>
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            Placing your order…
-          </>
-        ) : (
-          <>
-            Complete Order
-            <ArrowUpRight
-              className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-          </>
-        )}
-      </button>
+      {preorder && backInStock ? (
+        <BuyInStockButton
+          piece={preorder.piece}
+          available={preorder.available}
+          qty={preorder.qty}
+          className="chrome-cta focus-visible:outline-ring mt-4 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+        />
+      ) : (
+        <button
+          type="submit"
+          disabled={pending || blocked || unpriced || sellable.length === 0}
+          className="chrome-cta focus-visible:outline-ring mt-6 h-14 w-full text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {pending ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Placing your order…
+            </>
+          ) : (
+            <>
+              {preorder ? "Place pre-order" : "Complete Order"}
+              <ArrowUpRight
+                className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </>
+          )}
+        </button>
+      )}
 
       <p className="text-on-surface-variant mt-4 flex items-center justify-center gap-2 text-[12px]">
         <Truck className="size-3.5" aria-hidden="true" />
         Pay in cash when it arrives
       </p>
     </aside>
+  );
+}
+
+/** Same boxed cells as the cart sheet's stepper (CartLine). */
+function QuantityStepper({
+  qty,
+  setQty,
+  disabled,
+  label,
+}: {
+  qty: number;
+  setQty: (qty: number) => void;
+  /** While an order is being placed. */
+  disabled: boolean;
+  label: string;
+}) {
+  const step =
+    "text-foreground hover:bg-foreground hover:text-background focus-visible:ring-ring/50 flex size-8 items-center justify-center transition-colors duration-200 outline-none focus-visible:ring-3 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-30";
+  return (
+    <div className="border-input mt-2 inline-flex items-stretch border">
+      <button
+        type="button"
+        onClick={() => setQty(qty - 1)}
+        disabled={disabled || qty <= 1}
+        aria-label={`Decrease quantity of ${label}`}
+        className={step}
+      >
+        <Minus className="size-3.5" aria-hidden="true" />
+      </button>
+      <span
+        aria-live="polite"
+        className="border-input flex min-w-9 items-center justify-center border-x text-[13px] tabular-nums"
+      >
+        {qty}
+      </span>
+      <button
+        type="button"
+        onClick={() => setQty(qty + 1)}
+        disabled={disabled || qty >= MAX_LINE_QTY}
+        aria-label={`Increase quantity of ${label}`}
+        className={step}
+      >
+        <Plus className="size-3.5" aria-hidden="true" />
+      </button>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
+import { connection } from "next/server";
 import { AlertTriangle } from "lucide-react";
 
-import { getSettings } from "@/lib/settings";
+import { getLiveSettings } from "@/lib/settings";
 import SettingsView from "@/features/admin/components/settings/SettingsView";
 
 /**
@@ -10,15 +11,14 @@ import SettingsView from "@/features/admin/components/settings/SettingsView";
  * settings and hands them to the view. The five forms and their actions live
  * in `features/admin`.
  *
- * No `connection()` here, unlike `/admin/orders/[id]`. That page needs it
- * because it reads the database uncached and would otherwise be prerendered
- * against a clock; this one reads `getSettings()`, which is a `"use cache"`
- * function and therefore prerenderable on purpose. The role gate in
- * `app/admin/layout.tsx` is what makes the page private, and it already sits
- * behind its own Suspense boundary.
+ * Reads the database, not the cached `getSettings()`: the forms are filled from
+ * this, so saving a tab that showed old values would undo a newer change.
+ * `connection()` keeps that uncached read out of a prerender. The role gate in
+ * `app/admin/layout.tsx` is what makes the page private.
  */
 export default async function AdminSettingsPage() {
-  const settings = await getSettings();
+  await connection();
+  const settings = await getLiveSettings();
 
   const closed = settings.maintenanceMode || settings.ordersPaused;
 

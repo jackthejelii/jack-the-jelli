@@ -3,9 +3,11 @@
 import { useRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
+import AppLink from "@/components/layout/AppLink";
 import { cn } from "@/lib/utils";
 import { lineLabel, useCartStore } from "@/features/cart/lib/cartStore";
 import { findProductImage, flyToCart } from "@/features/cart/lib/fly-to-cart";
+import { canPreorder } from "@/features/checkout/lib/preorder";
 import { trackAddToCart } from "@/features/tracking/lib/track";
 
 /**
@@ -18,6 +20,8 @@ export interface AddToCartProduct {
   slug: string;
   name: string;
   price: number;
+  /** Turns "Sold out" into "Pre-order" — see canPreorder. */
+  preordersEnabled: boolean;
 }
 
 /**
@@ -94,31 +98,50 @@ export default function AddToCartButton({
     });
   };
 
+  const buttonClass = cn(
+    // The homepage's white CTA box: solid off-white, inverting to an
+    // outlined black box on hover (chrome-cta in app/globals.css).
+    "chrome-cta chrome-label active:translate-y-px",
+    "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+    variant === "detail" && "h-14 w-full",
+    variant === "card" && "h-11 w-full px-3",
+    variant === "sticky" && "h-12 shrink-0 px-6",
+    className,
+  );
+  const arrow = variant === "detail" && (
+    <ArrowUpRight
+      className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
+      strokeWidth={2}
+      aria-hidden="true"
+    />
+  );
+
+  // A pre-order is its own order, so this skips the cart and opens a checkout
+  // for this one colourway.
+  if (canPreorder(product, colorway)) {
+    return (
+      <AppLink
+        href={`/checkout/pre-order/${colorway.id}`}
+        // That page is rendered per request, and a grid holds many of these.
+        prefetch={false}
+        className={buttonClass}
+      >
+        Pre-order
+        {arrow}
+      </AppLink>
+    );
+  }
+
   return (
     <button
       ref={buttonRef}
       type="button"
       onClick={handleClick}
       disabled={soldOut}
-      className={cn(
-        // The homepage's white CTA box: solid off-white, inverting to an
-        // outlined black box on hover (chrome-cta in app/globals.css).
-        "chrome-cta chrome-label active:translate-y-px",
-        "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
-        variant === "detail" && "h-14 w-full",
-        variant === "card" && "h-11 w-full px-3",
-        variant === "sticky" && "h-12 shrink-0 px-6",
-        className,
-      )}
+      className={buttonClass}
     >
       {soldOut ? "Sold out" : "Add to cart"}
-      {variant === "detail" && !soldOut && (
-        <ArrowUpRight
-          className="absolute top-1.5 right-1.5 h-3.5 w-3.5"
-          strokeWidth={2}
-          aria-hidden="true"
-        />
-      )}
+      {!soldOut && arrow}
     </button>
   );
 }

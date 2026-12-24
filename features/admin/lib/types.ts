@@ -59,6 +59,8 @@ export interface ProductDTO {
   status: ProductStatus;
   /** Surfaces this product in the homepage featured strip. */
   featured: boolean;
+  /** Whether a sold-out colourway can be pre-ordered. On unless turned off. */
+  preordersEnabled: boolean;
   /**
    * Never empty. SKU, stock and photographs all live here — see
    * models/Product.ts.

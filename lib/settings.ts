@@ -205,6 +205,25 @@ export async function getSettings(): Promise<SiteSettings> {
 }
 
 /**
+ * The settings straight from the database, for the two places a stale copy does
+ * harm: `placeOrder`, which must refuse orders the moment the shop closes and
+ * charge the current delivery fee, and the admin settings form, where saving
+ * out-of-date fields would undo a newer change. The cached copy goes stale when
+ * Workers KV refuses the write that expires it (worker/kv-cache-adapter.ts).
+ *
+ * Never throws: it falls back to the cached read.
+ */
+export async function getLiveSettings(): Promise<SiteSettings> {
+  try {
+    await connectDB();
+    return merge(await Settings.findById(SETTINGS_DOC_ID).lean<ISettings>());
+  } catch (error) {
+    console.error("getLiveSettings failed, using the cached copy", error);
+    return getSettings();
+  }
+}
+
+/**
  * Whether the storefront should be shown as closed.
  *
  * The maintenance switch lives in the one Settings document, and local

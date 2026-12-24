@@ -14,6 +14,7 @@ import {
   readCategoryFormData,
   updateCategorySchema,
 } from "@/features/admin/lib/category-schema";
+import { withStaleShopWarning } from "@/features/admin/lib/stale-shop";
 import {
   CATALOGUE_TAG,
   CATEGORIES_TAG,
@@ -79,11 +80,11 @@ export async function createCategory(
   }
 
   revalidateCategoryConsumers();
-  return {
+  return withStaleShopWarning({
     ok: true,
     message: `Added “${created.name}”.`,
     category: { id: String(created._id), name: created.name },
-  };
+  });
 }
 
 export async function updateCategory(
@@ -125,11 +126,11 @@ export async function updateCategory(
   }
 
   revalidateCategoryConsumers();
-  return {
+  return withStaleShopWarning({
     ok: true,
     message: `Renamed to “${name}”.`,
     category: { id, name },
-  };
+  });
 }
 
 export async function deleteCategory(
@@ -168,5 +169,5 @@ export async function deleteCategory(
   }
 
   revalidateCategoryConsumers();
-  return { ok: true, message: "Category deleted." };
+  return withStaleShopWarning({ ok: true, message: "Category deleted." });
 }

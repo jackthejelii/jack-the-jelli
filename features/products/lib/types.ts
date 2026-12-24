@@ -28,6 +28,8 @@ export interface Product {
    * — a product id alone no longer names anything buyable.
    */
   variants: ProductVariant[];
+  /** Whether a sold-out colourway can be pre-ordered — see canPreorder. */
+  preordersEnabled: boolean;
 }
 
 /**
@@ -118,4 +120,6 @@ export interface ProductDetail {
   dimensions?: string;
   /** Never empty. The first entry is the colour the page opens on. */
   variants: ProductDetailVariant[];
+  /** Whether a sold-out colourway can be pre-ordered — see canPreorder. */
+  preordersEnabled: boolean;
 }

@@ -7,14 +7,16 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth-guard";
 import { connectDB } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { Order, Product, type IOrderItem } from "@/models";
+import { Order, Product, type IOrder, type IOrderItem } from "@/models";
 import type { AdminFormState } from "@/features/admin/lib/form-state";
+import { withStaleShopWarning } from "@/features/admin/lib/stale-shop";
 
 import { ORDERS_TAG } from "@/features/orders/lib/cache-tags";
 import { revalidateSoldOutBadges } from "@/features/products/lib/sold-out-cache";
 import { expireProductPages } from "@/features/products/lib/product-page-cache";
 import { ORDER_NUMBER_PATTERN } from "@/features/orders/lib/order-number";
 import {
+  hasShipped,
   ADMIN_SETTABLE_STATUSES,
   PAYMENT_STATUS_COPY,
   PAYMENT_STATUSES,
@@ -231,6 +233,10 @@ export async function updateOrderStatus(
 /**
  * Cancel an order and return its stock — exactly once.
  *
+ * A pre-order took no stock, so cancelling one returns none and leaves
+ * `stockRestoredAt` unset. If it had shipped and the piece came back, "Mark
+ * returned" is what puts it on the shelf.
+ *
  * `stockRestoredAt: null` is in the filter, so of two concurrent cancels only
  * one can match and only one restores. The status update itself is an
  * aggregation-pipeline update: every expression inside it sees the document as
@@ -263,6 +269,8 @@ export async function cancelOrder(
   const { orderNumber } = parsed.data;
   const note = readNote(formData);
 
+  /** Read off the order that was cancelled, not off the form. */
+  let isPreorder = false;
   /** Whether the restore brought a sold-out colourway back. */
   let restockedSoldOut = false;
   /** Products whose stock the committed restore raised. */
@@ -271,7 +279,7 @@ export async function cancelOrder(
   try {
     const mongooseInstance = await connectDB();
     const dbSession = await mongooseInstance.startSession();
-    let previous: { items: IOrderItem[]; status: OrderStatus } | null = null;
+    let previous: Pick<IOrder, "items" | "status" | "isPreorder"> | null = null;
 
     try {
       await dbSession.withTransaction(async () => {
@@ -296,7 +304,9 @@ export async function cancelOrder(
               $set: {
                 status: "Cancelled",
                 cancelledAt: at,
-                stockRestoredAt: at,
+                stockRestoredAt: {
+                  $cond: [{ $eq: ["$isPreorder", true] }, "$$REMOVE", at],
+                },
                 // paymentStatus is deliberately not written. Whether the courier
                 // came back with cash is the operator's call, not something to
                 // infer from the status this order happened to die in.
@@ -316,11 +326,13 @@ export async function cancelOrder(
             updatePipeline: true,
             session: dbSession,
           },
-        ).lean<{ items: IOrderItem[]; status: OrderStatus } | null>();
+        ).lean<Pick<IOrder, "items" | "status" | "isPreorder"> | null>();
 
         // Matched nothing, so wrote nothing: the empty transaction commits and
         // the diagnostic below explains why outside it.
         if (!previous) return;
+        isPreorder = previous.isPreorder === true;
+        if (isPreorder) return;
 
         // Only reached by the single caller that won the filter above.
         // Assigned, not OR-ed: withTransaction may re-run this callback, and
@@ -360,10 +372,15 @@ export async function cancelOrder(
   }
 
   revalidateOrder(orderNumber);
+  if (isPreorder) return { ok: true, message: "Pre-order cancelled." };
+
   revalidatePath("/collection");
   if (restockedSoldOut) revalidateSoldOutBadges();
   expireProductPages(restockedProducts);
-  return { ok: true, message: "Order cancelled and stock returned." };
+  return withStaleShopWarning({
+    ok: true,
+    message: "Order cancelled and stock returned.",
+  });
 }
 
 /**
@@ -482,12 +499,12 @@ export async function returnOrder(
   if (restock) revalidatePath("/collection");
   if (restockedSoldOut) revalidateSoldOutBadges();
   expireProductPages(restockedProducts);
-  return {
+  return withStaleShopWarning({
     ok: true,
     message: restock
       ? "Order returned and stock restored."
       : "Order returned. Stock left unchanged.",
-  };
+  });
 }
 
 /**
@@ -502,6 +519,8 @@ export async function returnOrder(
  * left open while someone else cancelled the order can't restore them twice.
  * Delete and restore share a transaction: with the order gone there would be
  * nothing left to retry a failed restore from.
+ *
+ * A pre-order has units to give back only once it has shipped.
  */
 export async function deleteOrder(
   _prevState: AdminFormState,
@@ -541,12 +560,20 @@ export async function deleteOrder(
         const order = await Order.findOneAndDelete(
           { orderNumber, status: { $ne: "Draft" } },
           { session: dbSession },
-        ).lean<{ items: IOrderItem[]; stockRestoredAt?: Date | null } | null>();
+        ).lean<Pick<
+          IOrder,
+          "items" | "status" | "isPreorder" | "stockRestoredAt"
+        > | null>();
 
         if (!order) return;
         deleted = true;
 
-        if (restock && !order.stockRestoredAt && order.items.length > 0) {
+        if (
+          restock &&
+          !order.stockRestoredAt &&
+          (!order.isPreorder || hasShipped(order.status)) &&
+          order.items.length > 0
+        ) {
           restockedSoldOut = await restoreStock(order.items, dbSession);
           restockedProducts = order.items.map((item) => item.product);
         }
@@ -747,11 +774,11 @@ export async function releaseStaleDrafts(): Promise<AdminFormState> {
   revalidateTag(ORDERS_TAG, "max");
   if (restockedSoldOut) revalidateSoldOutBadges();
   expireProductPages(restockedProducts);
-  return {
+  return withStaleShopWarning({
     ok: true,
     message:
       released === 0
         ? "Nothing to release."
         : `Released ${released} abandoned draft${released === 1 ? "" : "s"}.`,
-  };
+  });
 }

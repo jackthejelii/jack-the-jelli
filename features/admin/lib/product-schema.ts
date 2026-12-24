@@ -33,6 +33,7 @@ export const PRODUCT_VALUE_FIELDS = [
   "material",
   "dimensions",
   "featured",
+  "preordersEnabled",
   "variants",
 ] as const;
 
@@ -215,6 +216,7 @@ export const createProductSchema = z.object({
     .transform((value) => (value && value.length > 0 ? value : undefined)),
   variants: variantsField,
   featured: checkboxField,
+  preordersEnabled: checkboxField,
   intent: productIntentSchema,
 });
 
@@ -265,6 +267,7 @@ export function readProductFormData(formData: FormData) {
     dimensions: get("dimensions"),
     variants: get("variants") ?? "[]",
     featured: get("featured"),
+    preordersEnabled: get("preordersEnabled"),
     intent: get("intent"),
   };
 }

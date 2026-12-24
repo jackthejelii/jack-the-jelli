@@ -15,6 +15,7 @@ import {
   toFieldErrors,
   type AdminFormState,
 } from "@/features/admin/lib/form-state";
+import { withStaleShopWarning } from "@/features/admin/lib/stale-shop";
 import {
   AVAILABILITY_FIELDS,
   availabilitySettingsSchema,
@@ -151,7 +152,10 @@ export async function updateDeliverySettings(
   }
 
   revalidateSettingsConsumers();
-  return { ok: true, message: "Delivery settings saved." };
+  return withStaleShopWarning({
+    ok: true,
+    message: "Delivery settings saved.",
+  });
 }
 
 export async function updateDiscountSettings(
@@ -181,12 +185,12 @@ export async function updateDiscountSettings(
   revalidateSettingsConsumers();
 
   const { memberDiscountEnabled, memberDiscountPercent } = parsed.data;
-  return {
+  return withStaleShopWarning({
     ok: true,
     message: memberDiscountEnabled
       ? `Members now get ${memberDiscountPercent}% off.`
       : "The member discount is off.",
-  };
+  });
 }
 
 export async function updateStoreSettings(
@@ -209,7 +213,7 @@ export async function updateStoreSettings(
   }
 
   revalidateSettingsConsumers();
-  return { ok: true, message: "Store details saved." };
+  return withStaleShopWarning({ ok: true, message: "Store details saved." });
 }
 
 export async function updateOperationsSettings(
@@ -232,7 +236,10 @@ export async function updateOperationsSettings(
   }
 
   revalidateSettingsConsumers();
-  return { ok: true, message: "Operations settings saved." };
+  return withStaleShopWarning({
+    ok: true,
+    message: "Operations settings saved.",
+  });
 }
 
 export async function updateAvailabilitySettings(
@@ -266,12 +273,12 @@ export async function updateAvailabilitySettings(
   revalidateSettingsConsumers();
 
   const { ordersPaused, maintenanceMode } = parsed.data;
-  return {
+  return withStaleShopWarning({
     ok: true,
     message: maintenanceMode
       ? "Maintenance mode is ON — the storefront is closed to customers."
       : ordersPaused
         ? "Orders are paused — the catalogue is still browsable."
         : "The shop is open.",
-  };
+  });
 }

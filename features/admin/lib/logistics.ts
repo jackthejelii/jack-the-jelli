@@ -2,6 +2,8 @@ import { connectDB } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { Order, type IOrder } from "@/models";
 import type { PaymentStatus } from "@/features/orders/lib/order-status";
+import type { PreorderDTO } from "@/features/orders/lib/order-types";
+import { toPreorderDTO } from "@/features/orders/lib/orders";
 
 /**
  * The fulfilment worklist behind `/admin/logistics`.
@@ -31,6 +33,7 @@ export interface DispatchRow {
   itemCount: number;
   totalAmount: number;
   paymentStatus: PaymentStatus;
+  preorder?: PreorderDTO;
   /** ISO — when it entered the state this queue is about. */
   since: string;
   /** Whole days it has been sitting there, Dhaka-agnostic (a duration). */
@@ -57,6 +60,9 @@ type QueueDoc = Pick<
   | "items"
   | "totalAmount"
   | "paymentStatus"
+  | "status"
+  | "isPreorder"
+  | "promisedDeliveryAt"
   | "confirmedAt"
   | "shippedAt"
   | "createdAt"
@@ -75,6 +81,7 @@ function toDispatchRow(order: QueueDoc, since: Date | undefined): DispatchRow {
     itemCount: order.items.reduce((total, line) => total + line.qty, 0),
     totalAmount: order.totalAmount,
     paymentStatus: order.paymentStatus,
+    preorder: toPreorderDTO(order),
     since: at.toISOString(),
     daysWaiting: Math.max(
       0,
@@ -84,7 +91,7 @@ function toDispatchRow(order: QueueDoc, since: Date | undefined): DispatchRow {
 }
 
 const QUEUE_FIELDS =
-  "orderNumber shippingAddress items totalAmount paymentStatus confirmedAt shippedAt createdAt";
+  "orderNumber shippingAddress items totalAmount paymentStatus status isPreorder promisedDeliveryAt confirmedAt shippedAt createdAt";
 
 export async function getDispatchQueue(): Promise<DispatchQueue> {
   await connectDB();

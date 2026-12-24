@@ -1,6 +1,7 @@
 import AppLink from "@/components/layout/AppLink";
 import PopoutImage from "@/features/products/components/PopoutImage";
 import ProductImage from "@/features/products/components/ProductImage";
+import { PREORDER_DISCOUNT_PERCENT } from "@/features/checkout/lib/preorder";
 import { formatTaka } from "@/features/products/lib/format";
 import { productAlt } from "@/features/products/lib/product-text";
 import {
@@ -56,7 +57,9 @@ export default async function HomeDrop() {
                   <span
                     className={`${styles.label} absolute top-2.5 right-2.5 bg-black px-1.5 py-0.5 text-white`}
                   >
-                    Sold out
+                    {product.preordersEnabled
+                      ? `Pre-order ${PREORDER_DISCOUNT_PERCENT}% off`
+                      : "Sold out"}
                   </span>
                 )}
               </div>

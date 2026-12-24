@@ -12,6 +12,7 @@ import { useDirtyGuard } from "@/features/admin/hooks/useDirtyGuard";
 import { useProductSubmit } from "@/features/admin/hooks/useProductSubmit";
 import CategorySelect from "@/features/admin/components/CategorySelect";
 import FeaturedToggle from "@/features/admin/components/FeaturedToggle";
+import PreordersToggle from "@/features/admin/components/PreordersToggle";
 import ProductFormSection from "@/features/admin/components/ProductFormSection";
 import VariantEditor, {
   type VariantEditorHandle,
@@ -214,6 +215,19 @@ export default function NewProductForm({ categories }: NewProductFormProps) {
         >
           <FeaturedToggle
             defaultChecked={state.values?.featured === "on"}
+            onDirty={markDirty}
+          />
+        </ProductFormSection>
+
+        <ProductFormSection
+          title="Pre-orders"
+          description="What customers can do when a colour runs out."
+        >
+          <PreordersToggle
+            // On for a new product; a rejected submit keeps what was chosen.
+            defaultChecked={
+              !state.values || state.values.preordersEnabled === "on"
+            }
             onDirty={markDirty}
           />
         </ProductFormSection>

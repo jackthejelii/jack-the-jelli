@@ -66,7 +66,7 @@ export function lineLabel(line: { name: string; color: string }): string {
  * is minted in `merge` below, which only runs when the persisted cart is read
  * back, and that only ever happens in the browser.
  */
-function newIdempotencyKey(): string {
+export function newIdempotencyKey(): string {
   // randomUUID needs a secure context; localhost counts, and so does every
   // deployment. The fallback keeps a plain-http preview from crashing.
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {

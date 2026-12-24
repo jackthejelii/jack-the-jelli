@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
@@ -77,7 +78,16 @@ export default defineConfig({
       // Free-plan KV fails rather than bills past its daily limits, and with no
       // separate cached-response entrypoint every render runs inside the
       // per-request DB scope set up in worker/index.ts.
-      cache: { data: kvDataAdapter() },
+      // The adapter is wrapped so a refused KV write can't fail a Server Action
+      // that has already done its work (worker/kv-cache-adapter.ts).
+      cache: {
+        data: {
+          ...kvDataAdapter(),
+          adapter: fileURLToPath(
+            new URL("./worker/kv-cache-adapter.ts", import.meta.url),
+          ),
+        },
+      },
       images: { optimizer: imagesOptimizer() },
     }),
     cloudflare({

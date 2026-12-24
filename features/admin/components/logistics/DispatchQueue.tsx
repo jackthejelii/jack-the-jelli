@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import PreorderBadge from "@/features/admin/components/PreorderBadge";
 import { guardAction } from "@/features/admin/hooks/guardAction";
 import { emptyFormState } from "@/features/admin/lib/form-state";
 import { bulkMarkShipped } from "@/features/admin/lib/logistics-actions";
@@ -160,6 +161,11 @@ export default function DispatchQueue({
                   >
                     {row.orderNumber}
                   </Link>
+                  {row.preorder && (
+                    <div className="mt-2">
+                      <PreorderBadge preorder={row.preorder} />
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell>
                   <span className="block">{row.customerName}</span>

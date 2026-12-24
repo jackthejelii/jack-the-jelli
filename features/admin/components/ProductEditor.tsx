@@ -43,11 +43,14 @@ import { updateProductSchema } from "@/features/admin/lib/product-schema";
 interface ProductEditorProps {
   product: ProductDTO;
   categories: CategoryOption[];
+  /** Open pre-order units, by variant id. */
+  openPreorders: Record<string, number>;
 }
 
 export default function ProductEditor({
   product,
   categories,
+  openPreorders,
 }: ProductEditorProps) {
   const [state, formAction, isPending] = useActionState(
     guardAction(updateProduct),
@@ -283,6 +286,7 @@ export default function ProductEditor({
           <VariantEditor
             ref={variantsRef}
             initialVariants={product.variants}
+            openPreorders={openPreorders}
             echoedValue={state.values?.variants}
             error={errors?.variants}
             onDirty={markDirty}

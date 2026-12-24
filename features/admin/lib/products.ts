@@ -27,6 +27,7 @@ function toProductDTO(product: LeanProduct): ProductDTO {
     status: product.status,
     // Coerced: documents written before the field existed have no value.
     featured: Boolean(product.featured),
+    preordersEnabled: product.preordersEnabled !== false,
     variants: (product.variants ?? []).map((variant) => ({
       id: String(variant._id),
       color: variant.color,

@@ -12,15 +12,20 @@ export default function MemberPanel({
   memberPercent,
   isMember,
   discount,
+  preorderPercent = 0,
   onOpenAccount,
 }: {
   /** The current offer. 0 means it is off, and nothing is shown. */
   memberPercent: number;
   isMember: boolean;
   discount: AppliedDiscount | null;
+  /** What a pre-order takes off by itself, 0 on a normal order. */
+  preorderPercent?: number;
   onOpenAccount: (mode: "signup" | "login") => void;
 }) {
   if (memberPercent <= 0) return null;
+  // The pre-order discount is already as good, so an account saves nothing.
+  if (!isMember && memberPercent <= preorderPercent) return null;
 
   // Discounts don't add up, so an account gains nothing on this order. A tie
   // is not "better": the summary's "Members save…" line only drops out on >.
@@ -37,7 +42,9 @@ export default function MemberPanel({
             <BadgePercent className="size-5 shrink-0" aria-hidden="true" />
             {codeIsBetter
               ? `Your code takes more off than the ${memberPercent}% member discount, so we used the code.`
-              : `Member discount applied: ${memberPercent}% off`}
+              : discount?.kind === "preorder"
+                ? `Your ${discount.percent}% pre-order discount is used in place of the ${memberPercent}% member discount.`
+                : `Member discount applied: ${memberPercent}% off`}
           </p>
         )}
       </div>

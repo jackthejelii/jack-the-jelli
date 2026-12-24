@@ -1,5 +1,6 @@
 "use client";
 
+import { canPreorder } from "@/features/checkout/lib/preorder";
 import { cn } from "@/lib/utils";
 
 export interface SwatchVariant {
@@ -31,6 +32,7 @@ export default function ColorSwatches({
   variants,
   selectedId,
   onSelect,
+  preordersEnabled,
   size = "md",
   showNames = false,
   className,
@@ -38,6 +40,8 @@ export default function ColorSwatches({
   variants: SwatchVariant[];
   selectedId: string;
   onSelect: (id: string) => void;
+  /** A sold-out colour that can be pre-ordered is not struck through. */
+  preordersEnabled: boolean;
   /** "sm" is the card's row; "md" is the detail page's 44px target. */
   size?: "sm" | "md";
   /**
@@ -64,7 +68,8 @@ export default function ColorSwatches({
     >
       {variants.map((variant) => {
         const selected = variant.id === selectedId;
-        const soldOut = variant.stock <= 0;
+        const preorder = canPreorder({ preordersEnabled }, variant);
+        const soldOut = variant.stock <= 0 && !preorder;
 
         return (
           <button
@@ -75,7 +80,7 @@ export default function ColorSwatches({
             // Sold-out colours stay pickable on purpose — the shopper is
             // allowed to look at one, and the page says "Sold out" when they
             // do. Disabling it would answer the question by refusing it.
-            aria-label={`${variant.color}${soldOut ? ", sold out" : ""}`}
+            aria-label={`${variant.color}${soldOut ? ", sold out" : preorder ? ", pre-order" : ""}`}
             title={variant.color}
             onClick={() => onSelect(variant.id)}
             className={cn(

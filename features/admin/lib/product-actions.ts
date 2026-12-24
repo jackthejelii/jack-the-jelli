@@ -9,6 +9,7 @@ import {
 } from "@/features/products/lib/constants";
 import { expireProductPages } from "@/features/products/lib/product-page-cache";
 import { requireAdmin } from "@/lib/auth-guard";
+import { wasInvalidationRefused } from "@/lib/cache-refusals";
 import { CLOUDINARY_UPLOAD_FOLDER, deleteImage } from "@/lib/cloudinary";
 import { connectDB } from "@/lib/db";
 import { getDuplicateKeyFields } from "@/lib/mongo-errors";
@@ -18,6 +19,7 @@ import {
   collectValues,
   toFieldErrors,
 } from "@/features/admin/lib/form-state";
+import { withStaleShopWarning } from "@/features/admin/lib/stale-shop";
 import {
   createProductSchema,
   OBJECT_ID_PATTERN,
@@ -27,6 +29,13 @@ import {
   readProductFormData,
   updateProductSchema,
 } from "@/features/admin/lib/product-schema";
+
+/** These saves end in a redirect, so the list page shows the warning instead. */
+async function productListUrl(): Promise<string> {
+  return (await wasInvalidationRefused())
+    ? "/admin/products?stale=1"
+    : "/admin/products";
+}
 
 /** E11000 on a unique index -> the field the admin can actually fix. */
 function duplicateKeyErrors(error: unknown): Record<string, string> | null {
@@ -220,6 +229,7 @@ export async function createProduct(
     dimensions,
     variants,
     featured,
+    preordersEnabled,
     intent,
   } = parsed.data;
 
@@ -236,6 +246,7 @@ export async function createProduct(
       dimensions,
       status: intent === "publish" ? "Published" : "Draft",
       featured,
+      preordersEnabled,
       // Every colourway is new here, so none carries an id — Mongoose mints one
       // per subdocument, and those are what carts and orders will address.
       variants: variants.map((variant) => ({
@@ -274,7 +285,7 @@ export async function createProduct(
   // changes what the crawler should be told about. See CATALOGUE_TAG.
   revalidateTag(CATALOGUE_TAG, "max");
   // redirect() throws by design — it must stay outside the try/catch (§6.6).
-  redirect("/admin/products");
+  redirect(await productListUrl());
 }
 
 export async function updateProduct(
@@ -305,6 +316,7 @@ export async function updateProduct(
     dimensions,
     variants,
     featured,
+    preordersEnabled,
     intent,
   } = parsed.data;
 
@@ -333,6 +345,7 @@ export async function updateProduct(
     // Same intent switch as create (D4), so this is also how a draft ships.
     product.status = intent === "publish" ? "Published" : "Draft";
     product.featured = featured;
+    product.preordersEnabled = preordersEnabled;
     // An existing colourway keeps its `_id`, which is what every cart line and
     // every past order line addresses. Minting fresh ids on each save would
     // orphan live carts and leave cancelled orders with nowhere to put their
@@ -386,7 +399,7 @@ export async function updateProduct(
   // The piece's own page, at once and under its old slug too if this renamed
   // it: the admin is usually the next person to open it.
   expireProductPages([id]);
-  redirect("/admin/products");
+  redirect(await productListUrl());
 }
 
 /**
@@ -450,15 +463,15 @@ export async function setProductsFeatured(
   // the products that are gone have nothing left to retry against.
   const missing = parsed.data.length - matched;
   if (missing > 0) {
-    return {
+    return withStaleShopWarning({
       ok: true,
       message: `Saved ${matched} of ${parsed.data.length}. ${missing} no longer ${missing === 1 ? "exists" : "exist"}.`,
-    };
+    });
   }
-  return {
+  return withStaleShopWarning({
     ok: true,
     message: `Homepage selection updated (${matched} ${matched === 1 ? "change" : "changes"}).`,
-  };
+  });
 }
 
 /**
@@ -505,7 +518,7 @@ export async function archiveProduct(
   revalidateTag(CATALOGUE_TAG, "max");
   // Its own page has to stop selling it now, not after a stale view.
   expireProductPages([parsed.data.id]);
-  return { ok: true, message: "Product archived." };
+  return withStaleShopWarning({ ok: true, message: "Product archived." });
 }
 
 /**
@@ -550,5 +563,8 @@ export async function restoreProduct(
   revalidateTag(CATALOGUE_TAG, "max");
   // No expireProductPages: Archived -> Draft, so its page 404'd before this
   // and still does. Publishing it later goes through updateProduct.
-  return { ok: true, message: "Product restored to Draft." };
+  return withStaleShopWarning({
+    ok: true,
+    message: "Product restored to Draft.",
+  });
 }

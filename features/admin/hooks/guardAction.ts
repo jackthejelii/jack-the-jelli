@@ -1,8 +1,17 @@
+import { toast } from "sonner";
+
 import type { AdminFormState } from "@/features/admin/lib/form-state";
 
 /** Shown when a Server Action throws instead of returning a state. */
 export const ACTION_FAILED_MESSAGE =
   "That didn't save. Check your connection and try again.";
+
+/** Stays until dismissed: it asks the operator to come back later. */
+export function showWarning(warning: string | undefined) {
+  if (warning) {
+    toast.warning(warning, { duration: Infinity, closeButton: true });
+  }
+}
 
 /**
  * A Server Action can die under the host's CPU limit, or lose the network,
@@ -24,7 +33,10 @@ export function guardAction<S extends AdminFormState>(
 ): (state: S, formData: FormData) => Promise<S> {
   return async (state, formData) => {
     try {
-      return await action(state, formData);
+      const result = await action(state, formData);
+      // A redirect can resolve with nothing.
+      showWarning(result?.warning);
+      return result;
     } catch (error) {
       const digest = (error as { digest?: unknown } | null)?.digest;
       if (typeof digest === "string" && digest.startsWith("NEXT_")) throw error;
