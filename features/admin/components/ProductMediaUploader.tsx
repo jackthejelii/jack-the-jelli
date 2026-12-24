@@ -83,6 +83,22 @@ interface ProductMediaUploaderProps {
 }
 
 /**
+ * Why Cloudinary refused, in its own words. A dead API key fails every photo
+ * while an oversized one fails alone, and the admin can only tell those apart
+ * if the reason reaches them.
+ */
+async function describeRejection(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: { message?: string };
+  } | null;
+  const reason = body?.error?.message ?? `error ${response.status}`;
+
+  return response.status === 401
+    ? `The shop's Cloudinary key was refused, so no photo can be uploaded (${reason})`
+    : `Cloudinary rejected the upload: ${reason}`;
+}
+
+/**
  * Files go browser -> Cloudinary directly (D1): Server Actions cap request
  * bodies at 1 MB, so high-resolution photos can never pass through the action.
  *
@@ -117,7 +133,7 @@ async function uploadToCloudinary(file: File) {
   );
 
   if (!uploadResponse.ok) {
-    throw new Error("Cloudinary rejected the upload");
+    throw new Error(await describeRejection(uploadResponse));
   }
 
   const result = (await uploadResponse.json()) as {
