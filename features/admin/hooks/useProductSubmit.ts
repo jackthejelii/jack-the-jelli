@@ -185,7 +185,7 @@ export function useProductSubmit({
         toastIdRef.current = undefined;
         toast.error(
           error instanceof Error ? error.message : "Image upload failed",
-          { id: toastId, description: "Nothing was saved. Try again." },
+          { id: toastId, description: "Nothing was saved." },
         );
         return;
       }
