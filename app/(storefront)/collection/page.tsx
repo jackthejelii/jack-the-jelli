@@ -1,76 +1,51 @@
+import { cacheLife, cacheTag } from "next/cache";
 import type { Metadata } from "next";
 import { FilteredCollectionGrid } from "@/features/products/components/CollectionGrid";
-import { inCategory } from "@/features/products/lib/catalogue-search";
 import { getCategoryFilterOptions } from "@/features/products/lib/categories";
 import { collectionTitle } from "@/features/products/lib/category-pages";
+import {
+  CATALOGUE_TAG,
+  CATEGORIES_TAG,
+} from "@/features/products/lib/constants";
 import { getCatalogue } from "@/features/products/lib/products";
 import JsonLd from "@/features/seo/components/JsonLd";
 import { breadcrumbSchema } from "@/features/seo/lib/structured-data";
-import { firstParam } from "@/lib/search-params";
-
-// No `dynamic` export: reading `searchParams` already opts this route into
-// dynamic rendering, so `force-dynamic` only restated the default.
-
-interface CollectionPageProps {
-  searchParams: Promise<{
-    q?: string | string[];
-    category?: string | string[];
-    sort?: string | string[];
-  }>;
-}
 
 /**
- * A function rather than a constant so it can set a canonical, which is the
- * whole point.
+ * One title and one canonical for every filtered address.
  *
- * This route takes `q`, `category` and `sort`, so every filter permutation is a
- * distinct crawlable URL serving a subset of the same grid —
  * `?sort=price-asc&category=wallets` and `?category=wallets&sort=price-asc`
- * included, which are the same page twice. Left alone that is the standard
- * storefront duplicate-content bug: crawl budget spent enumerating facets, and
- * ranking signals split across dozens of near-identical URLs.
+ * are the same page twice, so every permutation points at the bare
+ * `/collection` rather than splitting ranking signals between near-identical
+ * URLs. Deliberately *not* combined with `robots: { index: false }`: noindex
+ * and a canonical on the same page are contradictory instructions, and the
+ * canonical is the one that keeps the links.
  *
- * Pointing every filtered view at the bare `/collection` consolidates them.
- * Deliberately *not* combined with `robots: { index: false }` on filtered
- * views: noindex and a canonical on the same page are contradictory
- * instructions — one says "drop this", the other "credit that" — and Google's
- * own guidance is to pick one. The canonical is the one that keeps the links.
- *
- * The filtered views still stay fully crawlable (`follow` is untouched), so a
- * product reachable only from a category filter is still reachable.
+ * The browser retitles the tab for a search (FilteredCollectionGrid).
  */
-export async function generateMetadata({
-  searchParams,
-}: CollectionPageProps): Promise<Metadata> {
-  const { q } = await searchParams;
-  const search = firstParam(q)?.trim();
+export const metadata: Metadata = {
+  title: collectionTitle(undefined),
+  description:
+    "Browse flame and regular wallets, handmade in Bangladesh. Cash on delivery anywhere in the country.",
+  alternates: { canonical: "/collection" },
+};
 
-  return {
-    // Titled by what is on screen. A searched grid is a different page to the
-    // shopper who bookmarked it, even though it canonicalises to the same URL.
-    title: collectionTitle(search),
-    description:
-      "Browse flame and regular wallets, handmade in Bangladesh. Cash on delivery anywhere in the country.",
-    alternates: { canonical: "/collection" },
-  };
-}
+/**
+ * Takes no `searchParams` on purpose. Reading them here renders the page again
+ * for every visit (each ad click carries its own fbclid), which was among the
+ * largest uses of the Worker's CPU. The grid reads the address in the browser.
+ */
+export default async function CollectionPage() {
+  "use cache";
+  // CATALOGUE_TAG is expired by every product and settings write and by
+  // sold-out changes; CATEGORIES_TAG by category writes.
+  cacheTag(CATALOGUE_TAG, CATEGORIES_TAG);
+  cacheLife("days");
 
-export default async function CollectionPage({
-  searchParams,
-}: CollectionPageProps) {
-  // The search and the sort are read from the address by the grid itself, on
-  // this render as well as in the browser.
-  const params = await searchParams;
-  const category = firstParam(params.category)?.trim() || undefined;
-
-  const [catalogue, categories] = await Promise.all([
+  const [products, categories] = await Promise.all([
     getCatalogue(),
     getCategoryFilterOptions(),
   ]);
-
-  // Only a category the filter list knows is named in the hero — a
-  // hand-edited slug falls back to "The Collections", same as the select.
-  const categoryName = categories.find((c) => c.slug === category)?.name;
 
   return (
     <>
@@ -80,12 +55,7 @@ export default async function CollectionPage({
           { name: "The Collections", path: "/collection" },
         ])}
       />
-      <FilteredCollectionGrid
-        products={inCategory(catalogue, category)}
-        categories={categories}
-        category={category}
-        hero={{ categoryName }}
-      />
+      <FilteredCollectionGrid products={products} categories={categories} />
     </>
   );
 }

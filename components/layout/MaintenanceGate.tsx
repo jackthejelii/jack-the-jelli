@@ -4,7 +4,6 @@ import Link from "next/link";
 import MessageScreen, {
   messageScreenCtaClass,
 } from "@/components/layout/MessageScreen";
-import { isAdmin } from "@/lib/auth-guard";
 import { getSettings, isStorefrontClosed } from "@/lib/settings";
 
 /**
@@ -83,6 +82,10 @@ async function MaintenanceNotice({
 }) {
   // Admins see the real shop, so the person who closed it can check their work
   // before reopening. Everyone else gets the notice.
+  //
+  // Imported here, not at the top: a static import puts Better Auth (~1 MB) in
+  // the module graph of every public page, for a check only a closed shop makes.
+  const { isAdmin } = await import("@/lib/auth-guard");
   if (await isAdmin()) return <>{children}</>;
 
   return (

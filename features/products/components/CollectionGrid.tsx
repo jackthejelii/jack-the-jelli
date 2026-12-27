@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  Suspense,
   useDeferredValue,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,6 +17,7 @@ import CollectionHero from "@/features/products/components/CollectionHero";
 import DiscoverMoreButton from "@/features/products/components/DiscoverMoreButton";
 import ProductCard from "@/features/products/components/ProductCard";
 import {
+  inCategory,
   searchCatalogue,
   sortProducts,
 } from "@/features/products/lib/catalogue-search";
@@ -48,23 +51,67 @@ const currentQ = () =>
   new URLSearchParams(window.location.search).get("q")?.trim() ?? "";
 
 /**
- * The grid on /collection, where the address holds the search and the sort.
- * Read from the address rather than from server props, because a filter change
- * rewrites it without asking the server for anything. Kept apart from
- * CollectionGrid so the category pages, which have no query, can prerender.
+ * The grid on /collection, where the address holds the search, the category
+ * and the sort. They are read in the browser only: reading them on the server
+ * would tie the page to one address and stop it being served from the cache.
+ *
+ * The first HTML is therefore always the full collection, and a filtered link
+ * narrows as the page wakes up. Kept apart from CollectionGrid so the category
+ * pages, which have no query, never read one.
  */
-export function FilteredCollectionGrid(props: CollectionGridProps) {
-  const searchParams = useSearchParams();
-  const q = searchParams.get("q")?.trim() ?? "";
+export function FilteredCollectionGrid({
+  products,
+  categories,
+}: Pick<CollectionGridProps, "products" | "categories">) {
+  const [searchParams, setSearchParams] = useState<URLSearchParams | null>(
+    null,
+  );
+  const q = searchParams?.get("q")?.trim() ?? "";
+  const category = searchParams?.get("category")?.trim() || undefined;
 
   // Nothing re-renders the page's metadata here, so the tab, a bookmark and
   // GA4's page title are kept in step by hand.
   useEffect(() => {
-    if (window.location.pathname !== COLLECTION_PATH) return;
+    if (!searchParams || window.location.pathname !== COLLECTION_PATH) return;
     document.title = `${collectionTitle(q)} | ${SITE_NAME}`;
-  }, [q]);
+  }, [searchParams, q]);
 
-  return <CollectionGrid {...props} searchParams={searchParams} />;
+  const shown = useMemo(
+    () => inCategory(products, category),
+    [products, category],
+  );
+  // Only a category the filter list knows is named in the hero — a
+  // hand-edited slug falls back to "The Collections", same as the select.
+  const categoryName = categories.find((c) => c.slug === category)?.name;
+
+  return (
+    <>
+      {/* useSearchParams opts everything up to the nearest boundary out of the
+          cached HTML, so it sits alone in one and the grid stays outside. */}
+      <Suspense fallback={null}>
+        <AddressReader onRead={setSearchParams} />
+      </Suspense>
+      <CollectionGrid
+        products={shown}
+        categories={categories}
+        category={category}
+        hero={{ categoryName }}
+        searchParams={searchParams}
+      />
+    </>
+  );
+}
+
+/** Hands the address's query up. A layout effect, so an in-app navigation to a
+ *  filtered address never paints the unfiltered grid first. */
+function AddressReader({
+  onRead,
+}: {
+  onRead: (searchParams: URLSearchParams) => void;
+}) {
+  const searchParams = useSearchParams();
+  useLayoutEffect(() => onRead(searchParams), [searchParams, onRead]);
+  return null;
 }
 
 /**
@@ -84,8 +131,9 @@ export default function CollectionGrid({
   hero,
   searchParams,
 }: CollectionGridProps & {
-  /** Only on /collection; a category page ignores its query. */
-  searchParams?: URLSearchParams;
+  /** Only on /collection; a category page ignores its query. Null until the
+   *  browser has read the address. */
+  searchParams?: URLSearchParams | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -93,9 +141,13 @@ export default function CollectionGrid({
   const sort = toSortOption(searchParams?.get("sort"));
 
   // The box owns what is typed, so nothing arriving later can overwrite it.
-  const [search, setSearch] = useState(
-    () => searchParams?.get("q")?.trim() ?? "",
-  );
+  const [search, setSearch] = useState("");
+  // The address arrives once, just after mount; its search fills the box then.
+  const [hasReadAddress, setHasReadAddress] = useState(false);
+  if (searchParams && !hasReadAddress) {
+    setHasReadAddress(true);
+    setSearch(searchParams.get("q")?.trim() ?? "");
+  }
   /** The address this component last wrote or read. Any other one came from
    *  elsewhere: Back, Forward, the nav link. */
   const knownHref = useRef<string | null>(null);
@@ -156,6 +208,8 @@ export default function CollectionGrid({
   };
 
   const saveTypedSearch = () => {
+    // Until the address is read, an empty box does not mean an empty search.
+    if (searchParams === null) return;
     // A history write cancels a navigation that is under way.
     if (isPending || search.trim() === currentQ()) return;
     applyFilters({ q: search, category, sort }, true);
